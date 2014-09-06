@@ -3,6 +3,7 @@ package lu.unreal.asteroids.engine;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ public class RenderWindow extends JFrame {
 	bufferIndex = 0;
 	buffers = new BufferedImage[bufferSize];
 	for (int i = 0; i < bufferSize; i++) {
-	    buffers[i] = new BufferedImage(getWidth(), getHeight(), BufferedImage.TYPE_INT_RGB);
+	    buffers[i] = new BufferedImage(getWindowWidth(), getWindowHeight(), BufferedImage.TYPE_INT_RGB);
 	}
 
 	renderOjects = new ArrayList<>();
@@ -46,13 +47,14 @@ public class RenderWindow extends JFrame {
 
     @Override
     public void paint(Graphics g) {
-	((Graphics2D) g).drawImage(buffers[bufferIndex], null, 0, 0);
+	Insets insets = getInsets();
+	((Graphics2D) g).drawImage(buffers[bufferIndex], null, insets.left, insets.top);
 	synchronized (renderOjects) {
 	    bufferIndex = (bufferIndex + 1) % buffers.length;
 	    Graphics2D g2 = buffers[bufferIndex].createGraphics();
 	    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 	    for (RenderObject renderOject : renderOjects) {
-		renderOject.render(g2, getWidth(), getHeight());
+		renderOject.render(g2, getWindowWidth(), getWindowHeight());
 	    }
 	}
 
@@ -79,7 +81,16 @@ public class RenderWindow extends JFrame {
     public boolean removeRenderObject(RenderObject r) {
 	synchronized (renderOjects) {
 	    return renderOjects.remove(r);
-
 	}
+    }
+
+    public int getWindowWidth() {
+	Insets insets = getInsets();
+	return super.getWidth() - insets.left - insets.right;
+    }
+
+    public int getWindowHeight() {
+	Insets insets = getInsets();
+	return super.getHeight() - insets.top - insets.bottom;
     }
 }

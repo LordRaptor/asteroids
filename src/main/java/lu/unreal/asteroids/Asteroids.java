@@ -20,6 +20,7 @@ import lu.unreal.asteroids.objects.Asteroid;
 import lu.unreal.asteroids.objects.Missile;
 import lu.unreal.asteroids.objects.PlayerShip;
 import lu.unreal.asteroids.objects.PlayerShip.Rotation;
+import lu.unreal.asteroids.objects.Score;
 import lu.unreal.asteroids.objects.StarBackground;
 
 public class Asteroids implements WindowListener, ActionListener, KeyListener {
@@ -31,10 +32,11 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
     private List<Asteroid> asteroids;
     private PlayerShip ship;
     private List<Missile> missiles;
+    private Score score;
 
     public Asteroids() {
 
-	window = new RenderWindow(3, true, 1280, 1024);
+	window = new RenderWindow(3, false, 1280, 1024);
 
 	window.addWindowListener(this);
 	window.addKeyListener(this);
@@ -45,12 +47,12 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
     }
 
     public void init() {
-	window.addRenderObject(new StarBackground(window.getWidth(), window.getHeight()));
+	window.addRenderObject(new StarBackground(window.getWindowWidth(), window.getWindowHeight()));
 	Random rng = new SecureRandom();
 
 	asteroids = new ArrayList<>(numberOfInitialAsteroids);
 	for (int i = 0; i < numberOfInitialAsteroids; i++) {
-	    Point2D position = new Point2D(rng.nextInt(window.getWidth()), rng.nextInt(window.getHeight()));
+	    Point2D position = new Point2D(rng.nextInt(window.getWindowWidth()), rng.nextInt(window.getWindowHeight()));
 	    Point2D speed = new Point2D(rng.nextDouble() * 2, rng.nextDouble() * 2);
 	    double omega = 0;
 
@@ -59,9 +61,13 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 	    window.addRenderObject(a);
 	}
 
-	ship = new PlayerShip("Player", new Point2D(window.getWidth() / 2, window.getHeight() / 2));
-	missiles = new LinkedList<Missile>();
+	ship = new PlayerShip("Player", new Point2D(window.getWindowWidth() / 2, window.getWindowHeight() / 2));
 	window.addRenderObject(ship);
+	missiles = new LinkedList<Missile>();
+
+	score = new Score(0, 3);
+	window.addRenderObject(score);
+
     }
 
     public static void main(String[] args) {
@@ -69,15 +75,8 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 
     }
 
-    public void fireMissile(PlayerShip ship) {
-	Missile m = new Missile(ship.getPosition(), ship.getCurrentSpeed(), ship.getOrientation(), "Missile");
-
-    }
-
     @Override
     public void windowOpened(WindowEvent e) {
-	// TODO Auto-generated method stub
-
     }
 
     @Override
@@ -119,11 +118,11 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
     public void actionPerformed(ActionEvent e) {
 	if (e.getSource() == timer) {
 	    for (Asteroid a : asteroids) {
-		a.update(window.getWidth(), window.getHeight());
+		a.update(window.getWindowWidth(), window.getWindowHeight());
 	    }
 	    List<Missile> missilesToRemove = new LinkedList<Missile>();
 	    for (Missile m : missiles) {
-		m.update(window.getWidth(), window.getHeight());
+		m.update(window.getWindowWidth(), window.getWindowHeight());
 		if (m.getAge() > 60) {
 		    missilesToRemove.add(m);
 		}
@@ -133,7 +132,7 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 	    for (Missile m : missilesToRemove) {
 		window.removeRenderObject(m);
 	    }
-	    ship.update(window.getWidth(), window.getHeight());
+	    ship.update(window.getWindowWidth(), window.getWindowHeight());
 	    Missile m = ship.fireMissile();
 	    if (m != null) {
 		missiles.add(m);
