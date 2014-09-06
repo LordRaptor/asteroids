@@ -94,7 +94,7 @@ public class PlayerShip implements RenderObject {
 	    yPoints[i] = p.getYInt();
 	}
 
-	g2.drawPolygon(xPoints, yPoints, 4);
+	g2.fillPolygon(xPoints, yPoints, 4);
 
 	if (engine) {
 	    g2.setColor(Color.YELLOW);
