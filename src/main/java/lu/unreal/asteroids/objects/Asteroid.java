@@ -66,7 +66,7 @@ public class Asteroid implements RenderObject {
 	}
 
 	if (position.y < 0) {
-	    position.y = windowHeight - position.x;
+	    position.y = windowHeight - position.y;
 	} else if (position.y > windowHeight) {
 	    position.y = position.y - windowHeight;
 	}
