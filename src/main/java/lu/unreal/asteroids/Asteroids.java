@@ -54,7 +54,7 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 	for (int i = 0; i < numberOfInitialAsteroids; i++) {
 	    Point2D position = new Point2D(rng.nextInt(window.getWindowWidth()), rng.nextInt(window.getWindowHeight()));
 	    Point2D speed = new Point2D(rng.nextDouble() * 2, rng.nextDouble() * 2);
-	    double omega = 0;
+	    double omega = (-0.5 + rng.nextDouble()) / 10.0;
 
 	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.LARGE, 100);
 	    asteroids.add(a);

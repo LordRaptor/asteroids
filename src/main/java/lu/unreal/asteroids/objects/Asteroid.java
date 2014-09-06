@@ -37,13 +37,13 @@ public class Asteroid implements RenderObject {
 	this.position = position;
 	this.speed = speed;
 
-	int numberOfPoints = 3 + rng.nextInt(10);
+	int numberOfPoints = 4 + rng.nextInt(9);
 
 	double angle = 0;
 	points = new ArrayList<Point2D>(numberOfPoints);
 	for (int i = 0; i < numberOfPoints; i++) {
 	    angle = angle + (2 * Math.PI / numberOfPoints);
-	    Point2D point = new Point2D(getSizeValue() + rng.nextDouble() * 10, 0);
+	    Point2D point = new Point2D(getSizeValue() + rng.nextDouble() * 15, 0);
 	    point = Point2D.rotatePoint(point, angle);
 
 	    points.add(point);
