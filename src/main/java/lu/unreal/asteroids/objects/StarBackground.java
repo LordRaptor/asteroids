@@ -12,7 +12,7 @@ public class StarBackground implements RenderObject {
     private Point[] stars;
 
     public StarBackground(int windowWidth, int windowHeight) {
-	stars = new Point[50];
+	stars = new Point[100];
 
 	Random rng = new SecureRandom();
 	for (int i = 0; i < stars.length; i++) {
@@ -32,7 +32,7 @@ public class StarBackground implements RenderObject {
 
 	g2.setColor(Color.WHITE);
 	for (Point s : stars) {
-	    g2.fillOval(s.x, s.y, 2, 2);
+	    g2.fillOval(s.x, s.y, 3, 3);
 	}
 
     }
