@@ -71,7 +71,7 @@ public class PlayerShip implements RenderObject {
 	}
 
 	if (position.y < 0) {
-	    position.y = windowHeight - position.x;
+	    position.y = windowHeight - position.y;
 	} else if (position.y > windowHeight) {
 	    position.y = position.y - windowHeight;
 	}
@@ -128,9 +128,9 @@ public class PlayerShip implements RenderObject {
 	hull[3] = new Point2D(6, -10);
 
 	engineFlare = new Point2D[3];
-	engineFlare[0] = new Point2D(-5, -10);
+	engineFlare[0] = new Point2D(-5, -12);
 	engineFlare[1] = new Point2D(0, -25);
-	engineFlare[2] = new Point2D(5, -10);
+	engineFlare[2] = new Point2D(5, -12);
     }
 
     public Missile fireMissile() {
