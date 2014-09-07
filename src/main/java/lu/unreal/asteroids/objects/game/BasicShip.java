@@ -21,8 +21,9 @@ public class BasicShip implements Ship {
     private Vector2D position;
     private double orientation;
     private Vector2D speed;
-    private boolean engine;
+    private boolean engineOn;
     private boolean fireWeapon;
+    private boolean shieldOn;
     private int hp;
     private Color color;
 
@@ -31,6 +32,7 @@ public class BasicShip implements Ship {
     private Rotation rotation;
 
     private double timeSinceLastShot;
+    private double shieldTimer;
 
     public BasicShip(Vector2D initialPosition) {
 	position = initialPosition;
@@ -46,7 +48,7 @@ public class BasicShip implements Ship {
     public void update(long deltaTime, int windowWidth, int windowHeight) {
 	double deltaSeconds = deltaTime / 1000_000_000.0;
 
-	if (engine) {
+	if (engineOn) {
 	    Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 400).multiply(deltaSeconds), orientation);
 	    // TODO: Limit speed
 	    if (Vector2D.addVectors(speed, deltaSpeed).abs() <= maxSpeed) {
@@ -77,6 +79,13 @@ public class BasicShip implements Ship {
 	    position.y = position.y - windowHeight;
 	}
 	timeSinceLastShot += deltaSeconds;
+	if (shieldOn && shieldTimer > 3.0) {
+	    shieldOn = false;
+	    shieldTimer = 0;
+	}
+	if (shieldOn) {
+	    shieldTimer += deltaSeconds;
+	}
 
     }
 
@@ -97,7 +106,7 @@ public class BasicShip implements Ship {
 
 	g2.fillPolygon(xPoints, yPoints, 4);
 
-	if (engine) {
+	if (engineOn) {
 	    g2.setColor(Color.YELLOW);
 	    yPoints = new int[3];
 	    yPoints = new int[3];
@@ -111,6 +120,11 @@ public class BasicShip implements Ship {
 	    }
 
 	    g2.fillPolygon(xPoints, yPoints, 3);
+	}
+
+	if (shieldOn) {
+	    g2.setColor(new Color(125, 249, 255));
+	    g2.drawOval(position.getXInt() - 13, position.getYInt() - 14, 25, 25);
 	}
 
     }
@@ -186,7 +200,7 @@ public class BasicShip implements Ship {
 
     @Override
     public void fireEngine(boolean fireEngine) {
-	engine = fireEngine;
+	engineOn = fireEngine;
     }
 
     @Override
@@ -195,14 +209,25 @@ public class BasicShip implements Ship {
     }
 
     @Override
-    public boolean collidesWith(Asteroid asteroid) {
-	//Simple collision check
-	double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
-	if (distance < asteroid.getSimpleColisionRadius()) {
-	    Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+    public void raiseShield(boolean on) {
+	shieldOn = on;
+	if (!shieldOn) {
+	    shieldTimer = 0;
+	}
+    }
 
-	    return CollisionUtils.pointInPolygon(position, collisionPolygon);
+    @Override
+    public boolean collidesWith(Asteroid asteroid) {
+	if (!shieldOn) {
+	    //Simple collision check
+	    double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
+	    if (distance < asteroid.getSimpleColisionRadius()) {
+		Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+
+		return CollisionUtils.pointInPolygon(position, collisionPolygon);
+	    }
 	}
 	return false;
     }
+
 }
