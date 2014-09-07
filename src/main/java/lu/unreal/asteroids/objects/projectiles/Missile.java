@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
+import lu.unreal.asteroids.engine.utils.CollisionUtils;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
@@ -72,7 +73,7 @@ public class Missile implements Projectile {
 	if (distance < asteroid.getSimpleColisionRadius()) {
 	    Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
 
-	    return true;
+	    return CollisionUtils.pointInPolygon(position, collisionPolygon);
 	}
 	return false;
     }
