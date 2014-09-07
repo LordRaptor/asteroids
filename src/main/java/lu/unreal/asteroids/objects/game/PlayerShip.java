@@ -3,9 +3,10 @@ package lu.unreal.asteroids.objects.game;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
-import lu.unreal.asteroids.engine.data.Point2D;
+import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.GameObject;
+import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.projectiles.Missile;
 
 public class PlayerShip implements RenderObject, GameObject {
@@ -15,25 +16,25 @@ public class PlayerShip implements RenderObject, GameObject {
 	NONE;
     }
 
-    private static double maxSpeed = 50;
+    private static double maxSpeed = 75;
 
-    private Point2D position;
+    private Vector2D position;
     private double orientation;
-    private Point2D speed;
+    private Vector2D speed;
     private boolean engine;
     private boolean fireWeapon;
     private int hp;
     private Color color;
 
-    private Point2D[] hull;
-    private Point2D[] engineFlare;
+    private Vector2D[] hull;
+    private Vector2D[] engineFlare;
     private Rotation rotation;
 
     private int ticksSinceLastShot;
 
-    public PlayerShip(Point2D initialPosition) {
+    public PlayerShip(Vector2D initialPosition) {
 	position = initialPosition;
-	speed = Point2D.zero();
+	speed = Vector2D.zero();
 	orientation = 0;
 	setHp(150);
 	initPoints();
@@ -43,19 +44,23 @@ public class PlayerShip implements RenderObject, GameObject {
 
     @Override
     public void update(int windowWidth, int windowHeight) {
+
 	if (engine) {
-	    Point2D deltaSpeed = Point2D.rotatePoint(new Point2D(0, 0.5), orientation);
+	    Vector2D deltaSpeed = Vector2D.rotatePoint(new Vector2D(0, 0.5), orientation);
 	    // TODO: Limit speed
-	    speed.add(deltaSpeed);
+	    if (Vector2D.addPoints(speed, deltaSpeed).abs() <= maxSpeed) {
+		speed.add(deltaSpeed);
+	    }
+
 	}
 	switch (rotation) {
 	case LEFT:
-	    orientation = (orientation - 0.1) % (2 * Math.PI);
+	    orientation = (orientation - 0.2) % (2 * Math.PI);
 	    break;
 	case NONE:
 	    break;
 	case RIGHT:
-	    orientation = (orientation + 0.1) % (2 * Math.PI);
+	    orientation = (orientation + 0.2) % (2 * Math.PI);
 	}
 
 	position.add(speed);
@@ -82,7 +87,7 @@ public class PlayerShip implements RenderObject, GameObject {
 	int[] yPoints = new int[4];
 
 	for (int i = 0; i < 4; i++) {
-	    Point2D p = Point2D.rotatePoint(hull[i], orientation);
+	    Vector2D p = Vector2D.rotatePoint(hull[i], orientation);
 	    p.add(position);
 
 	    xPoints[i] = p.getXInt();
@@ -97,7 +102,7 @@ public class PlayerShip implements RenderObject, GameObject {
 	    yPoints = new int[3];
 
 	    for (int i = 0; i < 3; i++) {
-		Point2D p = Point2D.rotatePoint(engineFlare[i], orientation);
+		Vector2D p = Vector2D.rotatePoint(engineFlare[i], orientation);
 		p.add(position);
 
 		xPoints[i] = p.getXInt();
@@ -115,23 +120,23 @@ public class PlayerShip implements RenderObject, GameObject {
     }
 
     private void initPoints() {
-	hull = new Point2D[4];
+	hull = new Vector2D[4];
 
-	hull[0] = new Point2D(0, 10);
-	hull[1] = new Point2D(-6, -10);
-	hull[2] = new Point2D(0, -6);
-	hull[3] = new Point2D(6, -10);
+	hull[0] = new Vector2D(0, 10);
+	hull[1] = new Vector2D(-6, -10);
+	hull[2] = new Vector2D(0, -6);
+	hull[3] = new Vector2D(6, -10);
 
-	engineFlare = new Point2D[3];
-	engineFlare[0] = new Point2D(-5, -12);
-	engineFlare[1] = new Point2D(0, -25);
-	engineFlare[2] = new Point2D(5, -12);
+	engineFlare = new Vector2D[3];
+	engineFlare[0] = new Vector2D(-5, -12);
+	engineFlare[1] = new Vector2D(0, -25);
+	engineFlare[2] = new Vector2D(5, -12);
     }
 
-    public Missile fireMissile() {
+    public Projectile getProjectile() {
 	if (fireWeapon && ticksSinceLastShot > 4) {
 	    ticksSinceLastShot = 0;
-	    Point2D p = Point2D.rotatePoint(hull[0], orientation);
+	    Vector2D p = Vector2D.rotatePoint(hull[0], orientation);
 	    p.add(position);
 	    return new Missile(p, getCurrentSpeed(), getOrientation());
 	}
@@ -155,12 +160,12 @@ public class PlayerShip implements RenderObject, GameObject {
 	this.hp = hp;
     }
 
-    public Point2D getPosition() {
-	return new Point2D(position.x, position.y);
+    public Vector2D getPosition() {
+	return new Vector2D(position.x, position.y);
     }
 
-    public Point2D getCurrentSpeed() {
-	return new Point2D(speed.x, speed.y);
+    public Vector2D getCurrentSpeed() {
+	return new Vector2D(speed.x, speed.y);
     }
 
     public double getOrientation() {

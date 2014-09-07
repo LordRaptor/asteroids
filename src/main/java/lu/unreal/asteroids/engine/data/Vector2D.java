@@ -1,15 +1,17 @@
 package lu.unreal.asteroids.engine.data;
 
-public class Point2D {
+import java.awt.Point;
 
-    public static Point2D zero() {
-	return new Point2D(0, 0);
+public class Vector2D {
+
+    public static Vector2D zero() {
+	return new Vector2D(0, 0);
     }
 
     public double x;
     public double y;
 
-    public Point2D(double x, double y) {
+    public Vector2D(double x, double y) {
 	this.x = x;
 	this.y = y;
     }
@@ -22,7 +24,7 @@ public class Point2D {
 	return (int) Math.round(y);
     }
 
-    public Point2D add(Point2D other) {
+    public Vector2D add(Vector2D other) {
 	x += other.x;
 	y += other.y;
 
@@ -37,7 +39,7 @@ public class Point2D {
 	return Math.atan2(y, x);
     }
 
-    public Point2D rotate(Point2D center, double angle) {
+    public Vector2D rotate(Vector2D center, double angle) {
 	double newX = x - center.x;
 	double newY = y - center.y;
 
@@ -50,7 +52,7 @@ public class Point2D {
 	return this;
     }
 
-    public Point2D rotate(double angle) {
+    public Vector2D rotate(double angle) {
 	double newX = x * Math.cos(angle) - y * Math.sin(angle);
 	double newY = x * Math.sin(angle) + y * Math.cos(angle);
 
@@ -60,14 +62,18 @@ public class Point2D {
 	return this;
     }
 
-    public static Point2D rotatePoint(Point2D p, double angle) {
+    public Point toPoint() {
+	return new Point(getXInt(), getYInt());
+    }
+
+    public static Vector2D rotatePoint(Vector2D p, double angle) {
 	double x = p.x * Math.cos(angle) - p.y * Math.sin(angle);
 	double y = p.x * Math.sin(angle) + p.y * Math.cos(angle);
 
-	return new Point2D(x, y);
+	return new Vector2D(x, y);
     }
 
-    public static Point2D addPoints(Point2D a, Point2D b) {
-	return new Point2D(a.x + b.x, a.y + b.y);
+    public static Vector2D addPoints(Vector2D a, Vector2D b) {
+	return new Vector2D(a.x + b.x, a.y + b.y);
     }
 }
