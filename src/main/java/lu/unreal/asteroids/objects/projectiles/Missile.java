@@ -4,10 +4,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
-import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
-public class Missile implements RenderObject, Projectile {
+public class Missile implements Projectile {
     private Vector2D position;
     private Vector2D speed;
     private double orientation;

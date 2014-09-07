@@ -8,10 +8,9 @@ import java.util.List;
 import java.util.Random;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
-import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.GameObject;
 
-public class Asteroid implements RenderObject, GameObject {
+public class Asteroid implements GameObject {
     public enum AsteroidSize {
 	SMALL,
 	MEDIUM,
