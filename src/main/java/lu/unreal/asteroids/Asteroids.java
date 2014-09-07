@@ -16,7 +16,6 @@ public class Asteroids {
 	new KeyInput(loop, frame);
 	new WindowInput(loop, frame);
 
-	loop.initLevel();
 	loop.start();
 
     }

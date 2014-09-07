@@ -5,7 +5,7 @@ import lu.unreal.asteroids.engine.interfaces.RenderObject;
 
 public interface GameObject extends RenderObject {
 
-    public void update(int fieldWidth, int fieldHeight);
+    public void update(long deltaTime, int fieldWidth, int fieldHeight);
 
     public Vector2D getPosition();
 

@@ -75,8 +75,10 @@ public class Asteroid implements GameObject {
     }
 
     @Override
-    public void update(int windowWidth, int windowHeight) {
-	position.add(speed);
+    public void update(long deltaTime, int windowWidth, int windowHeight) {
+	double deltaTMillis = deltaTime / 1000_000_000.0;
+
+	position.add(Vector2D.multiplyWithScalar(speed, deltaTMillis));
 
 	if (position.x < 0) {
 	    position.x = windowWidth - position.x;
@@ -91,7 +93,7 @@ public class Asteroid implements GameObject {
 	}
 
 	for (Vector2D p : points) {
-	    p.rotate(omega);
+	    p.rotate(omega * deltaTMillis);
 	}
     }
 

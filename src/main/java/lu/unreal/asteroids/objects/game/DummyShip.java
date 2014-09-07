@@ -12,7 +12,7 @@ public class DummyShip implements Ship {
     private final Vector2D speed = Vector2D.zero();
 
     @Override
-    public void update(int fieldWidth, int fieldHeight) {
+    public void update(long deltaTime, int fieldWidth, int fieldHeight) {
     }
 
     @Override

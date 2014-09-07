@@ -16,7 +16,7 @@ public class BasicShip implements Ship {
 	NONE;
     }
 
-    private static double maxSpeed = 150;
+    private static double maxSpeed = 4000;
 
     private Vector2D position;
     private double orientation;
@@ -30,7 +30,7 @@ public class BasicShip implements Ship {
     private Vector2D[] engineFlare;
     private Rotation rotation;
 
-    private int ticksSinceLastShot;
+    private double timeSinceLastShot;
 
     public BasicShip(Vector2D initialPosition) {
 	position = initialPosition;
@@ -43,10 +43,11 @@ public class BasicShip implements Ship {
     }
 
     @Override
-    public void update(int windowWidth, int windowHeight) {
+    public void update(long deltaTime, int windowWidth, int windowHeight) {
+	double deltaSeconds = deltaTime / 1000_000_000.0;
 
 	if (engine) {
-	    Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 0.5), orientation);
+	    Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 400).multiply(deltaSeconds), orientation);
 	    // TODO: Limit speed
 	    if (Vector2D.addVectors(speed, deltaSpeed).abs() <= maxSpeed) {
 		speed.add(deltaSpeed);
@@ -55,15 +56,15 @@ public class BasicShip implements Ship {
 	}
 	switch (rotation) {
 	case LEFT:
-	    orientation = (orientation - 0.2) % (2 * Math.PI);
+	    orientation = (orientation - 4.0 * deltaSeconds) % (2 * Math.PI);
 	    break;
 	case NONE:
 	    break;
 	case RIGHT:
-	    orientation = (orientation + 0.2) % (2 * Math.PI);
+	    orientation = (orientation + 4.0 * deltaSeconds) % (2 * Math.PI);
 	}
 
-	position.add(speed);
+	position.add(Vector2D.multiplyWithScalar(speed, deltaSeconds));
 	if (position.x < 0) {
 	    position.x = windowWidth - position.x;
 	} else if (position.x > windowWidth) {
@@ -75,7 +76,7 @@ public class BasicShip implements Ship {
 	} else if (position.y > windowHeight) {
 	    position.y = position.y - windowHeight;
 	}
-	ticksSinceLastShot++;
+	timeSinceLastShot += deltaSeconds;
 
     }
 
@@ -135,8 +136,8 @@ public class BasicShip implements Ship {
 
     @Override
     public Projectile getProjectile() {
-	if (fireWeapon && ticksSinceLastShot > 4) {
-	    ticksSinceLastShot = 0;
+	if (fireWeapon && timeSinceLastShot > 0.15) {
+	    timeSinceLastShot = 0;
 	    Vector2D p = Vector2D.rotateVector(hull[0], orientation);
 	    p.add(position);
 	    return new Missile(p, getSpeed(), getOrientation());
