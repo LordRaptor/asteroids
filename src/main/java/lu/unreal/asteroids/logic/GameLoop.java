@@ -107,7 +107,7 @@ public class GameLoop implements ActionListener {
 			if (asteroid.getHp() <= 0) {
 			    //Destroy asteroid
 			    destroyedAsteroids.add(asteroid);
-			    scoreBoard.addScore(asteroid.getScore());
+			    scoreBoard.addPoints(asteroid.getScore());
 			    //Spawn new asteroids
 			    AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
 			    if (size != null) {

@@ -189,8 +189,8 @@ public class BasicShip implements Ship {
     }
 
     @Override
-    public void fireWeapon(boolean fireWeapon) {
-	this.fireWeapon = fireWeapon;
+    public void fireWeapon(boolean fire) {
+	this.fireWeapon = fire;
     }
 
     @Override
