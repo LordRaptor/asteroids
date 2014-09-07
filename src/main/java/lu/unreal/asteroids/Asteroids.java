@@ -9,9 +9,9 @@ public class Asteroids {
     RenderWindow frame;
     GameLoop loop;
 
-    public Asteroids() {
+    public Asteroids(boolean fullScreen) {
 
-	frame = new RenderWindow(3, false, 1280, 1024);
+	frame = new RenderWindow(3, fullScreen, 1280, 1024);
 	frame.setShowFPS(true);
 	loop = new GameLoop(frame);
 	new KeyInput(loop, frame);
@@ -22,7 +22,11 @@ public class Asteroids {
     }
 
     public static void main(String[] args) {
-	new Asteroids();
+	boolean fullScreen = false;
+	if (args.length == 1 && args[0].equalsIgnoreCase("-f")) {
+	    fullScreen = true;
+	}
+	new Asteroids(fullScreen);
 
     }
 
