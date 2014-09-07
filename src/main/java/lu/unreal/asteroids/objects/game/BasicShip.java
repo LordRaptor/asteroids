@@ -15,7 +15,7 @@ public class BasicShip implements Ship {
 	NONE;
     }
 
-    private static double maxSpeed = 75;
+    private static double maxSpeed = 150;
 
     private Vector2D position;
     private double orientation;
