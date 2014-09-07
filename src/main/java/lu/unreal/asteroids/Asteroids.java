@@ -9,9 +9,9 @@ public class Asteroids {
     RenderWindow frame;
     GameLoop loop;
 
-    public Asteroids(boolean fullScreen) {
+    public Asteroids(int width, int height) {
 
-	frame = new RenderWindow(2, fullScreen, 1280, 1024);
+	frame = new RenderWindow(2, false, 1280, 1024);
 	frame.setShowFPS(true);
 	loop = new GameLoop(frame);
 	new KeyInput(loop, frame);
@@ -22,11 +22,14 @@ public class Asteroids {
     }
 
     public static void main(String[] args) {
-	boolean fullScreen = false;
-	if (args.length == 1 && args[0].equalsIgnoreCase("-f")) {
-	    fullScreen = true;
+	if (args.length == 1 && args[0].matches("\\d+x\\d+")) {
+	    String[] parts = args[0].split("x");
+	    int width = Integer.parseInt(parts[0]);
+	    int height = Integer.parseInt(parts[1]);
+	    new Asteroids(width, height);
+	} else {
+	    new Asteroids(1280, 1024);
 	}
-	new Asteroids(fullScreen);
 
     }
 
