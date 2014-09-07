@@ -15,7 +15,8 @@ public class Asteroid implements GameObject {
 	HUGE,
 	LARGE,
 	MEDIUM,
-	SMALL;
+	SMALL,
+	TINY;
 
 	public static AsteroidSize getSmaller(AsteroidSize size) {
 	    switch (size) {
@@ -26,6 +27,8 @@ public class Asteroid implements GameObject {
 	    case MEDIUM:
 		return SMALL;
 	    case SMALL:
+		return TINY;
+	    case TINY:
 	    default:
 		return null;
 	    }
@@ -232,6 +235,7 @@ public class Asteroid implements GameObject {
 	    return Color.BLUE;
 	case SMALL:
 	    return Color.RED;
+	case TINY:
 	default:
 	    return Color.LIGHT_GRAY;
 	}
@@ -246,9 +250,10 @@ public class Asteroid implements GameObject {
 	case MEDIUM:
 	    return 40;
 	case SMALL:
-	    return 15;
+	    return 25;
+	case TINY:
 	default:
-	    return 0;
+	    return 10;
 	}
     }
 
@@ -262,8 +267,9 @@ public class Asteroid implements GameObject {
 	    return 100;
 	case SMALL:
 	    return 125;
+	case TINY:
 	default:
-	    return 0;
+	    return 150;
 	}
     }
 
@@ -277,8 +283,9 @@ public class Asteroid implements GameObject {
 	    return 25;
 	case SMALL:
 	    return 12.5;
+	case TINY:
 	default:
-	    return 50;
+	    return 5;
 	}
     }
 
