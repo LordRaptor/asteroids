@@ -48,6 +48,9 @@ public class GameLoop implements ActionListener {
 	projectiles.clear();
 	frame.clearRenderObjects();
 
+	//Increase level
+	scoreBoard.increaseLevel();
+
 	//init Background
 	frame.addRenderObject(new StarBackground(frame.getWindowWidth(), frame.getWindowHeight()));
 
