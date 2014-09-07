@@ -11,7 +11,7 @@ public class Asteroids {
 
     public Asteroids(int width, int height) {
 
-	frame = new RenderWindow(2, false, 1280, 1024);
+	frame = new RenderWindow(2, false, width, height);
 	frame.setShowFPS(true);
 	loop = new GameLoop(frame);
 	new KeyInput(loop, frame);
@@ -28,7 +28,7 @@ public class Asteroids {
 	    int height = Integer.parseInt(parts[1]);
 	    new Asteroids(width, height);
 	} else {
-	    new Asteroids(1280, 1024);
+	    new Asteroids(1280, 900);
 	}
 
     }
