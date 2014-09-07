@@ -30,10 +30,13 @@ public class RenderWindow extends JFrame {
     double frameTime;
     long lastFrameTimestamp;
 
+    private final boolean fullScreen;
+
     public RenderWindow(int bufferSize, boolean fullScreen, int width, int height) {
 	super();
 	setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
+	this.fullScreen = fullScreen;
 	if (fullScreen) {
 	    GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().setFullScreenWindow(this);
 	} else {
@@ -118,5 +121,13 @@ public class RenderWindow extends JFrame {
 
     public void setShowFPS(boolean showFps) {
 	debug = showFps;
+    }
+
+    @Override
+    public Insets getInsets() {
+	if (fullScreen) {
+	    return new Insets(0, 0, 0, 0);
+	}
+	return super.getInsets();
     }
 }
