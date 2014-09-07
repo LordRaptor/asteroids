@@ -11,7 +11,7 @@ public class Asteroids {
 
     public Asteroids(boolean fullScreen) {
 
-	frame = new RenderWindow(3, fullScreen, 1280, 1024);
+	frame = new RenderWindow(2, fullScreen, 1280, 1024);
 	frame.setShowFPS(true);
 	loop = new GameLoop(frame);
 	new KeyInput(loop, frame);

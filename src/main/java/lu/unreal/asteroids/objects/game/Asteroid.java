@@ -42,6 +42,7 @@ public class Asteroid implements GameObject {
     private Vector2D position;
     private Vector2D speed;
     private double omega;
+    private double orientation;
     private int hp;
     private int score;
 
@@ -55,6 +56,7 @@ public class Asteroid implements GameObject {
 	this.omega = omega;
 	this.position = position;
 	this.speed = speed;
+	this.orientation = 0;
 	this.collisionRadius = 0;
 	this.score = initialScore();
 
@@ -72,13 +74,14 @@ public class Asteroid implements GameObject {
 
 	    points.add(point);
 	}
+	collisionRadius += 10;
     }
 
     @Override
     public void update(long deltaTime, int windowWidth, int windowHeight) {
-	double deltaTMillis = deltaTime / 1000_000_000.0;
+	double deltaTSeconds = deltaTime / 1000_000_000.0;
 
-	position.add(Vector2D.multiplyWithScalar(speed, deltaTMillis));
+	position.add(Vector2D.multiplyWithScalar(speed, deltaTSeconds));
 
 	if (position.x < 0) {
 	    position.x = windowWidth - position.x;
@@ -92,9 +95,7 @@ public class Asteroid implements GameObject {
 	    position.y = position.y - windowHeight;
 	}
 
-	for (Vector2D p : points) {
-	    p.rotate(omega * deltaTMillis);
-	}
+	orientation = (orientation + omega * deltaTSeconds) % (2 * Math.PI);
     }
 
     @Override
@@ -108,17 +109,18 @@ public class Asteroid implements GameObject {
 	boolean needToWrapY = false;
 
 	for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-	    Vector2D translatedPoint = Vector2D.addVectors(position, points.get(pointIndex));
-	    xPoints[pointIndex] = translatedPoint.getXInt();
-	    yPoints[pointIndex] = translatedPoint.getYInt();
+	    Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
+	    p.add(position);
+	    xPoints[pointIndex] = p.getXInt();
+	    yPoints[pointIndex] = p.getYInt();
 
-	    if (translatedPoint.x < 0
-		    || translatedPoint.x > windowWidth) {
+	    if (p.x < 0
+		    || p.x > windowWidth) {
 		needToWrapX = true;
 	    }
 
-	    if (translatedPoint.y < 0
-		    || translatedPoint.y > windowHeight) {
+	    if (p.y < 0
+		    || p.y > windowHeight) {
 		needToWrapY = true;
 	    }
 	}
@@ -134,9 +136,10 @@ public class Asteroid implements GameObject {
 		    center.x = -(windowWidth - center.x);
 		}
 
-		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
-		xPoints[pointIndex] = translatedPoint.getXInt();
-		yPoints[pointIndex] = translatedPoint.getYInt();
+		Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
+		p.add(center);
+		xPoints[pointIndex] = p.getXInt();
+		yPoints[pointIndex] = p.getYInt();
 
 	    }
 	    g2.drawPolygon(xPoints, yPoints, xPoints.length);
@@ -149,9 +152,10 @@ public class Asteroid implements GameObject {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
-		xPoints[pointIndex] = translatedPoint.getXInt();
-		yPoints[pointIndex] = translatedPoint.getYInt();
+		Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
+		p.add(center);
+		xPoints[pointIndex] = p.getXInt();
+		yPoints[pointIndex] = p.getYInt();
 
 	    }
 	    g2.drawPolygon(xPoints, yPoints, xPoints.length);
@@ -169,9 +173,10 @@ public class Asteroid implements GameObject {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
-		xPoints[pointIndex] = translatedPoint.getXInt();
-		yPoints[pointIndex] = translatedPoint.getYInt();
+		Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
+		p.add(center);
+		xPoints[pointIndex] = p.getXInt();
+		yPoints[pointIndex] = p.getYInt();
 
 	    }
 	    g2.drawPolygon(xPoints, yPoints, xPoints.length);
@@ -214,7 +219,9 @@ public class Asteroid implements GameObject {
 	Vector2D[] polygon = new Vector2D[points.size()];
 
 	for (int i = 0; i < points.size(); i++) {
-	    polygon[i] = Vector2D.addVectors(position, points.get(i));
+	    Vector2D p = Vector2D.rotateVector(points.get(i), orientation);
+	    p.add(position);
+	    polygon[i] = p;
 	}
 
 	return polygon;
