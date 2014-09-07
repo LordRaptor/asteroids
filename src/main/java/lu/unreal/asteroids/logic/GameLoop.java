@@ -86,6 +86,7 @@ public class GameLoop implements ActionListener {
 
 	//Init ship
 	playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+	playerShip.raiseShield(true);
 	frame.addRenderObject(playerShip);
 	frame.addRenderObject(scoreBoard);
     }
@@ -177,6 +178,7 @@ public class GameLoop implements ActionListener {
 			frame.removeRenderObject(playerShip);
 			if (scoreBoard.getLives() >= 0) {
 			    playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+			    playerShip.raiseShield(true);
 			    frame.addRenderObject(playerShip);
 			} else {
 			    //TODO: Game over

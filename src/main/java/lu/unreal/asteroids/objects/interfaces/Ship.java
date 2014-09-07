@@ -17,6 +17,8 @@ public interface Ship extends GameObject {
 
     public void fireWeapon(boolean fireWeapon);
 
+    public void raiseShield(boolean on);
+
     public boolean collidesWith(Asteroid asteroid);
 
 }

@@ -70,4 +70,8 @@ public class DummyShip implements Ship {
 	return false;
     }
 
+    @Override
+    public void raiseShield(boolean on) {
+    }
+
 }
