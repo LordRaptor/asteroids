@@ -84,6 +84,12 @@ public class RenderWindow extends JFrame {
 	}
     }
 
+    public void clearRenderObjects() {
+	synchronized (renderOjects) {
+	    renderOjects.clear();
+	}
+    }
+
     public int getWindowWidth() {
 	Insets insets = getInsets();
 	return super.getWidth() - insets.left - insets.right;

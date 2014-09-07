@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import lu.unreal.asteroids.engine.data.Point2D;
+import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.GameObject;
 
@@ -23,14 +23,14 @@ public class Asteroid implements RenderObject, GameObject {
 
     private final int zIndex = 10;
     private AsteroidSize size;
-    private Point2D position;
-    private Point2D speed;
+    private Vector2D position;
+    private Vector2D speed;
     private double omega;
     private int hp;
 
-    List<Point2D> points;
+    List<Vector2D> points;
 
-    public Asteroid(Point2D position, Point2D speed, double omega, AsteroidSize size, int hp) {
+    public Asteroid(Vector2D position, Vector2D speed, double omega, AsteroidSize size, int hp) {
 	this.size = size;
 	this.hp = hp;
 	this.omega = omega;
@@ -40,11 +40,11 @@ public class Asteroid implements RenderObject, GameObject {
 	int numberOfPoints = 4 + rng.nextInt(9);
 
 	double angle = 0;
-	points = new ArrayList<Point2D>(numberOfPoints);
+	points = new ArrayList<Vector2D>(numberOfPoints);
 	for (int i = 0; i < numberOfPoints; i++) {
 	    angle = angle + (2 * Math.PI / numberOfPoints);
-	    Point2D point = new Point2D(getSizeValue() + rng.nextDouble() * 15, 0);
-	    point = Point2D.rotatePoint(point, angle);
+	    Vector2D point = new Vector2D(getSizeValue() + rng.nextDouble() * 15, 0);
+	    point = Vector2D.rotatePoint(point, angle);
 
 	    points.add(point);
 	}
@@ -66,7 +66,7 @@ public class Asteroid implements RenderObject, GameObject {
 	    position.y = position.y - windowHeight;
 	}
 
-	for (Point2D p : points) {
+	for (Vector2D p : points) {
 	    p.rotate(omega);
 	}
     }
@@ -82,7 +82,7 @@ public class Asteroid implements RenderObject, GameObject {
 	boolean needToWrapY = false;
 
 	for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-	    Point2D translatedPoint = Point2D.addPoints(position, points.get(pointIndex));
+	    Vector2D translatedPoint = Vector2D.addPoints(position, points.get(pointIndex));
 	    xPoints[pointIndex] = translatedPoint.getXInt();
 	    yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -101,14 +101,14 @@ public class Asteroid implements RenderObject, GameObject {
 
 	if (needToWrapX && !needToWrapY) {
 	    for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-		Point2D center = new Point2D(position.x, position.y);
+		Vector2D center = new Vector2D(position.x, position.y);
 		if (center.x < windowWidth / 2) {
 		    center.x = windowWidth + center.x;
 		} else {
 		    center.x = -(windowWidth - center.x);
 		}
 
-		Point2D translatedPoint = Point2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -116,14 +116,14 @@ public class Asteroid implements RenderObject, GameObject {
 	    g2.drawPolygon(xPoints, yPoints, xPoints.length);
 	} else if (!needToWrapX && needToWrapY) {
 	    for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-		Point2D center = new Point2D(position.x, position.y);
+		Vector2D center = new Vector2D(position.x, position.y);
 		if (center.y < windowHeight / 2) {
 		    center.y = windowHeight + center.y;
 		} else {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Point2D translatedPoint = Point2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -131,7 +131,7 @@ public class Asteroid implements RenderObject, GameObject {
 	    g2.drawPolygon(xPoints, yPoints, xPoints.length);
 	} else if (needToWrapX && needToWrapY) {
 	    for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-		Point2D center = new Point2D(position.x, position.y);
+		Vector2D center = new Vector2D(position.x, position.y);
 		if (center.x < windowWidth / 2) {
 		    center.x = windowWidth + center.x;
 		} else {
@@ -143,7 +143,7 @@ public class Asteroid implements RenderObject, GameObject {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Point2D translatedPoint = Point2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 

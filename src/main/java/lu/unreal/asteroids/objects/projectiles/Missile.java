@@ -3,21 +3,21 @@ package lu.unreal.asteroids.objects.projectiles;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
-import lu.unreal.asteroids.engine.data.Point2D;
+import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
 public class Missile implements RenderObject, Projectile {
-    private Point2D position;
-    private Point2D speed;
+    private Vector2D position;
+    private Vector2D speed;
     private double orientation;
     private int age;
 
-    public Missile(Point2D initialPosition, Point2D initialSpeed, double orientation) {
+    public Missile(Vector2D initialPosition, Vector2D initialSpeed, double orientation) {
 	this.position = initialPosition;
 
 	this.orientation = orientation;
-	speed = Point2D.addPoints(initialSpeed, new Point2D(0, 10).rotate(orientation));
+	speed = Vector2D.addPoints(initialSpeed, new Vector2D(0, 10).rotate(orientation));
 	age = 0;
 
     }
@@ -42,7 +42,7 @@ public class Missile implements RenderObject, Projectile {
 
     @Override
     public void render(Graphics2D g2, int windowWidth, int windowHeight) {
-	Point2D p2 = Point2D.addPoints(position, new Point2D(0, 2).rotate(orientation));
+	Vector2D p2 = Vector2D.addPoints(position, new Vector2D(0, 2).rotate(orientation));
 
 	g2.setColor(Color.YELLOW);
 	g2.fillOval(position.getXInt() - 1, position.getYInt() - 1, 3, 3);
