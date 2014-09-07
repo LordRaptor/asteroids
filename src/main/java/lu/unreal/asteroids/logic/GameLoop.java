@@ -236,7 +236,7 @@ public class GameLoop implements ActionListener {
 	    while (running) {
 		calculateTick();
 		try {
-		    Thread.sleep(10);
+		    Thread.sleep(15);
 		} catch (InterruptedException e) {
 		    // TODO Auto-generated catch block
 		    e.printStackTrace();

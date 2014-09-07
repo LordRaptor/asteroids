@@ -12,6 +12,7 @@ public class Asteroids {
     public Asteroids() {
 
 	frame = new RenderWindow(3, false, 1280, 1024);
+	frame.setShowFPS(true);
 	loop = new GameLoop(frame);
 	new KeyInput(loop, frame);
 	new WindowInput(loop, frame);
