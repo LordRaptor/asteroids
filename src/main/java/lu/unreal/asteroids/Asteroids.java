@@ -16,12 +16,12 @@ import javax.swing.Timer;
 
 import lu.unreal.asteroids.engine.RenderWindow;
 import lu.unreal.asteroids.engine.data.Point2D;
-import lu.unreal.asteroids.objects.Asteroid;
-import lu.unreal.asteroids.objects.Missile;
-import lu.unreal.asteroids.objects.PlayerShip;
-import lu.unreal.asteroids.objects.PlayerShip.Rotation;
 import lu.unreal.asteroids.objects.Score;
 import lu.unreal.asteroids.objects.StarBackground;
+import lu.unreal.asteroids.objects.game.Asteroid;
+import lu.unreal.asteroids.objects.game.PlayerShip;
+import lu.unreal.asteroids.objects.game.PlayerShip.Rotation;
+import lu.unreal.asteroids.objects.projectiles.Missile;
 
 public class Asteroids implements WindowListener, ActionListener, KeyListener {
 
@@ -61,7 +61,7 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 	    window.addRenderObject(a);
 	}
 
-	ship = new PlayerShip("Player", new Point2D(window.getWindowWidth() / 2, window.getWindowHeight() / 2));
+	ship = new PlayerShip(new Point2D(window.getWindowWidth() / 2, window.getWindowHeight() / 2));
 	window.addRenderObject(ship);
 	missiles = new LinkedList<Missile>();
 
@@ -123,7 +123,7 @@ public class Asteroids implements WindowListener, ActionListener, KeyListener {
 	    List<Missile> missilesToRemove = new LinkedList<Missile>();
 	    for (Missile m : missiles) {
 		m.update(window.getWindowWidth(), window.getWindowHeight());
-		if (m.getAge() > 60) {
+		if (m.timedOut()) {
 		    missilesToRemove.add(m);
 		}
 	    }

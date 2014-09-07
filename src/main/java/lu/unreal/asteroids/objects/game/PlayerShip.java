@@ -1,12 +1,14 @@
-package lu.unreal.asteroids.objects;
+package lu.unreal.asteroids.objects.game;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Point2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
+import lu.unreal.asteroids.objects.interfaces.GameObject;
+import lu.unreal.asteroids.objects.projectiles.Missile;
 
-public class PlayerShip implements RenderObject {
+public class PlayerShip implements RenderObject, GameObject {
     public enum Rotation {
 	LEFT,
 	RIGHT,
@@ -21,7 +23,6 @@ public class PlayerShip implements RenderObject {
     private boolean engine;
     private boolean fireWeapon;
     private int hp;
-    private String id;
     private Color color;
 
     private Point2D[] hull;
@@ -30,23 +31,17 @@ public class PlayerShip implements RenderObject {
 
     private int ticksSinceLastShot;
 
-    public PlayerShip(String id, Point2D initialPosition) {
+    public PlayerShip(Point2D initialPosition) {
 	position = initialPosition;
 	speed = Point2D.zero();
 	orientation = 0;
 	setHp(150);
 	initPoints();
-	this.id = id;
 	this.color = Color.LIGHT_GRAY;
 	this.rotation = Rotation.NONE;
     }
 
     @Override
-    public String getId() {
-	// TODO Auto-generated method stub
-	return id;
-    }
-
     public void update(int windowWidth, int windowHeight) {
 	if (engine) {
 	    Point2D deltaSpeed = Point2D.rotatePoint(new Point2D(0, 0.5), orientation);
@@ -138,7 +133,7 @@ public class PlayerShip implements RenderObject {
 	    ticksSinceLastShot = 0;
 	    Point2D p = Point2D.rotatePoint(hull[0], orientation);
 	    p.add(position);
-	    return new Missile(p, getCurrentSpeed(), getOrientation(), "Missile");
+	    return new Missile(p, getCurrentSpeed(), getOrientation());
 	}
 
 	return null;
