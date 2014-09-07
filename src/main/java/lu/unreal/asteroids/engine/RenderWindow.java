@@ -26,6 +26,9 @@ public class RenderWindow extends JFrame {
 
     private volatile BufferedImage[] buffers;
     private volatile int bufferIndex;
+    boolean debug;
+    double frameTime;
+    long lastFrameTimestamp;
 
     public RenderWindow(int bufferSize, boolean fullScreen, int width, int height) {
 	super();
@@ -45,6 +48,7 @@ public class RenderWindow extends JFrame {
 	}
 
 	renderOjects = new ArrayList<>();
+	lastFrameTimestamp = System.nanoTime();
 	setVisible(true);
     }
 
@@ -59,6 +63,15 @@ public class RenderWindow extends JFrame {
 	    for (RenderObject renderOject : renderOjects) {
 		renderOject.render(g2, getWindowWidth(), getWindowHeight());
 	    }
+	}
+
+	long duration = System.nanoTime() - lastFrameTimestamp;
+	lastFrameTimestamp = System.nanoTime();
+
+	frameTime = frameTime * 0.95 + (duration / 1_000_000_000.0) * 0.05;
+	if (debug) {
+	    Graphics2D g2 = buffers[bufferIndex].createGraphics();
+	    g2.drawString(String.format("%.2f fps", 1.0 / frameTime), insets.left + 15, getWindowHeight() - 20);
 	}
 
     }
@@ -101,5 +114,9 @@ public class RenderWindow extends JFrame {
     public int getWindowHeight() {
 	Insets insets = getInsets();
 	return super.getHeight() - insets.top - insets.bottom;
+    }
+
+    public void setShowFPS(boolean showFps) {
+	debug = showFps;
     }
 }
