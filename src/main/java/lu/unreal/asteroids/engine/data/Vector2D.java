@@ -78,6 +78,13 @@ public class Vector2D {
 	return this;
     }
 
+    public Vector2D multiply(double scalar) {
+	x *= scalar;
+	y *= scalar;
+
+	return this;
+    }
+
     public Point toPoint() {
 	return new Point(getXInt(), getYInt());
     }
@@ -95,5 +102,9 @@ public class Vector2D {
 
     public static Vector2D substractVectors(Vector2D a, Vector2D b) {
 	return new Vector2D(a.x - b.x, a.y - b.y);
+    }
+
+    public static Vector2D multiplyWithScalar(Vector2D a, double scalar) {
+	return new Vector2D(a).multiply(scalar);
     }
 }

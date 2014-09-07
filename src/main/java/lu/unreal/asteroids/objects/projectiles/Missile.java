@@ -12,20 +12,23 @@ public class Missile implements Projectile {
     private Vector2D position;
     private Vector2D speed;
     private double orientation;
-    private int age;
+    private double age;
 
     public Missile(Vector2D initialPosition, Vector2D initialSpeed, double orientation) {
 	this.position = initialPosition;
 
 	this.orientation = orientation;
-	speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 10).rotate(orientation));
+	speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 300).rotate(orientation));
 	age = 0;
 
     }
 
     @Override
-    public void update(int windowWidth, int windowHeight) {
-	position.add(speed);
+    public void update(long deltaTime, int windowWidth, int windowHeight) {
+	double deltaSeconds = deltaTime / 1000_000_000.0;
+
+	position.add(Vector2D.multiplyWithScalar(speed, deltaSeconds));
+
 	if (position.x < 0) {
 	    position.x = windowWidth - position.x;
 	} else if (position.x > windowWidth) {
@@ -37,7 +40,7 @@ public class Missile implements Projectile {
 	} else if (position.y > windowHeight) {
 	    position.y = position.y - windowHeight;
 	}
-	age++;
+	age += deltaSeconds;
 
     }
 
@@ -55,7 +58,7 @@ public class Missile implements Projectile {
 
     @Override
     public boolean timedOut() {
-	return age > 60;
+	return age > 2;
     }
 
     @Override
