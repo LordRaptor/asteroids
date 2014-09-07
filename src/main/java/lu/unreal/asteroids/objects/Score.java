@@ -16,11 +16,6 @@ public class Score implements RenderObject {
     }
 
     @Override
-    public String getId() {
-	return "Score";
-    }
-
-    @Override
     public void render(Graphics2D g2, int windowWidth, int windowHeight) {
 	g2.setColor(Color.WHITE);
 	g2.drawString(String.format("Score: %d", score), 20, 45);

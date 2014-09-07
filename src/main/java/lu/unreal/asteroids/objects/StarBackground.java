@@ -21,11 +21,6 @@ public class StarBackground implements RenderObject {
     }
 
     @Override
-    public String getId() {
-	return "BACKGROUND";
-    }
-
-    @Override
     public void render(Graphics2D g2, int windowWidth, int windowHeight) {
 	g2.setColor(Color.BLACK);
 	g2.fillRect(0, 0, windowWidth, windowHeight);

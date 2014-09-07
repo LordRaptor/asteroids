@@ -1,4 +1,4 @@
-package lu.unreal.asteroids.objects;
+package lu.unreal.asteroids.objects.game;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -9,8 +9,9 @@ import java.util.Random;
 
 import lu.unreal.asteroids.engine.data.Point2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
+import lu.unreal.asteroids.objects.interfaces.GameObject;
 
-public class Asteroid implements RenderObject {
+public class Asteroid implements RenderObject, GameObject {
     public enum AsteroidSize {
 	SMALL,
 	MEDIUM,
@@ -26,7 +27,6 @@ public class Asteroid implements RenderObject {
     private Point2D speed;
     private double omega;
     private int hp;
-    private String id;
 
     List<Point2D> points;
 
@@ -51,11 +51,6 @@ public class Asteroid implements RenderObject {
     }
 
     @Override
-    public String getId() {
-	// TODO Auto-generated method stub
-	return id;
-    }
-
     public void update(int windowWidth, int windowHeight) {
 	position.add(speed);
 

@@ -1,20 +1,19 @@
-package lu.unreal.asteroids.objects;
+package lu.unreal.asteroids.objects.projectiles;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Point2D;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
+import lu.unreal.asteroids.objects.interfaces.Projectile;
 
-public class Missile implements RenderObject {
+public class Missile implements RenderObject, Projectile {
     private Point2D position;
     private Point2D speed;
     private double orientation;
-    private String id;
     private int age;
 
-    public Missile(Point2D initialPosition, Point2D initialSpeed, double orientation, String id) {
-	this.id = id;
+    public Missile(Point2D initialPosition, Point2D initialSpeed, double orientation) {
 	this.position = initialPosition;
 
 	this.orientation = orientation;
@@ -24,11 +23,6 @@ public class Missile implements RenderObject {
     }
 
     @Override
-    public String getId() {
-	// TODO Auto-generated method stub
-	return null;
-    }
-
     public void update(int windowWidth, int windowHeight) {
 	position.add(speed);
 	if (position.x < 0) {
@@ -58,12 +52,12 @@ public class Missile implements RenderObject {
 
     @Override
     public int getZIndex() {
-	// TODO Auto-generated method stub
 	return 15;
     }
 
-    public int getAge() {
-	return age;
+    @Override
+    public boolean timedOut() {
+	return age > 60;
     }
 
 }
