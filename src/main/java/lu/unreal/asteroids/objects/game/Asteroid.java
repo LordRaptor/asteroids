@@ -58,14 +58,14 @@ public class Asteroid implements GameObject {
 	this.collisionRadius = 0;
 	this.score = initialScore();
 
-	int numberOfPoints = 4 + rng.nextInt(9);
+	int numberOfPoints = 6 + rng.nextInt(11);
 
 	double angle = 0;
 	points = new ArrayList<Vector2D>(numberOfPoints);
 
 	for (int i = 0; i < numberOfPoints; i++) {
 	    angle = angle + (2 * Math.PI / numberOfPoints);
-	    double radius = getSizeValue() + rng.nextDouble() * 15;
+	    double radius = getSizeValue() + rng.nextDouble() * (getSizeValue() / 2.0);
 	    collisionRadius = Math.max(collisionRadius, radius);
 	    Vector2D point = new Vector2D(radius, 0);
 	    point = Vector2D.rotateVector(point, angle);
@@ -281,7 +281,7 @@ public class Asteroid implements GameObject {
     private double getSizeValue() {
 	switch (size) {
 	case HUGE:
-	    return 100;
+	    return 75;
 	case LARGE:
 	    return 50;
 	case MEDIUM:

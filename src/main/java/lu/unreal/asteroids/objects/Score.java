@@ -23,7 +23,6 @@ public class Score implements RenderObject {
 	g2.drawString(String.format("Level: %d", level), 15, 15);
 	g2.drawString(String.format("Score: %d", score), 15, 30);
 	g2.drawString(String.format("Remaining Lives: %d", lives), 15, 45);
-
     }
 
     @Override
