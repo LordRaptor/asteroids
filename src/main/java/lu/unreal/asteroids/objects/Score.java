@@ -38,8 +38,8 @@ public class Score implements RenderObject {
 	this.score = score;
     }
 
-    public void addScore(int score) {
-	this.score += score;
+    public void addPoints(int points) {
+	this.score += points;
     }
 
     public int getLives() {

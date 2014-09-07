@@ -43,11 +43,8 @@ public class Missile implements Projectile {
 
     @Override
     public void render(Graphics2D g2, int windowWidth, int windowHeight) {
-	Vector2D p2 = Vector2D.addVectors(position, new Vector2D(0, 2).rotate(orientation));
-
 	g2.setColor(Color.YELLOW);
 	g2.fillOval(position.getXInt() - 1, position.getYInt() - 1, 3, 3);
-//	g2.drawLine(position.getXInt(), position.getYInt(), p2.getXInt(), p2.getYInt());
 
     }
 
