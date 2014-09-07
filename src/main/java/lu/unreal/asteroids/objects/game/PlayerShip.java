@@ -4,12 +4,11 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
-import lu.unreal.asteroids.engine.interfaces.RenderObject;
 import lu.unreal.asteroids.objects.interfaces.GameObject;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.projectiles.Missile;
 
-public class PlayerShip implements RenderObject, GameObject {
+public class PlayerShip implements GameObject {
     public enum Rotation {
 	LEFT,
 	RIGHT,
