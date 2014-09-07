@@ -67,7 +67,7 @@ public class Missile implements Projectile {
     }
 
     @Override
-    public boolean checkCollision(Asteroid asteroid) {
+    public boolean collidesWith(Asteroid asteroid) {
 	//Simple collision check
 	double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
 	if (distance < asteroid.getSimpleColisionRadius()) {

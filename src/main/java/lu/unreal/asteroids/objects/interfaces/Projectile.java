@@ -8,5 +8,5 @@ public interface Projectile extends GameObject {
 
     public int getDamage();
 
-    public boolean checkCollision(Asteroid asteroid);
+    public boolean collidesWith(Asteroid asteroid);
 }

@@ -1,6 +1,6 @@
 package lu.unreal.asteroids.objects.interfaces;
 
-import lu.unreal.asteroids.objects.game.BasicShip;
+import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 
 public interface Ship extends GameObject {
@@ -16,5 +16,7 @@ public interface Ship extends GameObject {
     public void fireEngine(boolean fireEngine);
 
     public void fireWeapon(boolean fireWeapon);
+
+    public boolean collidesWith(Asteroid asteroid);
 
 }

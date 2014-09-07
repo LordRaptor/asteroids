@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
+import lu.unreal.asteroids.engine.utils.CollisionUtils;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 import lu.unreal.asteroids.objects.projectiles.Missile;
@@ -190,5 +191,17 @@ public class BasicShip implements Ship {
     @Override
     public void fireWeapon(boolean fireWeapon) {
 	this.fireWeapon = fireWeapon;
+    }
+
+    @Override
+    public boolean collidesWith(Asteroid asteroid) {
+	//Simple collision check
+	double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
+	if (distance < asteroid.getSimpleColisionRadius()) {
+	    Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+
+	    return CollisionUtils.pointInPolygon(position, collisionPolygon);
+	}
+	return false;
     }
 }
