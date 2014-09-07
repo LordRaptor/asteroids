@@ -15,10 +15,12 @@ import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.objects.Score;
 import lu.unreal.asteroids.objects.StarBackground;
 import lu.unreal.asteroids.objects.game.Asteroid;
+import lu.unreal.asteroids.objects.game.Asteroid.AsteroidSize;
 import lu.unreal.asteroids.objects.game.PlayerShip;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
 public class GameLoop implements ActionListener {
+    private final Random randomGenerator;
     private final List<Asteroid> asteroids;
     private final List<Projectile> projectiles;
 
@@ -31,6 +33,7 @@ public class GameLoop implements ActionListener {
     public GameLoop(RenderWindow frame) {
 	this.frame = frame;
 
+	randomGenerator = new SecureRandom();
 	asteroids = new ArrayList<>();
 	projectiles = new ArrayList<>();
 	scoreBoard = new Score(0, 3);
@@ -47,24 +50,23 @@ public class GameLoop implements ActionListener {
 	frame.addRenderObject(new StarBackground(frame.getWindowWidth(), frame.getWindowHeight()));
 
 	//Init asteroids
-	Random rng = new SecureRandom();
-	int largeAsteroids = 6 + rng.nextInt(7);
+	int largeAsteroids = 6 + randomGenerator.nextInt(7);
 	for (int i = 0; i < largeAsteroids; i++) {
-	    Vector2D position = new Vector2D(rng.nextInt(frame.getWindowWidth()), rng.nextInt(frame.getWindowHeight()));
-	    Vector2D speed = new Vector2D(rng.nextDouble() * 2, rng.nextDouble() * 2);
-	    double omega = (-0.5 + rng.nextDouble()) / 10.0;
+	    Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
+	    Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 2, randomGenerator.nextDouble() * 2);
+	    double omega = (-0.5 + randomGenerator.nextDouble()) / 10.0;
 
-	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.LARGE, 100);
+	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.LARGE);
 	    asteroids.add(a);
 	    frame.addRenderObject(a);
 	}
-	int hugeAsteroids = rng.nextInt(4);
+	int hugeAsteroids = randomGenerator.nextInt(4);
 	for (int i = 0; i < hugeAsteroids; i++) {
-	    Vector2D position = new Vector2D(rng.nextInt(frame.getWindowWidth()), rng.nextInt(frame.getWindowHeight()));
-	    Vector2D speed = new Vector2D(rng.nextDouble() * 2, rng.nextDouble() * 2);
-	    double omega = (-0.5 + rng.nextDouble()) / 10.0;
+	    Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
+	    Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 2, randomGenerator.nextDouble() * 2);
+	    double omega = (-0.5 + randomGenerator.nextDouble()) / 10.0;
 
-	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.HUGE, 150);
+	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.HUGE);
 	    asteroids.add(a);
 	    frame.addRenderObject(a);
 	}
@@ -83,8 +85,45 @@ public class GameLoop implements ActionListener {
 
 	//Update projectiles
 	List<Projectile> projectilesToRemove = new LinkedList<Projectile>();
+	List<Asteroid> destroyedAsteroids = new LinkedList<Asteroid>();
+	List<Asteroid> newAsteroids = new LinkedList<Asteroid>();
 	for (Projectile m : projectiles) {
 	    m.update(frame.getWindowWidth(), frame.getWindowHeight());
+
+	    //Check hits
+	    for (Asteroid asteroid : asteroids) {
+		if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.checkCollision(asteroid)) {
+		    projectilesToRemove.add(m);
+		    asteroid.setHp(asteroid.getHp() - m.getDamage());
+		    if (asteroid.getHp() <= 0) {
+			//Destroy asteroid
+			destroyedAsteroids.add(asteroid);
+			scoreBoard.addScore(asteroid.getScore());
+			//Spawn new asteroids
+			AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
+			if (size != null) {
+			    Vector2D parentSpeed = asteroid.getSpeed();
+			    Vector2D parentPosition = asteroid.getPosition();
+			    double ejectionAngle = randomGenerator.nextDouble() * Math.PI;
+
+			    Vector2D position1 = new Vector2D(10, 0).rotate(ejectionAngle).add(parentPosition);
+			    Vector2D speed1 = new Vector2D(randomGenerator.nextDouble() * 3, 0).rotate(ejectionAngle).add(parentSpeed);
+			    double omega1 = (-0.5 + randomGenerator.nextDouble()) / 10.0;
+
+			    Vector2D position2 = new Vector2D(-10, 0).rotate(ejectionAngle).add(parentPosition);
+			    Vector2D speed2 = new Vector2D(-randomGenerator.nextDouble() * 3, 0).rotate(ejectionAngle).add(parentSpeed);
+			    double omega2 = (-0.5 + randomGenerator.nextDouble()) / 10.0;
+
+			    Asteroid a1 = new Asteroid(position1, speed1, omega1, size);
+			    Asteroid a2 = new Asteroid(position2, speed2, omega2, size);
+
+			    newAsteroids.add(a1);
+			    newAsteroids.add(a2);
+			}
+		    }
+		}
+	    }
+
 	    if (m.timedOut()) {
 		projectilesToRemove.add(m);
 	    }
@@ -92,6 +131,16 @@ public class GameLoop implements ActionListener {
 	projectiles.removeAll(projectilesToRemove);
 	for (Projectile m : projectilesToRemove) {
 	    frame.removeRenderObject(m);
+	}
+
+	asteroids.removeAll(destroyedAsteroids);
+	for (Asteroid a : destroyedAsteroids) {
+	    frame.removeRenderObject(a);
+	}
+
+	asteroids.addAll(newAsteroids);
+	for (Asteroid a : newAsteroids) {
+	    frame.addRenderObject(a);
 	}
 
 	//Update ship

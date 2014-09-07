@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
+import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
 public class Missile implements Projectile {
@@ -16,7 +17,7 @@ public class Missile implements Projectile {
 	this.position = initialPosition;
 
 	this.orientation = orientation;
-	speed = Vector2D.addPoints(initialSpeed, new Vector2D(0, 10).rotate(orientation));
+	speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 10).rotate(orientation));
 	age = 0;
 
     }
@@ -41,7 +42,7 @@ public class Missile implements Projectile {
 
     @Override
     public void render(Graphics2D g2, int windowWidth, int windowHeight) {
-	Vector2D p2 = Vector2D.addPoints(position, new Vector2D(0, 2).rotate(orientation));
+	Vector2D p2 = Vector2D.addVectors(position, new Vector2D(0, 2).rotate(orientation));
 
 	g2.setColor(Color.YELLOW);
 	g2.fillOval(position.getXInt() - 1, position.getYInt() - 1, 3, 3);
@@ -57,6 +58,33 @@ public class Missile implements Projectile {
     @Override
     public boolean timedOut() {
 	return age > 60;
+    }
+
+    @Override
+    public int getDamage() {
+	return 20;
+    }
+
+    @Override
+    public boolean checkCollision(Asteroid asteroid) {
+	//Simple collision check
+	double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
+	if (distance < asteroid.getSimpleColisionRadius()) {
+	    Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+
+	    return true;
+	}
+	return false;
+    }
+
+    @Override
+    public Vector2D getPosition() {
+	return new Vector2D(position);
+    }
+
+    @Override
+    public Vector2D getSpeed() {
+	return new Vector2D(speed);
     }
 
 }

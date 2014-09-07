@@ -16,6 +16,15 @@ public class Vector2D {
 	this.y = y;
     }
 
+    public Vector2D(Vector2D... vector) {
+	this.x = 0;
+	this.y = 0;
+	for (Vector2D v : vector) {
+	    this.x += v.x;
+	    this.y += v.y;
+	}
+    }
+
     public int getXInt() {
 	return (int) Math.round(x);
     }
@@ -27,6 +36,13 @@ public class Vector2D {
     public Vector2D add(Vector2D other) {
 	x += other.x;
 	y += other.y;
+
+	return this;
+    }
+
+    public Vector2D substract(Vector2D other) {
+	x -= other.x;
+	y -= other.y;
 
 	return this;
     }
@@ -66,14 +82,18 @@ public class Vector2D {
 	return new Point(getXInt(), getYInt());
     }
 
-    public static Vector2D rotatePoint(Vector2D p, double angle) {
+    public static Vector2D rotateVector(Vector2D p, double angle) {
 	double x = p.x * Math.cos(angle) - p.y * Math.sin(angle);
 	double y = p.x * Math.sin(angle) + p.y * Math.cos(angle);
 
 	return new Vector2D(x, y);
     }
 
-    public static Vector2D addPoints(Vector2D a, Vector2D b) {
+    public static Vector2D addVectors(Vector2D a, Vector2D b) {
 	return new Vector2D(a.x + b.x, a.y + b.y);
+    }
+
+    public static Vector2D substractVectors(Vector2D a, Vector2D b) {
+	return new Vector2D(a.x - b.x, a.y - b.y);
     }
 }

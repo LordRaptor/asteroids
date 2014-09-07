@@ -45,9 +45,9 @@ public class PlayerShip implements GameObject {
     public void update(int windowWidth, int windowHeight) {
 
 	if (engine) {
-	    Vector2D deltaSpeed = Vector2D.rotatePoint(new Vector2D(0, 0.5), orientation);
+	    Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 0.5), orientation);
 	    // TODO: Limit speed
-	    if (Vector2D.addPoints(speed, deltaSpeed).abs() <= maxSpeed) {
+	    if (Vector2D.addVectors(speed, deltaSpeed).abs() <= maxSpeed) {
 		speed.add(deltaSpeed);
 	    }
 
@@ -86,7 +86,7 @@ public class PlayerShip implements GameObject {
 	int[] yPoints = new int[4];
 
 	for (int i = 0; i < 4; i++) {
-	    Vector2D p = Vector2D.rotatePoint(hull[i], orientation);
+	    Vector2D p = Vector2D.rotateVector(hull[i], orientation);
 	    p.add(position);
 
 	    xPoints[i] = p.getXInt();
@@ -101,7 +101,7 @@ public class PlayerShip implements GameObject {
 	    yPoints = new int[3];
 
 	    for (int i = 0; i < 3; i++) {
-		Vector2D p = Vector2D.rotatePoint(engineFlare[i], orientation);
+		Vector2D p = Vector2D.rotateVector(engineFlare[i], orientation);
 		p.add(position);
 
 		xPoints[i] = p.getXInt();
@@ -135,9 +135,9 @@ public class PlayerShip implements GameObject {
     public Projectile getProjectile() {
 	if (fireWeapon && ticksSinceLastShot > 4) {
 	    ticksSinceLastShot = 0;
-	    Vector2D p = Vector2D.rotatePoint(hull[0], orientation);
+	    Vector2D p = Vector2D.rotateVector(hull[0], orientation);
 	    p.add(position);
-	    return new Missile(p, getCurrentSpeed(), getOrientation());
+	    return new Missile(p, getSpeed(), getOrientation());
 	}
 
 	return null;
@@ -159,12 +159,14 @@ public class PlayerShip implements GameObject {
 	this.hp = hp;
     }
 
+    @Override
     public Vector2D getPosition() {
-	return new Vector2D(position.x, position.y);
+	return new Vector2D(position);
     }
 
-    public Vector2D getCurrentSpeed() {
-	return new Vector2D(speed.x, speed.y);
+    @Override
+    public Vector2D getSpeed() {
+	return new Vector2D(speed);
     }
 
     public double getOrientation() {
