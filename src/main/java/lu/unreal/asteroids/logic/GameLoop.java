@@ -17,6 +17,7 @@ import lu.unreal.asteroids.objects.StarBackground;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.Asteroid.AsteroidSize;
 import lu.unreal.asteroids.objects.game.BasicShip;
+import lu.unreal.asteroids.objects.game.DummyShip;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 
@@ -93,7 +94,7 @@ public class GameLoop implements ActionListener {
 
 	    //Check hits
 	    for (Asteroid asteroid : asteroids) {
-		if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.checkCollision(asteroid)) {
+		if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.collidesWith(asteroid)) {
 		    projectilesToRemove.add(m);
 		    asteroid.setHp(asteroid.getHp() - m.getDamage());
 		    if (asteroid.getHp() <= 0) {
@@ -147,6 +148,21 @@ public class GameLoop implements ActionListener {
 	//Update ship
 	if (playerShip != null) {
 	    playerShip.update(frame.getWindowWidth(), frame.getWindowHeight());
+	    //Check collision
+	    for (Asteroid asteroid : asteroids) {
+		if (playerShip.collidesWith(asteroid)) {
+		    scoreBoard.addLive(-1);
+		    frame.removeRenderObject(playerShip);
+		    if (scoreBoard.getLives() >= 0) {
+			playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+			frame.addRenderObject(playerShip);
+		    } else {
+			//TODO: Game over
+			playerShip = new DummyShip();
+		    }
+
+		}
+	    }
 	    Projectile m = playerShip.getProjectile();
 	    if (m != null) {
 		projectiles.add(m);
