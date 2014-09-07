@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>lu.unreal</groupId>
   <artifactId>asteroids</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
+  <version>1.0.0</version>
   <name>Asteroids</name>
   <build>
     <plugins>
