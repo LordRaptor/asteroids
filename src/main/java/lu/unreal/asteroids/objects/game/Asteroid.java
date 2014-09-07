@@ -203,6 +203,11 @@ public class Asteroid implements GameObject {
 	return new Vector2D(speed);
     }
 
+    @Override
+    public double getOrientation() {
+	return 0;
+    }
+
     public Vector2D[] getColisionPolygon() {
 	Vector2D[] polygon = new Vector2D[points.size()];
 
@@ -288,5 +293,4 @@ public class Asteroid implements GameObject {
 	    return 5;
 	}
     }
-
 }
