@@ -48,7 +48,7 @@ public class GameLoop implements ActionListener {
 	worker = new GameWorker();
     }
 
-    public void initLevel() {
+    public synchronized void initLevel() {
 	asteroids.clear();
 	projectiles.clear();
 	frame.clearRenderObjects();
@@ -90,7 +90,7 @@ public class GameLoop implements ActionListener {
 	frame.addRenderObject(scoreBoard);
     }
 
-    public void calculateTick() {
+    public synchronized void calculateTick() {
 	if (lastTickTimestamp == 0) {
 	    lastTickTimestamp = System.nanoTime();
 	}
@@ -195,7 +195,7 @@ public class GameLoop implements ActionListener {
 
     }
 
-    public void stop() {
+    public synchronized void stop() {
 	timer.stop();
 	worker.stop();
 	while (worker.isRunning()) {
@@ -209,9 +209,10 @@ public class GameLoop implements ActionListener {
 	worker = new GameWorker();
     }
 
-    public void start() {
+    public synchronized void start() {
 	timer.start();
 	if (!worker.isRunning()) {
+	    lastTickTimestamp = System.nanoTime();
 	    new Thread(worker).start();
 	}
 
