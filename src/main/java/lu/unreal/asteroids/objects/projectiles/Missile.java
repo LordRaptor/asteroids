@@ -88,4 +88,9 @@ public class Missile implements Projectile {
 	return new Vector2D(speed);
     }
 
+    @Override
+    public double getOrientation() {
+	return orientation;
+    }
+
 }

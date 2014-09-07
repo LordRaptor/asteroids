@@ -4,11 +4,11 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
-import lu.unreal.asteroids.objects.interfaces.GameObject;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
+import lu.unreal.asteroids.objects.interfaces.Ship;
 import lu.unreal.asteroids.objects.projectiles.Missile;
 
-public class PlayerShip implements GameObject {
+public class BasicShip implements Ship {
     public enum Rotation {
 	LEFT,
 	RIGHT,
@@ -31,7 +31,7 @@ public class PlayerShip implements GameObject {
 
     private int ticksSinceLastShot;
 
-    public PlayerShip(Vector2D initialPosition) {
+    public BasicShip(Vector2D initialPosition) {
 	position = initialPosition;
 	speed = Vector2D.zero();
 	orientation = 0;
@@ -132,6 +132,7 @@ public class PlayerShip implements GameObject {
 	engineFlare[2] = new Vector2D(5, -12);
     }
 
+    @Override
     public Projectile getProjectile() {
 	if (fireWeapon && ticksSinceLastShot > 4) {
 	    ticksSinceLastShot = 0;
@@ -151,10 +152,12 @@ public class PlayerShip implements GameObject {
 	this.color = color;
     }
 
+    @Override
     public int getHp() {
 	return hp;
     }
 
+    @Override
     public void setHp(int hp) {
 	this.hp = hp;
     }
@@ -169,18 +172,22 @@ public class PlayerShip implements GameObject {
 	return new Vector2D(speed);
     }
 
+    @Override
     public double getOrientation() {
 	return orientation;
     }
 
+    @Override
     public void rotate(Rotation r) {
 	this.rotation = r;
     }
 
+    @Override
     public void fireEngine(boolean fireEngine) {
 	engine = fireEngine;
     }
 
+    @Override
     public void fireWeapon(boolean fireWeapon) {
 	this.fireWeapon = fireWeapon;
     }

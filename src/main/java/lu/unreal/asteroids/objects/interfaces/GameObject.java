@@ -10,4 +10,6 @@ public interface GameObject extends RenderObject {
     public Vector2D getPosition();
 
     public Vector2D getSpeed();
+
+    public double getOrientation();
 }

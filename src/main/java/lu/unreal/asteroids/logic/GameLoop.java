@@ -16,15 +16,16 @@ import lu.unreal.asteroids.objects.Score;
 import lu.unreal.asteroids.objects.StarBackground;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.Asteroid.AsteroidSize;
-import lu.unreal.asteroids.objects.game.PlayerShip;
+import lu.unreal.asteroids.objects.game.BasicShip;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
+import lu.unreal.asteroids.objects.interfaces.Ship;
 
 public class GameLoop implements ActionListener {
     private final Random randomGenerator;
     private final List<Asteroid> asteroids;
     private final List<Projectile> projectiles;
 
-    private PlayerShip playerShip;
+    private Ship playerShip;
     private Score scoreBoard;
 
     private final RenderWindow frame;
@@ -72,7 +73,7 @@ public class GameLoop implements ActionListener {
 	}
 
 	//Init ship
-	playerShip = new PlayerShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+	playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
 	frame.addRenderObject(playerShip);
 	frame.addRenderObject(scoreBoard);
     }
@@ -165,7 +166,7 @@ public class GameLoop implements ActionListener {
 	timer.start();
     }
 
-    public PlayerShip getShip() {
+    public Ship getShip() {
 	return playerShip;
     }
 

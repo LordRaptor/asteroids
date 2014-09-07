@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import lu.unreal.asteroids.engine.RenderWindow;
-import lu.unreal.asteroids.objects.game.PlayerShip.Rotation;
+import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 
 public class KeyInput implements KeyListener {
     private final GameLoop loop;
