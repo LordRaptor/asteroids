@@ -12,10 +12,24 @@ import lu.unreal.asteroids.objects.interfaces.GameObject;
 
 public class Asteroid implements GameObject {
     public enum AsteroidSize {
-	SMALL,
-	MEDIUM,
+	HUGE,
 	LARGE,
-	HUGE;
+	MEDIUM,
+	SMALL;
+
+	public static AsteroidSize getSmaller(AsteroidSize size) {
+	    switch (size) {
+	    case HUGE:
+		return LARGE;
+	    case LARGE:
+		return MEDIUM;
+	    case MEDIUM:
+		return SMALL;
+	    case SMALL:
+	    default:
+		return null;
+	    }
+	}
     };
 
     private static final Random rng = new SecureRandom();
@@ -26,24 +40,32 @@ public class Asteroid implements GameObject {
     private Vector2D speed;
     private double omega;
     private int hp;
+    private int score;
+
+    private double collisionRadius;
 
     List<Vector2D> points;
 
-    public Asteroid(Vector2D position, Vector2D speed, double omega, AsteroidSize size, int hp) {
+    public Asteroid(Vector2D position, Vector2D speed, double omega, AsteroidSize size) {
 	this.size = size;
-	this.hp = hp;
+	this.hp = initialHp();
 	this.omega = omega;
 	this.position = position;
 	this.speed = speed;
+	this.collisionRadius = 0;
+	this.score = initialScore();
 
 	int numberOfPoints = 4 + rng.nextInt(9);
 
 	double angle = 0;
 	points = new ArrayList<Vector2D>(numberOfPoints);
+
 	for (int i = 0; i < numberOfPoints; i++) {
 	    angle = angle + (2 * Math.PI / numberOfPoints);
-	    Vector2D point = new Vector2D(getSizeValue() + rng.nextDouble() * 15, 0);
-	    point = Vector2D.rotatePoint(point, angle);
+	    double radius = getSizeValue() + rng.nextDouble() * 15;
+	    collisionRadius = Math.max(collisionRadius, radius);
+	    Vector2D point = new Vector2D(radius, 0);
+	    point = Vector2D.rotateVector(point, angle);
 
 	    points.add(point);
 	}
@@ -81,7 +103,7 @@ public class Asteroid implements GameObject {
 	boolean needToWrapY = false;
 
 	for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-	    Vector2D translatedPoint = Vector2D.addPoints(position, points.get(pointIndex));
+	    Vector2D translatedPoint = Vector2D.addVectors(position, points.get(pointIndex));
 	    xPoints[pointIndex] = translatedPoint.getXInt();
 	    yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -107,7 +129,7 @@ public class Asteroid implements GameObject {
 		    center.x = -(windowWidth - center.x);
 		}
 
-		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -122,7 +144,7 @@ public class Asteroid implements GameObject {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -142,7 +164,7 @@ public class Asteroid implements GameObject {
 		    center.y = -(windowHeight - center.y);
 		}
 
-		Vector2D translatedPoint = Vector2D.addPoints(center, points.get(pointIndex));
+		Vector2D translatedPoint = Vector2D.addVectors(center, points.get(pointIndex));
 		xPoints[pointIndex] = translatedPoint.getXInt();
 		yPoints[pointIndex] = translatedPoint.getYInt();
 
@@ -156,12 +178,48 @@ public class Asteroid implements GameObject {
 	return zIndex;
     }
 
+    public AsteroidSize getSize() {
+	return size;
+    }
+
     public int getHp() {
 	return hp;
     }
 
     public void setHp(int hp) {
 	this.hp = hp;
+    }
+
+    @Override
+    public Vector2D getPosition() {
+	return new Vector2D(position);
+    }
+
+    @Override
+    public Vector2D getSpeed() {
+	return new Vector2D(speed);
+    }
+
+    public Vector2D[] getColisionPolygon() {
+	Vector2D[] polygon = new Vector2D[points.size()];
+
+	for (int i = 0; i < points.size(); i++) {
+	    polygon[i] = Vector2D.addVectors(position, points.get(i));
+	}
+
+	return polygon;
+    }
+
+    public double getSimpleColisionRadius() {
+	return collisionRadius;
+    }
+
+    public int getScore() {
+	return score;
+    }
+
+    public void setScore(int score) {
+	this.score = score;
     }
 
     private Color getColor() {
@@ -176,6 +234,36 @@ public class Asteroid implements GameObject {
 	    return Color.RED;
 	default:
 	    return Color.LIGHT_GRAY;
+	}
+    }
+
+    private int initialHp() {
+	switch (size) {
+	case HUGE:
+	    return 150;
+	case LARGE:
+	    return 75;
+	case MEDIUM:
+	    return 40;
+	case SMALL:
+	    return 15;
+	default:
+	    return 0;
+	}
+    }
+
+    private int initialScore() {
+	switch (size) {
+	case HUGE:
+	    return 50;
+	case LARGE:
+	    return 75;
+	case MEDIUM:
+	    return 100;
+	case SMALL:
+	    return 125;
+	default:
+	    return 0;
 	}
     }
 
