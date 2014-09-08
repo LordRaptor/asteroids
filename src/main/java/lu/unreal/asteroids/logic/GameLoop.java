@@ -187,11 +187,12 @@ public class GameLoop implements ActionListener {
 
 		    }
 		}
-		Projectile m = playerShip.getProjectile();
-		if (m != null) {
-		    projectiles.add(m);
-		    frame.addRenderObject(m);
+		List<Projectile> shots = playerShip.getProjectiles();
+		projectiles.addAll(shots);
+		for (Projectile p : shots) {
+		    frame.addRenderObject(p);
 		}
+
 	    }
 	}
 

@@ -1,11 +1,13 @@
 package lu.unreal.asteroids.objects.interfaces;
 
+import java.util.List;
+
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 
 public interface Ship extends GameObject {
 
-    public Projectile getProjectile();
+    public List<Projectile> getProjectiles();
 
     public int getHp();
 
@@ -20,5 +22,7 @@ public interface Ship extends GameObject {
     public void raiseShield(boolean on);
 
     public boolean collidesWith(Asteroid asteroid);
+
+    public void setWeapon(Weapon weapon);
 
 }
