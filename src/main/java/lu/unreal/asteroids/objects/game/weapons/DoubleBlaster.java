@@ -21,8 +21,8 @@ public class DoubleBlaster implements Weapon {
 	if ((now - lastShot) / 1000.0 > cooldown) {
 	    Vector2D initialPosition1 = new Vector2D(3, 10).rotate(shipOrientation).add(shipPosition);
 	    Vector2D initialPosition2 = new Vector2D(-3, 10).rotate(shipOrientation).add(shipPosition);
-	    shots.add(new PlasmaBlast(initialPosition1, shipSpeed, shipOrientation, 2.0, 15));
-	    shots.add(new PlasmaBlast(initialPosition2, shipSpeed, shipOrientation, 2.0, 15));
+	    shots.add(new PlasmaBlast(initialPosition1, shipSpeed, shipOrientation - 0.05, 2.0, 15));
+	    shots.add(new PlasmaBlast(initialPosition2, shipSpeed, shipOrientation + 0.05, 2.0, 15));
 	    lastShot = now;
 	}
 
