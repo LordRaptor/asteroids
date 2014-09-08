@@ -7,6 +7,10 @@ import java.util.Map;
 
 import lu.unreal.asteroids.engine.RenderWindow;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
+import lu.unreal.asteroids.objects.game.weapons.BasicBlaster;
+import lu.unreal.asteroids.objects.game.weapons.DoubleBlaster;
+import lu.unreal.asteroids.objects.game.weapons.GatlingBlaster;
+import lu.unreal.asteroids.objects.game.weapons.SpreadBlaster;
 
 public class KeyInput implements KeyListener {
     private final GameLoop loop;
@@ -31,6 +35,11 @@ public class KeyInput implements KeyListener {
 	Action rotateRight = new RotateRightAction();
 	Action quitGame = new QuitGameAction();
 
+	Action selectBasicBlaster = new SelectBasicBlasterAction();
+	Action selectDoubleBlaster = new SelectDoubleBlasterAction();
+	Action selectGatlingBlaster = new SelectGatlingBlasterAction();
+	Action selectSpreadBlaster = new SelectSpreadBlasterAction();
+
 	actionMap.put(KeyEvent.VK_UP, fireEngine);
 	actionMap.put(KeyEvent.VK_W, fireEngine);
 
@@ -43,6 +52,11 @@ public class KeyInput implements KeyListener {
 	actionMap.put(KeyEvent.VK_D, rotateRight);
 
 	actionMap.put(KeyEvent.VK_ESCAPE, quitGame);
+
+	actionMap.put(KeyEvent.VK_1, selectBasicBlaster);
+	actionMap.put(KeyEvent.VK_2, selectDoubleBlaster);
+	actionMap.put(KeyEvent.VK_3, selectGatlingBlaster);
+	actionMap.put(KeyEvent.VK_4, selectSpreadBlaster);
 
     }
 
@@ -139,4 +153,39 @@ public class KeyInput implements KeyListener {
 
     }
 
+    private class SelectBasicBlasterAction implements Action {
+
+	@Override
+	public void execute(int keyEventId) {
+	    loop.getShip().setWeapon(new BasicBlaster());
+	}
+
+    }
+
+    private class SelectDoubleBlasterAction implements Action {
+
+	@Override
+	public void execute(int keyEventId) {
+	    loop.getShip().setWeapon(new DoubleBlaster());
+	}
+
+    }
+
+    private class SelectGatlingBlasterAction implements Action {
+
+	@Override
+	public void execute(int keyEventId) {
+	    loop.getShip().setWeapon(new GatlingBlaster());
+	}
+
+    }
+
+    private class SelectSpreadBlasterAction implements Action {
+
+	@Override
+	public void execute(int keyEventId) {
+	    loop.getShip().setWeapon(new SpreadBlaster());
+	}
+
+    }
 }
