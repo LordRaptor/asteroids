@@ -2,12 +2,15 @@ package lu.unreal.asteroids.objects.game;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.util.LinkedList;
+import java.util.List;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.engine.utils.CollisionUtils;
+import lu.unreal.asteroids.objects.game.weapons.BasicBlaster;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
-import lu.unreal.asteroids.objects.projectiles.Missile;
+import lu.unreal.asteroids.objects.interfaces.Weapon;
 
 public class BasicShip implements Ship {
     public enum Rotation {
@@ -31,8 +34,9 @@ public class BasicShip implements Ship {
     private Vector2D[] engineFlare;
     private Rotation rotation;
 
-    private double timeSinceLastShot;
     private double shieldTimer;
+
+    private Weapon weapon = new BasicBlaster();
 
     public BasicShip(Vector2D initialPosition) {
 	position = initialPosition;
@@ -78,7 +82,6 @@ public class BasicShip implements Ship {
 	} else if (position.y > windowHeight) {
 	    position.y = position.y - windowHeight;
 	}
-	timeSinceLastShot += deltaSeconds;
 	if (shieldOn && shieldTimer > 3.0) {
 	    shieldOn = false;
 	    shieldTimer = 0;
@@ -149,15 +152,12 @@ public class BasicShip implements Ship {
     }
 
     @Override
-    public Projectile getProjectile() {
-	if (fireWeapon && timeSinceLastShot > 0.15) {
-	    timeSinceLastShot = 0;
-	    Vector2D p = Vector2D.rotateVector(hull[0], orientation);
-	    p.add(position);
-	    return new Missile(p, getSpeed(), getOrientation());
+    public List<Projectile> getProjectiles() {
+	if (fireWeapon) {
+	    return weapon.fireWeapon(getPosition(), getSpeed(), getOrientation());
 	}
 
-	return null;
+	return new LinkedList<>();
     }
 
     public Color getColor() {
@@ -234,6 +234,11 @@ public class BasicShip implements Ship {
 	    }
 	}
 	return false;
+    }
+
+    @Override
+    public void setWeapon(Weapon weapon) {
+	this.weapon = weapon;
     }
 
 }

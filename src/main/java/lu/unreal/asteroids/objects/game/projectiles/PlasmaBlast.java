@@ -1,4 +1,4 @@
-package lu.unreal.asteroids.objects.projectiles;
+package lu.unreal.asteroids.objects.game.projectiles;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -8,18 +8,22 @@ import lu.unreal.asteroids.engine.utils.CollisionUtils;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
-public class Missile implements Projectile {
+public class PlasmaBlast implements Projectile {
     private Vector2D position;
     private Vector2D speed;
     private double orientation;
     private double age;
+    private final double lifeTime;
+    private final int damage;
 
-    public Missile(Vector2D initialPosition, Vector2D initialSpeed, double orientation) {
+    public PlasmaBlast(Vector2D initialPosition, Vector2D initialSpeed, double orientation, double lifeTime, int damage) {
 	this.position = initialPosition;
 
 	this.orientation = orientation;
-	speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 300).rotate(orientation));
-	age = 0;
+	this.speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 300).rotate(orientation));
+	this.lifeTime = lifeTime;
+	this.age = 0;
+	this.damage = damage;
 
     }
 
@@ -58,12 +62,12 @@ public class Missile implements Projectile {
 
     @Override
     public boolean timedOut() {
-	return age > 2;
+	return age > lifeTime;
     }
 
     @Override
     public int getDamage() {
-	return 20;
+	return damage;
     }
 
     @Override

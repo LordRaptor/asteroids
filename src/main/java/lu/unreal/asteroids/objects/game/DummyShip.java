@@ -1,11 +1,14 @@
 package lu.unreal.asteroids.objects.game;
 
 import java.awt.Graphics2D;
+import java.util.LinkedList;
+import java.util.List;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
+import lu.unreal.asteroids.objects.interfaces.Weapon;
 
 public class DummyShip implements Ship {
     private final Vector2D position = Vector2D.zero();
@@ -40,11 +43,6 @@ public class DummyShip implements Ship {
     }
 
     @Override
-    public Projectile getProjectile() {
-	return null;
-    }
-
-    @Override
     public int getHp() {
 	return 0;
     }
@@ -72,6 +70,15 @@ public class DummyShip implements Ship {
 
     @Override
     public void raiseShield(boolean on) {
+    }
+
+    @Override
+    public void setWeapon(Weapon weapon) {
+    }
+
+    @Override
+    public List<Projectile> getProjectiles() {
+	return new LinkedList<>();
     }
 
 }
