@@ -25,7 +25,7 @@ public class GameLoop implements ActionListener {
     private final Random randomGenerator;
     private final List<Asteroid> asteroids;
     private final List<Projectile> projectiles;
-    private final int MIN_TIMER_DELAY = 16;
+    private final int MIN_TIMER_DELAY = 8;
 
     private Ship playerShip;
     private Score scoreBoard;
@@ -194,11 +194,13 @@ public class GameLoop implements ActionListener {
 
 	    }
 	}
+
+	//Slowing down timer if calculations took to long
 	long duration = System.currentTimeMillis() - start;
-	if (duration > timer.getDelay()) {
+	if (duration - 1 > timer.getDelay()) {
 	    timer.setDelay(timer.getDelay() + 1);
 	    System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
-	} else if (timer.getDelay() > MIN_TIMER_DELAY) {
+	} else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
 	    timer.setDelay(timer.getDelay() - 1);
 	    System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
 	}
