@@ -25,6 +25,7 @@ public class GameLoop implements ActionListener {
     private final Random randomGenerator;
     private final List<Asteroid> asteroids;
     private final List<Projectile> projectiles;
+    private final int MIN_TIMER_DELAY = 16;
 
     private Ship playerShip;
     private Score scoreBoard;
@@ -32,8 +33,6 @@ public class GameLoop implements ActionListener {
     private final RenderWindow frame;
     private final Timer timer;
     private long lastTickTimestamp;
-
-    private GameWorker worker;
 
     public GameLoop(RenderWindow frame) {
 	this.frame = frame;
@@ -43,9 +42,8 @@ public class GameLoop implements ActionListener {
 	projectiles = new ArrayList<>();
 	scoreBoard = new Score(0, 3);
 
-	timer = new Timer(16, this);
+	timer = new Timer(MIN_TIMER_DELAY, this);
 
-	worker = new GameWorker();
     }
 
     public synchronized void initLevel() {
@@ -92,15 +90,16 @@ public class GameLoop implements ActionListener {
     }
 
     public synchronized void calculateTick() {
+	long start = System.currentTimeMillis();
 	if (lastTickTimestamp == 0) {
-	    lastTickTimestamp = System.nanoTime();
+	    lastTickTimestamp = System.currentTimeMillis();
 	}
 	if (asteroids.isEmpty()) {
 	    initLevel();
 	}
 	else {
 	    //Calculate deltaT
-	    long currentTime = System.nanoTime();
+	    long currentTime = System.currentTimeMillis();
 	    long deltaT = currentTime - lastTickTimestamp;
 	    lastTickTimestamp = currentTime;
 	    //Update asteroids
@@ -195,30 +194,23 @@ public class GameLoop implements ActionListener {
 
 	    }
 	}
-
+	long duration = System.currentTimeMillis() - start;
+	if (duration > timer.getDelay()) {
+	    timer.setDelay(timer.getDelay() + 1);
+	    System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
+	} else if (timer.getDelay() > MIN_TIMER_DELAY) {
+	    timer.setDelay(timer.getDelay() - 1);
+	    System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
+	}
     }
 
     public synchronized void stop() {
 	timer.stop();
-	worker.stop();
-	while (worker.isRunning()) {
-	    try {
-		Thread.sleep(50);
-	    } catch (InterruptedException e) {
-		// TODO Auto-generated catch block
-		e.printStackTrace();
-	    }
-	}
-	worker = new GameWorker();
     }
 
     public synchronized void start() {
 	timer.start();
-	if (!worker.isRunning()) {
-	    lastTickTimestamp = System.nanoTime();
-	    new Thread(worker).start();
-	}
-
+	lastTickTimestamp = System.currentTimeMillis();
     }
 
     public Ship getShip() {
@@ -227,35 +219,8 @@ public class GameLoop implements ActionListener {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-	//Render
+	calculateTick();
 	frame.render();
-    }
-
-    private class GameWorker implements Runnable {
-	boolean running = false;
-
-	@Override
-	public void run() {
-	    running = true;
-	    while (running) {
-		calculateTick();
-		try {
-		    Thread.sleep(15);
-		} catch (InterruptedException e) {
-		    // TODO Auto-generated catch block
-		    e.printStackTrace();
-		}
-	    }
-	}
-
-	public void stop() {
-	    running = false;
-	}
-
-	public boolean isRunning() {
-	    return running;
-	}
-
     }
 
 }

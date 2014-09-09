@@ -29,7 +29,7 @@ public class PlasmaBlast implements Projectile {
 
     @Override
     public void update(long deltaTime, int windowWidth, int windowHeight) {
-	double deltaSeconds = deltaTime / 1000_000_000.0;
+	double deltaSeconds = deltaTime / 1000.0;
 
 	position.add(Vector2D.multiplyWithScalar(speed, deltaSeconds));
 

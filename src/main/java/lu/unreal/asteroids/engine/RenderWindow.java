@@ -74,7 +74,7 @@ public class RenderWindow extends JFrame {
 	frameTime = frameTime * 0.95 + (duration / 1_000_000_000.0) * 0.05;
 	if (debug) {
 	    Graphics2D g2 = buffers[bufferIndex].createGraphics();
-	    g2.drawString(String.format("%.2f fps", 1.0 / frameTime), insets.left + 15, getWindowHeight() - 20);
+	    g2.drawString(String.format("%.0f fps", 1.0 / frameTime), insets.left + 15, getWindowHeight() - 20);
 	}
 
     }

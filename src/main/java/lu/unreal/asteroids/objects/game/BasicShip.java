@@ -50,7 +50,7 @@ public class BasicShip implements Ship {
 
     @Override
     public void update(long deltaTime, int windowWidth, int windowHeight) {
-	double deltaSeconds = deltaTime / 1000_000_000.0;
+	double deltaSeconds = deltaTime / 1000.0;
 
 	if (engineOn) {
 	    Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 400).multiply(deltaSeconds), orientation);
@@ -221,7 +221,7 @@ public class BasicShip implements Ship {
 	if (!shieldOn) {
 	    //Simple collision check
 	    double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
-	    if (distance < asteroid.getSimpleColisionRadius()) {
+	    if (distance < asteroid.getSimpleColisionRadius() + 40) {
 		Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
 
 		for (Vector2D hullVertice : hull) {
