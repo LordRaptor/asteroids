@@ -79,7 +79,7 @@ public class Asteroid implements GameObject {
 
     @Override
     public void update(long deltaTime, int windowWidth, int windowHeight) {
-	double deltaTSeconds = deltaTime / 1000_000_000.0;
+	double deltaTSeconds = deltaTime / 1000.0;
 
 	position.add(Vector2D.multiplyWithScalar(speed, deltaTSeconds));
 
