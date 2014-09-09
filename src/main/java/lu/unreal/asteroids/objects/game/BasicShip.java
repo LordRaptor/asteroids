@@ -32,6 +32,7 @@ public class BasicShip implements Ship {
 
     private Vector2D[] hull;
     private Vector2D[] engineFlare;
+    private Vector2D gunmount;
     private Rotation rotation;
 
     private double shieldTimer;
@@ -149,12 +150,14 @@ public class BasicShip implements Ship {
 	engineFlare[0] = new Vector2D(-5, -12);
 	engineFlare[1] = new Vector2D(0, -25);
 	engineFlare[2] = new Vector2D(5, -12);
+
+	gunmount = new Vector2D(0, 11);
     }
 
     @Override
     public List<Projectile> getProjectiles() {
 	if (fireWeapon) {
-	    return weapon.fireWeapon(getPosition(), getSpeed(), getOrientation());
+	    return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getSpeed(), getOrientation());
 	}
 
 	return new LinkedList<>();

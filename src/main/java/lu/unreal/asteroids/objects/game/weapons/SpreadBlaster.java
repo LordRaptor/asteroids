@@ -14,14 +14,14 @@ public class SpreadBlaster implements Weapon {
     private double openingAngle = Math.PI / 6.0;
 
     @Override
-    public List<Projectile> fireWeapon(Vector2D shipPosition, Vector2D shipSpeed, double shipOrientation) {
+    public List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation) {
 	List<Projectile> shots = new LinkedList<>();
 
 	long now = System.currentTimeMillis();
 
 	if ((now - lastShot) / 1000.0 > cooldown) {
 	    for (int i = 0; i < 5; i++) {
-		Vector2D initialPosition = new Vector2D(-2 + i, 10).rotate(shipOrientation).add(shipPosition);
+		Vector2D initialPosition = new Vector2D(-2 + i, 0).rotate(shipOrientation).add(gunMountPosition);
 		double angle = shipOrientation - (openingAngle / 2.0) + (i * openingAngle / 4.0);
 		shots.add(new PlasmaBlast(initialPosition, shipSpeed, angle, 0.75, 10));
 	    }

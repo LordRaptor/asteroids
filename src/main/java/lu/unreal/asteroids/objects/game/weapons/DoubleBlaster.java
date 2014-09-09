@@ -13,14 +13,14 @@ public class DoubleBlaster implements Weapon {
     private final double cooldown = 0.15;
 
     @Override
-    public List<Projectile> fireWeapon(Vector2D shipPosition, Vector2D shipSpeed, double shipOrientation) {
+    public List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation) {
 	List<Projectile> shots = new LinkedList<>();
 
 	long now = System.currentTimeMillis();
 
 	if ((now - lastShot) / 1000.0 > cooldown) {
-	    Vector2D initialPosition1 = new Vector2D(3, 10).rotate(shipOrientation).add(shipPosition);
-	    Vector2D initialPosition2 = new Vector2D(-3, 10).rotate(shipOrientation).add(shipPosition);
+	    Vector2D initialPosition1 = new Vector2D(3, 0).rotate(shipOrientation).add(gunMountPosition);
+	    Vector2D initialPosition2 = new Vector2D(-3, 0).rotate(shipOrientation).add(gunMountPosition);
 	    shots.add(new PlasmaBlast(initialPosition1, shipSpeed, shipOrientation - 0.05, 2.0, 15));
 	    shots.add(new PlasmaBlast(initialPosition2, shipSpeed, shipOrientation + 0.05, 2.0, 15));
 	    lastShot = now;
