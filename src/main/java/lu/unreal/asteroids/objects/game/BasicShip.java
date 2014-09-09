@@ -226,13 +226,19 @@ public class BasicShip implements Ship {
 	    double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
 	    if (distance < asteroid.getSimpleColisionRadius() + 40) {
 		Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
-
+		if (CollisionUtils.pointInPolygon(position, collisionPolygon)) {
+		    System.out.println("Center collided with polygon");
+		    return true;
+		}
+		int index = 0;
 		for (Vector2D hullVertice : hull) {
 		    Vector2D p = Vector2D.rotateVector(hullVertice, orientation);
 		    p.add(position);
 		    if (CollisionUtils.pointInPolygon(p, collisionPolygon)) {
+			System.out.println("Point " + index + " collided with polygon");
 			return true;
 		    }
+		    index++;
 		}
 	    }
 	}

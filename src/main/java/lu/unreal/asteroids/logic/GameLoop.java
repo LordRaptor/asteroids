@@ -40,7 +40,7 @@ public class GameLoop implements ActionListener {
 	randomGenerator = new SecureRandom();
 	asteroids = new ArrayList<>();
 	projectiles = new ArrayList<>();
-	scoreBoard = new Score(0, 3);
+	scoreBoard = new Score(0, 100);
 
 	timer = new Timer(MIN_TIMER_DELAY, this);
 
