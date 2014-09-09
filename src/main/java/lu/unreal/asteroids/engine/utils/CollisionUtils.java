@@ -1,23 +1,21 @@
 package lu.unreal.asteroids.engine.utils;
 
+import java.awt.Polygon;
+
 import lu.unreal.asteroids.engine.data.Vector2D;
 
 public class CollisionUtils {
 
     public static boolean pointInPolygon(Vector2D point, Vector2D[] polygon) {
-	boolean oddNodes = false;
+	int[] xPoints = new int[polygon.length];
+	int[] yPoints = new int[polygon.length];
 
-	int j = polygon.length - 1;
-	for (int i = 0; i < polygon.length - 1; i++) {
-	    if ((polygon[i].y < point.y && polygon[j].y >= point.y
-		    || polygon[j].y < point.y && polygon[i].y >= point.y)
-		    && (polygon[i].x <= point.x || polygon[j].x <= point.x)) {
-		oddNodes ^= (polygon[i].x + (point.y - polygon[i].y) / (polygon[j].y - polygon[i].y) * (polygon[j].x - polygon[i].x) < point.x);
-	    }
-	    j = i;
+	for (int i = 0; i < polygon.length; i++) {
+	    xPoints[i] = polygon[i].getXInt();
+	    yPoints[i] = polygon[i].getYInt();
 	}
 
-	return oddNodes;
+	return new Polygon(xPoints, yPoints, polygon.length).contains(point.x, point.y);
     }
 
 }
