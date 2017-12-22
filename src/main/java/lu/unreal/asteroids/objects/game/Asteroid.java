@@ -34,8 +34,6 @@ public class Asteroid extends AbstractGameObject implements GameObject {
   private static final Random rng = new SecureRandom();
 
   private AsteroidSize size;
-  private double omega;
-  private double orientation;
   private int hp;
   private int score;
 
@@ -69,27 +67,6 @@ public class Asteroid extends AbstractGameObject implements GameObject {
       points.add(point);
     }
     collisionRadius += 10;
-  }
-
-  @Override
-  public void update(long deltaTime, int windowWidth, int windowHeight) {
-    double deltaTSeconds = deltaTime / 1000.0;
-
-    position.add(Vector2D.multiplyWithScalar(speed, deltaTSeconds));
-
-    if (position.x < 0) {
-      position.x = windowWidth - position.x;
-    } else if (position.x > windowWidth) {
-      position.x = position.x - windowWidth;
-    }
-
-    if (position.y < 0) {
-      position.y = windowHeight - position.y;
-    } else if (position.y > windowHeight) {
-      position.y = position.y - windowHeight;
-    }
-
-    orientation = (orientation + omega * deltaTSeconds) % (2 * Math.PI);
   }
 
   @Override
