@@ -12,16 +12,13 @@ import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 import lu.unreal.asteroids.objects.interfaces.Weapon;
 
-public class BasicShip implements Ship {
+public class BasicShip extends AbstractGameObject implements Ship {
   public enum Rotation {
     LEFT, RIGHT, NONE;
   }
 
   private static double maxSpeed = 4000;
 
-  private Vector2D position;
-  private double orientation;
-  private Vector2D speed;
   private boolean engineOn;
   private boolean fireWeapon;
   private boolean shieldOn;
@@ -38,6 +35,7 @@ public class BasicShip implements Ship {
   private Weapon weapon = new BasicBlaster();
 
   public BasicShip(Vector2D initialPosition) {
+    super(20);
     position = initialPosition;
     speed = Vector2D.zero();
     orientation = 0;
@@ -131,11 +129,6 @@ public class BasicShip implements Ship {
 
   }
 
-  @Override
-  public int getZIndex() {
-    return 20;
-  }
-
   private void initPoints() {
     hull = new Vector2D[4];
 
@@ -155,6 +148,10 @@ public class BasicShip implements Ship {
   @Override
   public List<Projectile> getProjectiles() {
     if (fireWeapon) {
+      if (weapon.getAmmoCount().orElse(1) > 0) {
+        return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getSpeed(), getOrientation());
+      }
+      weapon = new BasicBlaster();
       return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getSpeed(), getOrientation());
     }
 
@@ -177,21 +174,6 @@ public class BasicShip implements Ship {
   @Override
   public void setHp(int hp) {
     this.hp = hp;
-  }
-
-  @Override
-  public Vector2D getPosition() {
-    return new Vector2D(position);
-  }
-
-  @Override
-  public Vector2D getSpeed() {
-    return new Vector2D(speed);
-  }
-
-  @Override
-  public double getOrientation() {
-    return orientation;
   }
 
   @Override

@@ -5,18 +5,17 @@ import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.engine.utils.CollisionUtils;
+import lu.unreal.asteroids.objects.game.AbstractGameObject;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 
-public class PlasmaBlast implements Projectile {
-  private Vector2D position;
-  private Vector2D speed;
-  private double orientation;
+public class PlasmaBlast extends AbstractGameObject implements Projectile {
   private double age;
   private final double lifeTime;
   private final int damage;
 
   public PlasmaBlast(Vector2D initialPosition, Vector2D initialSpeed, double orientation, double lifeTime, int damage) {
+    super(15);
     this.position = initialPosition;
 
     this.orientation = orientation;
@@ -56,11 +55,6 @@ public class PlasmaBlast implements Projectile {
   }
 
   @Override
-  public int getZIndex() {
-    return 15;
-  }
-
-  @Override
   public boolean timedOut() {
     return age > lifeTime;
   }
@@ -80,21 +74,6 @@ public class PlasmaBlast implements Projectile {
       return CollisionUtils.pointInPolygon(position, collisionPolygon);
     }
     return false;
-  }
-
-  @Override
-  public Vector2D getPosition() {
-    return new Vector2D(position);
-  }
-
-  @Override
-  public Vector2D getSpeed() {
-    return new Vector2D(speed);
-  }
-
-  @Override
-  public double getOrientation() {
-    return orientation;
   }
 
 }
