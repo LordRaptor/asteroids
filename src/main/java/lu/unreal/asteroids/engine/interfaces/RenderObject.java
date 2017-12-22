@@ -4,8 +4,8 @@ import java.awt.Graphics2D;
 
 public interface RenderObject {
 
-    public void render(Graphics2D g2, int windowWidth, int windowHeight);
+  public void render(Graphics2D g2, int windowWidth, int windowHeight);
 
-    public int getZIndex();
+  public int getZIndex();
 
 }

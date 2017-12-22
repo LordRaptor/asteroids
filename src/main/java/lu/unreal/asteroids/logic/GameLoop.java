@@ -22,207 +22,206 @@ import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 
 public class GameLoop implements ActionListener {
-    private final Random randomGenerator;
-    private final List<Asteroid> asteroids;
-    private final List<Projectile> projectiles;
-    private final int MIN_TIMER_DELAY = 8;
+  private final Random randomGenerator;
+  private final List<Asteroid> asteroids;
+  private final List<Projectile> projectiles;
+  private final int MIN_TIMER_DELAY = 8;
 
-    private Ship playerShip;
-    private Score scoreBoard;
+  private Ship playerShip;
+  private Score scoreBoard;
 
-    private final RenderWindow frame;
-    private final Timer timer;
-    private long lastTickTimestamp;
+  private final RenderWindow frame;
+  private final Timer timer;
+  private long lastTickTimestamp;
 
-    public GameLoop(RenderWindow frame) {
-	this.frame = frame;
+  public GameLoop(RenderWindow frame) {
+    this.frame = frame;
 
-	randomGenerator = new SecureRandom();
-	asteroids = new ArrayList<>();
-	projectiles = new ArrayList<>();
-	scoreBoard = new Score(0, 100);
+    randomGenerator = new SecureRandom();
+    asteroids = new ArrayList<>();
+    projectiles = new ArrayList<>();
+    scoreBoard = new Score(0, 100);
 
-	timer = new Timer(MIN_TIMER_DELAY, this);
+    timer = new Timer(MIN_TIMER_DELAY, this);
 
+  }
+
+  public synchronized void initLevel() {
+    asteroids.clear();
+    projectiles.clear();
+    frame.clearRenderObjects();
+
+    //Set timestamp
+    lastTickTimestamp = 0;
+
+    //Increase level
+    scoreBoard.increaseLevel();
+
+    //init Background
+    frame.addRenderObject(new StarBackground(frame.getWindowWidth(), frame.getWindowHeight()));
+
+    //Init asteroids
+    int largeAsteroids = 6 + randomGenerator.nextInt(7);
+    for (int i = 0; i < largeAsteroids; i++) {
+      Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
+      Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 55, randomGenerator.nextDouble() * 55);
+      double omega = (-0.5 + randomGenerator.nextDouble()) * 2;
+
+      Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.LARGE);
+      asteroids.add(a);
+      frame.addRenderObject(a);
+    }
+    int hugeAsteroids = randomGenerator.nextInt(4);
+    for (int i = 0; i < hugeAsteroids; i++) {
+      Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
+      Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 50, randomGenerator.nextDouble() * 50);
+      double omega = (-0.5 + randomGenerator.nextDouble()) * 2;
+
+      Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.HUGE);
+      asteroids.add(a);
+      frame.addRenderObject(a);
     }
 
-    public synchronized void initLevel() {
-	asteroids.clear();
-	projectiles.clear();
-	frame.clearRenderObjects();
+    //Init ship
+    playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+    playerShip.raiseShield(true);
+    frame.addRenderObject(playerShip);
+    frame.addRenderObject(scoreBoard);
+  }
 
-	//Set timestamp
-	lastTickTimestamp = 0;
+  public synchronized void calculateTick() {
+    long start = System.currentTimeMillis();
+    if (lastTickTimestamp == 0) {
+      lastTickTimestamp = System.currentTimeMillis();
+    }
+    if (asteroids.isEmpty()) {
+      initLevel();
+    } else {
+      //Calculate deltaT
+      long currentTime = System.currentTimeMillis();
+      long deltaT = currentTime - lastTickTimestamp;
+      lastTickTimestamp = currentTime;
+      //Update asteroids
+      for (Asteroid a : asteroids) {
+        a.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+      }
 
-	//Increase level
-	scoreBoard.increaseLevel();
+      //Update projectiles
+      List<Projectile> projectilesToRemove = new LinkedList<Projectile>();
+      List<Asteroid> destroyedAsteroids = new LinkedList<Asteroid>();
+      List<Asteroid> newAsteroids = new LinkedList<Asteroid>();
+      for (Projectile m : projectiles) {
+        m.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
 
-	//init Background
-	frame.addRenderObject(new StarBackground(frame.getWindowWidth(), frame.getWindowHeight()));
+        //Check hits
+        for (Asteroid asteroid : asteroids) {
+          if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.collidesWith(asteroid)) {
+            projectilesToRemove.add(m);
+            asteroid.setHp(asteroid.getHp() - m.getDamage());
+            if (asteroid.getHp() <= 0) {
+              //Destroy asteroid
+              destroyedAsteroids.add(asteroid);
+              scoreBoard.addPoints(asteroid.getScore());
+              //Spawn new asteroids
+              AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
+              if (size != null) {
+                Vector2D parentSpeed = asteroid.getSpeed();
+                Vector2D parentPosition = asteroid.getPosition();
+                double ejectionAngle = randomGenerator.nextDouble() * Math.PI;
 
-	//Init asteroids
-	int largeAsteroids = 6 + randomGenerator.nextInt(7);
-	for (int i = 0; i < largeAsteroids; i++) {
-	    Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
-	    Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 55, randomGenerator.nextDouble() * 55);
-	    double omega = (-0.5 + randomGenerator.nextDouble()) * 2;
+                Vector2D position1 = new Vector2D(10, 0).rotate(ejectionAngle).add(parentPosition);
+                Vector2D speed1 = new Vector2D(randomGenerator.nextDouble() * 65, 0).rotate(ejectionAngle).add(parentSpeed);
+                double omega1 = (-0.5 + randomGenerator.nextDouble()) * 2;
 
-	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.LARGE);
-	    asteroids.add(a);
-	    frame.addRenderObject(a);
-	}
-	int hugeAsteroids = randomGenerator.nextInt(4);
-	for (int i = 0; i < hugeAsteroids; i++) {
-	    Vector2D position = new Vector2D(randomGenerator.nextInt(frame.getWindowWidth()), randomGenerator.nextInt(frame.getWindowHeight()));
-	    Vector2D speed = new Vector2D(randomGenerator.nextDouble() * 50, randomGenerator.nextDouble() * 50);
-	    double omega = (-0.5 + randomGenerator.nextDouble()) * 2;
+                Vector2D position2 = new Vector2D(-10, 0).rotate(ejectionAngle).add(parentPosition);
+                Vector2D speed2 = new Vector2D(-randomGenerator.nextDouble() * 65, 0).rotate(ejectionAngle).add(parentSpeed);
+                double omega2 = (-0.5 + randomGenerator.nextDouble()) * 2;
 
-	    Asteroid a = new Asteroid(position, speed, omega, Asteroid.AsteroidSize.HUGE);
-	    asteroids.add(a);
-	    frame.addRenderObject(a);
-	}
+                Asteroid a1 = new Asteroid(position1, speed1, omega1, size);
+                Asteroid a2 = new Asteroid(position2, speed2, omega2, size);
 
-	//Init ship
-	playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
-	playerShip.raiseShield(true);
-	frame.addRenderObject(playerShip);
-	frame.addRenderObject(scoreBoard);
+                newAsteroids.add(a1);
+                newAsteroids.add(a2);
+              }
+            }
+          }
+        }
+
+        if (m.timedOut()) {
+          projectilesToRemove.add(m);
+        }
+      }
+      projectiles.removeAll(projectilesToRemove);
+      for (Projectile m : projectilesToRemove) {
+        frame.removeRenderObject(m);
+      }
+
+      asteroids.removeAll(destroyedAsteroids);
+      for (Asteroid a : destroyedAsteroids) {
+        frame.removeRenderObject(a);
+      }
+
+      asteroids.addAll(newAsteroids);
+      for (Asteroid a : newAsteroids) {
+        frame.addRenderObject(a);
+      }
+
+      //Update ship
+      if (playerShip != null) {
+        playerShip.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        //Check collision
+        for (Asteroid asteroid : asteroids) {
+          if (playerShip.collidesWith(asteroid)) {
+            scoreBoard.addLive(-1);
+            frame.removeRenderObject(playerShip);
+            if (scoreBoard.getLives() >= 0) {
+              playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+              playerShip.raiseShield(true);
+              frame.addRenderObject(playerShip);
+            } else {
+              //TODO: Game over
+              playerShip = new DummyShip();
+            }
+
+          }
+        }
+        List<Projectile> shots = playerShip.getProjectiles();
+        projectiles.addAll(shots);
+        for (Projectile p : shots) {
+          frame.addRenderObject(p);
+        }
+
+      }
     }
 
-    public synchronized void calculateTick() {
-	long start = System.currentTimeMillis();
-	if (lastTickTimestamp == 0) {
-	    lastTickTimestamp = System.currentTimeMillis();
-	}
-	if (asteroids.isEmpty()) {
-	    initLevel();
-	}
-	else {
-	    //Calculate deltaT
-	    long currentTime = System.currentTimeMillis();
-	    long deltaT = currentTime - lastTickTimestamp;
-	    lastTickTimestamp = currentTime;
-	    //Update asteroids
-	    for (Asteroid a : asteroids) {
-		a.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
-	    }
-
-	    //Update projectiles
-	    List<Projectile> projectilesToRemove = new LinkedList<Projectile>();
-	    List<Asteroid> destroyedAsteroids = new LinkedList<Asteroid>();
-	    List<Asteroid> newAsteroids = new LinkedList<Asteroid>();
-	    for (Projectile m : projectiles) {
-		m.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
-
-		//Check hits
-		for (Asteroid asteroid : asteroids) {
-		    if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.collidesWith(asteroid)) {
-			projectilesToRemove.add(m);
-			asteroid.setHp(asteroid.getHp() - m.getDamage());
-			if (asteroid.getHp() <= 0) {
-			    //Destroy asteroid
-			    destroyedAsteroids.add(asteroid);
-			    scoreBoard.addPoints(asteroid.getScore());
-			    //Spawn new asteroids
-			    AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
-			    if (size != null) {
-				Vector2D parentSpeed = asteroid.getSpeed();
-				Vector2D parentPosition = asteroid.getPosition();
-				double ejectionAngle = randomGenerator.nextDouble() * Math.PI;
-
-				Vector2D position1 = new Vector2D(10, 0).rotate(ejectionAngle).add(parentPosition);
-				Vector2D speed1 = new Vector2D(randomGenerator.nextDouble() * 65, 0).rotate(ejectionAngle).add(parentSpeed);
-				double omega1 = (-0.5 + randomGenerator.nextDouble()) * 2;
-
-				Vector2D position2 = new Vector2D(-10, 0).rotate(ejectionAngle).add(parentPosition);
-				Vector2D speed2 = new Vector2D(-randomGenerator.nextDouble() * 65, 0).rotate(ejectionAngle).add(parentSpeed);
-				double omega2 = (-0.5 + randomGenerator.nextDouble()) * 2;
-
-				Asteroid a1 = new Asteroid(position1, speed1, omega1, size);
-				Asteroid a2 = new Asteroid(position2, speed2, omega2, size);
-
-				newAsteroids.add(a1);
-				newAsteroids.add(a2);
-			    }
-			}
-		    }
-		}
-
-		if (m.timedOut()) {
-		    projectilesToRemove.add(m);
-		}
-	    }
-	    projectiles.removeAll(projectilesToRemove);
-	    for (Projectile m : projectilesToRemove) {
-		frame.removeRenderObject(m);
-	    }
-
-	    asteroids.removeAll(destroyedAsteroids);
-	    for (Asteroid a : destroyedAsteroids) {
-		frame.removeRenderObject(a);
-	    }
-
-	    asteroids.addAll(newAsteroids);
-	    for (Asteroid a : newAsteroids) {
-		frame.addRenderObject(a);
-	    }
-
-	    //Update ship
-	    if (playerShip != null) {
-		playerShip.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
-		//Check collision
-		for (Asteroid asteroid : asteroids) {
-		    if (playerShip.collidesWith(asteroid)) {
-			scoreBoard.addLive(-1);
-			frame.removeRenderObject(playerShip);
-			if (scoreBoard.getLives() >= 0) {
-			    playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
-			    playerShip.raiseShield(true);
-			    frame.addRenderObject(playerShip);
-			} else {
-			    //TODO: Game over
-			    playerShip = new DummyShip();
-			}
-
-		    }
-		}
-		List<Projectile> shots = playerShip.getProjectiles();
-		projectiles.addAll(shots);
-		for (Projectile p : shots) {
-		    frame.addRenderObject(p);
-		}
-
-	    }
-	}
-
-	//Slowing down timer if calculations took to long
-	long duration = System.currentTimeMillis() - start;
-	if (duration - 1 > timer.getDelay()) {
-	    timer.setDelay(timer.getDelay() + 1);
-	    System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
-	} else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
-	    timer.setDelay(timer.getDelay() - 1);
-	    System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
-	}
+    //Slowing down timer if calculations took to long
+    long duration = System.currentTimeMillis() - start;
+    if (duration - 1 > timer.getDelay()) {
+      timer.setDelay(timer.getDelay() + 1);
+      System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
+    } else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
+      timer.setDelay(timer.getDelay() - 1);
+      System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
     }
+  }
 
-    public synchronized void stop() {
-	timer.stop();
-    }
+  public synchronized void stop() {
+    timer.stop();
+  }
 
-    public synchronized void start() {
-	timer.start();
-	lastTickTimestamp = System.currentTimeMillis();
-    }
+  public synchronized void start() {
+    timer.start();
+    lastTickTimestamp = System.currentTimeMillis();
+  }
 
-    public Ship getShip() {
-	return playerShip;
-    }
+  public Ship getShip() {
+    return playerShip;
+  }
 
-    @Override
-    public void actionPerformed(ActionEvent e) {
-	calculateTick();
-	frame.render();
-    }
+  @Override
+  public void actionPerformed(ActionEvent e) {
+    calculateTick();
+    frame.render();
+  }
 
 }

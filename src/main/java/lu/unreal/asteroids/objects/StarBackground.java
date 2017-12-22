@@ -9,33 +9,33 @@ import java.util.Random;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
 
 public class StarBackground implements RenderObject {
-    private Point[] stars;
+  private Point[] stars;
 
-    public StarBackground(int windowWidth, int windowHeight) {
-	stars = new Point[100];
+  public StarBackground(int windowWidth, int windowHeight) {
+    stars = new Point[100];
 
-	Random rng = new SecureRandom();
-	for (int i = 0; i < stars.length; i++) {
-	    stars[i] = new Point(rng.nextInt(windowWidth), rng.nextInt(windowHeight));
-	}
+    Random rng = new SecureRandom();
+    for (int i = 0; i < stars.length; i++) {
+      stars[i] = new Point(rng.nextInt(windowWidth), rng.nextInt(windowHeight));
+    }
+  }
+
+  @Override
+  public void render(Graphics2D g2, int windowWidth, int windowHeight) {
+    g2.setColor(Color.BLACK);
+    g2.fillRect(0, 0, windowWidth, windowHeight);
+
+    g2.setColor(Color.WHITE);
+    for (Point s : stars) {
+      g2.fillOval(s.x, s.y, 3, 3);
     }
 
-    @Override
-    public void render(Graphics2D g2, int windowWidth, int windowHeight) {
-	g2.setColor(Color.BLACK);
-	g2.fillRect(0, 0, windowWidth, windowHeight);
+  }
 
-	g2.setColor(Color.WHITE);
-	for (Point s : stars) {
-	    g2.fillOval(s.x, s.y, 3, 3);
-	}
-
-    }
-
-    @Override
-    public int getZIndex() {
-	// TODO Auto-generated method stub
-	return -1;
-    }
+  @Override
+  public int getZIndex() {
+    // TODO Auto-generated method stub
+    return -1;
+  }
 
 }
