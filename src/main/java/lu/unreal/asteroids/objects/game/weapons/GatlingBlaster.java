@@ -9,21 +9,21 @@ import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Weapon;
 
 public class GatlingBlaster implements Weapon {
-    private long lastShot;
-    private final double cooldown = 0.075;
+  private long lastShot;
+  private final double cooldown = 0.075;
 
-    @Override
-    public List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation) {
-	List<Projectile> shots = new LinkedList<>();
+  @Override
+  public List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation) {
+    List<Projectile> shots = new LinkedList<>();
 
-	long now = System.currentTimeMillis();
+    long now = System.currentTimeMillis();
 
-	if ((now - lastShot) / 1000.0 > cooldown) {
-	    shots.add(new PlasmaBlast(gunMountPosition, shipSpeed, shipOrientation, 2.0, 5));
-	    lastShot = now;
-	}
-
-	return shots;
+    if ((now - lastShot) / 1000.0 > cooldown) {
+      shots.add(new PlasmaBlast(gunMountPosition, shipSpeed, shipOrientation, 2.0, 5));
+      lastShot = now;
     }
+
+    return shots;
+  }
 
 }

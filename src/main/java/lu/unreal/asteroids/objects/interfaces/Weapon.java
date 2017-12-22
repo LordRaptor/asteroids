@@ -6,5 +6,5 @@ import lu.unreal.asteroids.engine.data.Vector2D;
 
 public interface Weapon {
 
-    List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation);
+  List<Projectile> fireWeapon(Vector2D gunMountPosition, Vector2D shipSpeed, double shipOrientation);
 }

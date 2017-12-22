@@ -4,9 +4,9 @@ import lu.unreal.asteroids.objects.game.Asteroid;
 
 public interface Projectile extends GameObject {
 
-    public boolean timedOut();
+  public boolean timedOut();
 
-    public int getDamage();
+  public int getDamage();
 
-    public boolean collidesWith(Asteroid asteroid);
+  public boolean collidesWith(Asteroid asteroid);
 }
