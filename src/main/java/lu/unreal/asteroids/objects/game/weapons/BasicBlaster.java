@@ -2,6 +2,7 @@ package lu.unreal.asteroids.objects.game.weapons;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 
 import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.objects.game.projectiles.PlasmaBlast;
@@ -24,6 +25,16 @@ public class BasicBlaster implements Weapon {
     }
 
     return shots;
+  }
+
+  @Override
+  public Optional<Integer> getAmmoCount() {
+    return Optional.empty();
+  }
+
+  @Override
+  public String getName() {
+    return "Basic Blaster";
   }
 
 }

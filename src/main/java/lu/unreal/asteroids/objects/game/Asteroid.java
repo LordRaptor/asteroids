@@ -10,7 +10,7 @@ import java.util.Random;
 import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.objects.interfaces.GameObject;
 
-public class Asteroid implements GameObject {
+public class Asteroid extends AbstractGameObject implements GameObject {
   public enum AsteroidSize {
     HUGE, LARGE, MEDIUM, SMALL, TINY;
 
@@ -33,10 +33,7 @@ public class Asteroid implements GameObject {
 
   private static final Random rng = new SecureRandom();
 
-  private final int zIndex = 10;
   private AsteroidSize size;
-  private Vector2D position;
-  private Vector2D speed;
   private double omega;
   private double orientation;
   private int hp;
@@ -47,6 +44,7 @@ public class Asteroid implements GameObject {
   List<Vector2D> points;
 
   public Asteroid(Vector2D position, Vector2D speed, double omega, AsteroidSize size) {
+    super(10);
     this.size = size;
     this.hp = initialHp();
     this.omega = omega;
@@ -179,11 +177,6 @@ public class Asteroid implements GameObject {
     }
   }
 
-  @Override
-  public int getZIndex() {
-    return zIndex;
-  }
-
   public AsteroidSize getSize() {
     return size;
   }
@@ -194,21 +187,6 @@ public class Asteroid implements GameObject {
 
   public void setHp(int hp) {
     this.hp = hp;
-  }
-
-  @Override
-  public Vector2D getPosition() {
-    return new Vector2D(position);
-  }
-
-  @Override
-  public Vector2D getSpeed() {
-    return new Vector2D(speed);
-  }
-
-  @Override
-  public double getOrientation() {
-    return 0;
   }
 
   public Vector2D[] getColisionPolygon() {
