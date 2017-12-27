@@ -125,7 +125,7 @@ public class GameLoop implements ActionListener {
               //Spawn new asteroids
               AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
               if (size != null) {
-                Vector2D parentSpeed = asteroid.getSpeed();
+                Vector2D parentSpeed = asteroid.getVelocity();
                 Vector2D parentPosition = asteroid.getPosition();
                 double ejectionAngle = randomGenerator.nextDouble() * Math.PI;
 
