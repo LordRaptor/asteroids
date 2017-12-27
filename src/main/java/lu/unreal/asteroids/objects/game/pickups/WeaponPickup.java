@@ -8,8 +8,8 @@ public abstract class WeaponPickup extends AbstractGameObject {
 
   private final Weapon weapon;
 
-  public WeaponPickup(Weapon weapon, Vector2D position, Vector2D speed, double orientation, double omega) {
-    super(15, position, speed, orientation, omega);
+  public WeaponPickup(Weapon weapon, Vector2D position, Vector2D velocity, double orientation, double omega) {
+    super(15, position, velocity, orientation, omega);
     this.weapon = weapon;
   }
 

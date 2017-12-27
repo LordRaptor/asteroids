@@ -35,9 +35,9 @@ public class BasicShip extends AbstractGameObject implements Ship {
   private Weapon weapon = new BasicBlaster();
 
   public BasicShip(Vector2D initialPosition) {
-    super(20);
+    super(20, initialPosition, Vector2D.zero(), 0, 0);
     position = initialPosition;
-    speed = Vector2D.zero();
+    velocity = Vector2D.zero();
     orientation = 0;
     setHp(150);
     initPoints();
@@ -52,8 +52,8 @@ public class BasicShip extends AbstractGameObject implements Ship {
     if (engineOn) {
       Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 400).multiply(deltaSeconds), orientation);
       // TODO: Limit speed
-      if (Vector2D.addVectors(speed, deltaSpeed).abs() <= maxSpeed) {
-        speed.add(deltaSpeed);
+      if (Vector2D.addVectors(velocity, deltaSpeed).abs() <= maxSpeed) {
+        velocity.add(deltaSpeed);
       }
 
     }
@@ -67,7 +67,7 @@ public class BasicShip extends AbstractGameObject implements Ship {
         orientation = (orientation + 4.0 * deltaSeconds) % (2 * Math.PI);
     }
 
-    position.add(Vector2D.multiplyWithScalar(speed, deltaSeconds));
+    position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
     if (position.x < 0) {
       position.x = windowWidth - position.x;
     } else if (position.x > windowWidth) {
@@ -149,10 +149,10 @@ public class BasicShip extends AbstractGameObject implements Ship {
   public List<Projectile> getProjectiles() {
     if (fireWeapon) {
       if (weapon.getAmmoCount().orElse(1) > 0) {
-        return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getSpeed(), getOrientation());
+        return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getVelocity(), getOrientation());
       }
       weapon = new BasicBlaster();
-      return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getSpeed(), getOrientation());
+      return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getVelocity(), getOrientation());
     }
 
     return new LinkedList<>();

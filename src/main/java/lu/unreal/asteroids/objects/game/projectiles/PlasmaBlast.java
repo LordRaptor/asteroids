@@ -14,12 +14,8 @@ public class PlasmaBlast extends AbstractGameObject implements Projectile {
   private final double lifeTime;
   private final int damage;
 
-  public PlasmaBlast(Vector2D initialPosition, Vector2D initialSpeed, double orientation, double lifeTime, int damage) {
-    super(15);
-    this.position = initialPosition;
-
-    this.orientation = orientation;
-    this.speed = Vector2D.addVectors(initialSpeed, new Vector2D(0, 300).rotate(orientation));
+  public PlasmaBlast(Vector2D initialPosition, Vector2D initialVelocity, double orientation, double lifeTime, int damage) {
+    super(15, initialPosition, Vector2D.addVectors(initialVelocity, new Vector2D(0, 300).rotate(orientation)), orientation, 0);
     this.lifeTime = lifeTime;
     this.age = 0;
     this.damage = damage;
@@ -30,7 +26,7 @@ public class PlasmaBlast extends AbstractGameObject implements Projectile {
   public void update(long deltaTime, int windowWidth, int windowHeight) {
     double deltaSeconds = deltaTime / 1000.0;
 
-    position.add(Vector2D.multiplyWithScalar(speed, deltaSeconds));
+    position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
 
     if (position.x < 0) {
       position.x = windowWidth - position.x;

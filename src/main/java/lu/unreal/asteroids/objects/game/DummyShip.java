@@ -4,6 +4,7 @@ import java.awt.Graphics2D;
 import java.util.LinkedList;
 import java.util.List;
 
+import lu.unreal.asteroids.engine.data.Vector2D;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
@@ -13,7 +14,7 @@ public class DummyShip extends AbstractGameObject implements Ship {
 
 
   public DummyShip() {
-    super(0);
+    super(0, Vector2D.zero(), Vector2D.zero(), 0, 0);
     // TODO Auto-generated constructor stub
   }
 

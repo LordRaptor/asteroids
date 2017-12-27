@@ -41,14 +41,10 @@ public class Asteroid extends AbstractGameObject implements GameObject {
 
   List<Vector2D> points;
 
-  public Asteroid(Vector2D position, Vector2D speed, double omega, AsteroidSize size) {
-    super(10);
+  public Asteroid(Vector2D position, Vector2D velocity, double omega, AsteroidSize size) {
+    super(10, position, velocity, 0, omega);
     this.size = size;
     this.hp = initialHp();
-    this.omega = omega;
-    this.position = position;
-    this.speed = speed;
-    this.orientation = 0;
     this.collisionRadius = 0;
     this.score = initialScore();
 
