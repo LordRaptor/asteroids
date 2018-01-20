@@ -16,7 +16,7 @@ public class KeyInput implements KeyListener {
   private final GameLoop loop;
   private final RenderWindow frame;
 
-  private static Map<Integer, Action> actionMap;
+  private Map<Integer, Action> actionMap;
 
   public KeyInput(GameLoop loop, RenderWindow frame) {
     this.loop = loop;
@@ -87,12 +87,12 @@ public class KeyInput implements KeyListener {
     @Override
     public void execute(int keyEventId) {
       switch (keyEventId) {
-        case KeyEvent.KEY_PRESSED:
-          loop.getShip().fireWeapon(true);
-          break;
-        case KeyEvent.KEY_RELEASED:
-          loop.getShip().fireWeapon(false);
-          break;
+      case KeyEvent.KEY_PRESSED:
+        loop.getShip().fireWeapon(true);
+        break;
+      case KeyEvent.KEY_RELEASED:
+        loop.getShip().fireWeapon(false);
+        break;
       }
 
     }
@@ -103,12 +103,12 @@ public class KeyInput implements KeyListener {
     @Override
     public void execute(int keyEventId) {
       switch (keyEventId) {
-        case KeyEvent.KEY_PRESSED:
-          loop.getShip().fireEngine(true);
-          break;
-        case KeyEvent.KEY_RELEASED:
-          loop.getShip().fireEngine(false);
-          break;
+      case KeyEvent.KEY_PRESSED:
+        loop.getShip().fireEngine(true);
+        break;
+      case KeyEvent.KEY_RELEASED:
+        loop.getShip().fireEngine(false);
+        break;
       }
     }
   }
@@ -118,12 +118,12 @@ public class KeyInput implements KeyListener {
     @Override
     public void execute(int keyEventId) {
       switch (keyEventId) {
-        case KeyEvent.KEY_PRESSED:
-          loop.getShip().rotate(Rotation.LEFT);
-          break;
-        case KeyEvent.KEY_RELEASED:
-          loop.getShip().rotate(Rotation.NONE);
-          break;
+      case KeyEvent.KEY_PRESSED:
+        loop.getShip().rotate(Rotation.LEFT);
+        break;
+      case KeyEvent.KEY_RELEASED:
+        loop.getShip().rotate(Rotation.NONE);
+        break;
       }
     }
   }
@@ -133,12 +133,12 @@ public class KeyInput implements KeyListener {
     @Override
     public void execute(int keyEventId) {
       switch (keyEventId) {
-        case KeyEvent.KEY_PRESSED:
-          loop.getShip().rotate(Rotation.RIGHT);
-          break;
-        case KeyEvent.KEY_RELEASED:
-          loop.getShip().rotate(Rotation.NONE);
-          break;
+      case KeyEvent.KEY_PRESSED:
+        loop.getShip().rotate(Rotation.RIGHT);
+        break;
+      case KeyEvent.KEY_RELEASED:
+        loop.getShip().rotate(Rotation.NONE);
+        break;
       }
     }
   }
