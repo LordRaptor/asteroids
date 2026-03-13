@@ -20,9 +20,9 @@ public class RenderWindow extends JFrame {
 
   private static final long serialVersionUID = -1384578365529999713L;
 
-  private static final RenderObjectComparator comperator = new RenderObjectComparator();
+  private static final RenderObjectComparator comparator = new RenderObjectComparator();
 
-  private final List<RenderObject> renderOjects;
+  private final List<RenderObject> renderObjects;
 
   private volatile BufferedImage[] buffers;
   private volatile int bufferIndex;
@@ -50,7 +50,7 @@ public class RenderWindow extends JFrame {
       buffers[i] = new BufferedImage(getWindowWidth(), getWindowHeight(), BufferedImage.TYPE_INT_RGB);
     }
 
-    renderOjects = new ArrayList<>();
+    renderObjects = new ArrayList<>();
     lastFrameTimestamp = System.currentTimeMillis();
     setVisible(true);
   }
@@ -59,12 +59,12 @@ public class RenderWindow extends JFrame {
   public void paint(Graphics g) {
     Insets insets = getInsets();
     ((Graphics2D) g).drawImage(buffers[bufferIndex], null, insets.left, insets.top);
-    synchronized (renderOjects) {
+    synchronized (renderObjects) {
       bufferIndex = (bufferIndex + 1) % buffers.length;
       Graphics2D g2 = buffers[bufferIndex].createGraphics();
       g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      for (RenderObject renderOject : renderOjects) {
-        renderOject.render(g2, getWindowWidth(), getWindowHeight());
+      for (RenderObject renderObject : renderObjects) {
+        renderObject.render(g2, getWindowWidth(), getWindowHeight());
       }
     }
 
@@ -84,28 +84,28 @@ public class RenderWindow extends JFrame {
   }
 
   public void addRenderObject(RenderObject r) {
-    synchronized (renderOjects) {
-      renderOjects.add(r);
-      Collections.sort(renderOjects, comperator);
+    synchronized (renderObjects) {
+      renderObjects.add(r);
+      Collections.sort(renderObjects, comparator);
     }
   }
 
   public void addRenderObjects(Collection<RenderObject> objects) {
-    synchronized (renderOjects) {
-      renderOjects.addAll(objects);
-      Collections.sort(renderOjects, comperator);
+    synchronized (renderObjects) {
+      renderObjects.addAll(objects);
+      Collections.sort(renderObjects, comparator);
     }
   }
 
   public boolean removeRenderObject(RenderObject r) {
-    synchronized (renderOjects) {
-      return renderOjects.remove(r);
+    synchronized (renderObjects) {
+      return renderObjects.remove(r);
     }
   }
 
   public void clearRenderObjects() {
-    synchronized (renderOjects) {
-      renderOjects.clear();
+    synchronized (renderObjects) {
+      renderObjects.clear();
     }
   }
 

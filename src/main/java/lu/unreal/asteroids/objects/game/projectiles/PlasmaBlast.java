@@ -26,19 +26,22 @@ public class PlasmaBlast extends AbstractGameObject implements Projectile {
   public void update(long deltaTime, int windowWidth, int windowHeight) {
     double deltaSeconds = deltaTime / 1000.0;
 
-    position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
+    position = position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
 
-    if (position.x < 0) {
-      position.x = windowWidth - position.x;
-    } else if (position.x > windowWidth) {
-      position.x = position.x - windowWidth;
+    double px = position.x;
+    double py = position.y;
+    if (px < 0) {
+      px = windowWidth + px;
+    } else if (px > windowWidth) {
+      px = px - windowWidth;
     }
 
-    if (position.y < 0) {
-      position.y = windowHeight - position.y;
-    } else if (position.y > windowHeight) {
-      position.y = position.y - windowHeight;
+    if (py < 0) {
+      py = windowHeight + py;
+    } else if (py > windowHeight) {
+      py = py - windowHeight;
     }
+    position = new Vector2D(px, py);
     age += deltaSeconds;
 
   }
@@ -64,8 +67,8 @@ public class PlasmaBlast extends AbstractGameObject implements Projectile {
   public boolean collidesWith(Asteroid asteroid) {
     //Simple collision check
     double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
-    if (distance < asteroid.getSimpleColisionRadius()) {
-      Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+    if (distance < asteroid.getSimpleCollisionRadius()) {
+      Vector2D[] collisionPolygon = asteroid.getCollisionPolygon();
 
       return CollisionUtils.pointInPolygon(position, collisionPolygon);
     }

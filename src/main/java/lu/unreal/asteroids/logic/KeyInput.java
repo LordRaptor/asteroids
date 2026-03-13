@@ -86,6 +86,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       switch (keyEventId) {
       case KeyEvent.KEY_PRESSED:
         loop.getShip().fireWeapon(true);
@@ -102,6 +103,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       switch (keyEventId) {
       case KeyEvent.KEY_PRESSED:
         loop.getShip().fireEngine(true);
@@ -117,6 +119,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       switch (keyEventId) {
       case KeyEvent.KEY_PRESSED:
         loop.getShip().rotate(Rotation.LEFT);
@@ -132,6 +135,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       switch (keyEventId) {
       case KeyEvent.KEY_PRESSED:
         loop.getShip().rotate(Rotation.RIGHT);
@@ -157,6 +161,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       loop.getShip().setWeapon(new BasicBlaster());
     }
 
@@ -166,6 +171,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       loop.getShip().setWeapon(new DoubleBlaster());
     }
 
@@ -175,6 +181,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       loop.getShip().setWeapon(new GatlingBlaster());
     }
 
@@ -184,6 +191,7 @@ public class KeyInput implements KeyListener {
 
     @Override
     public void execute(int keyEventId) {
+      if (loop.getShip() == null) return;
       loop.getShip().setWeapon(new SpreadBlaster());
     }
 

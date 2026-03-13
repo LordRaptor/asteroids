@@ -8,8 +8,8 @@ public class Vector2D {
     return new Vector2D(0, 0);
   }
 
-  public double x;
-  public double y;
+  public final double x;
+  public final double y;
 
   public Vector2D(double x, double y) {
     this.x = x;
@@ -17,12 +17,14 @@ public class Vector2D {
   }
 
   public Vector2D(Vector2D... vector) {
-    this.x = 0;
-    this.y = 0;
+    double sumX = 0;
+    double sumY = 0;
     for (Vector2D v : vector) {
-      this.x += v.x;
-      this.y += v.y;
+      sumX += v.x;
+      sumY += v.y;
     }
+    this.x = sumX;
+    this.y = sumY;
   }
 
   public int getXInt() {
@@ -34,17 +36,11 @@ public class Vector2D {
   }
 
   public Vector2D add(Vector2D other) {
-    x += other.x;
-    y += other.y;
-
-    return this;
+    return new Vector2D(x + other.x, y + other.y);
   }
 
   public Vector2D substract(Vector2D other) {
-    x -= other.x;
-    y -= other.y;
-
-    return this;
+    return new Vector2D(x - other.x, y - other.y);
   }
 
   public double abs() {
@@ -56,33 +52,24 @@ public class Vector2D {
   }
 
   public Vector2D rotate(Vector2D center, double angle) {
-    double newX = x - center.x;
-    double newY = y - center.y;
+    double dx = x - center.x;
+    double dy = y - center.y;
 
-    newX = newX * Math.cos(angle) - newY * Math.sin(angle);
-    newY = newX * Math.sin(angle) - newY * Math.cos(angle);
+    double newX = dx * Math.cos(angle) - dy * Math.sin(angle);
+    double newY = dx * Math.sin(angle) + dy * Math.cos(angle);
 
-    x = newX + center.x;
-    y = newY + center.y;
-
-    return this;
+    return new Vector2D(newX + center.x, newY + center.y);
   }
 
   public Vector2D rotate(double angle) {
     double newX = x * Math.cos(angle) - y * Math.sin(angle);
     double newY = x * Math.sin(angle) + y * Math.cos(angle);
 
-    x = newX;
-    y = newY;
-
-    return this;
+    return new Vector2D(newX, newY);
   }
 
   public Vector2D multiply(double scalar) {
-    x *= scalar;
-    y *= scalar;
-
-    return this;
+    return new Vector2D(x * scalar, y * scalar);
   }
 
   public Point toPoint() {
@@ -104,7 +91,11 @@ public class Vector2D {
     return new Vector2D(a.x - b.x, a.y - b.y);
   }
 
+  public static Vector2D subtractVectors(Vector2D a, Vector2D b) {
+    return new Vector2D(a.x - b.x, a.y - b.y);
+  }
+
   public static Vector2D multiplyWithScalar(Vector2D a, double scalar) {
-    return new Vector2D(a).multiply(scalar);
+    return new Vector2D(a.x * scalar, a.y * scalar);
   }
 }

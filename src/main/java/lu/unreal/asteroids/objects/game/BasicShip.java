@@ -53,7 +53,7 @@ public class BasicShip extends AbstractGameObject implements Ship {
       Vector2D deltaSpeed = Vector2D.rotateVector(new Vector2D(0, 400).multiply(deltaSeconds), orientation);
       // TODO: Limit speed
       if (Vector2D.addVectors(velocity, deltaSpeed).abs() <= maxSpeed) {
-        velocity.add(deltaSpeed);
+        velocity = velocity.add(deltaSpeed);
       }
 
     }
@@ -67,18 +67,21 @@ public class BasicShip extends AbstractGameObject implements Ship {
         orientation = (orientation + 4.0 * deltaSeconds) % (2 * Math.PI);
     }
 
-    position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
-    if (position.x < 0) {
-      position.x = windowWidth - position.x;
-    } else if (position.x > windowWidth) {
-      position.x = position.x - windowWidth;
+    position = position.add(Vector2D.multiplyWithScalar(velocity, deltaSeconds));
+    double px = position.x;
+    double py = position.y;
+    if (px < 0) {
+      px = windowWidth + px;
+    } else if (px > windowWidth) {
+      px = px - windowWidth;
     }
 
-    if (position.y < 0) {
-      position.y = windowHeight - position.y;
-    } else if (position.y > windowHeight) {
-      position.y = position.y - windowHeight;
+    if (py < 0) {
+      py = windowHeight + py;
+    } else if (py > windowHeight) {
+      py = py - windowHeight;
     }
+    position = new Vector2D(px, py);
     if (shieldOn && shieldTimer > 3.0) {
       shieldOn = false;
       shieldTimer = 0;
@@ -97,8 +100,7 @@ public class BasicShip extends AbstractGameObject implements Ship {
     int[] yPoints = new int[4];
 
     for (int i = 0; i < 4; i++) {
-      Vector2D p = Vector2D.rotateVector(hull[i], orientation);
-      p.add(position);
+      Vector2D p = Vector2D.rotateVector(hull[i], orientation).add(position);
 
       xPoints[i] = p.getXInt();
       yPoints[i] = p.getYInt();
@@ -109,11 +111,9 @@ public class BasicShip extends AbstractGameObject implements Ship {
     if (engineOn) {
       g2.setColor(Color.YELLOW);
       yPoints = new int[3];
-      yPoints = new int[3];
 
       for (int i = 0; i < 3; i++) {
-        Vector2D p = Vector2D.rotateVector(engineFlare[i], orientation);
-        p.add(position);
+        Vector2D p = Vector2D.rotateVector(engineFlare[i], orientation).add(position);
 
         xPoints[i] = p.getXInt();
         yPoints[i] = p.getYInt();
@@ -204,16 +204,15 @@ public class BasicShip extends AbstractGameObject implements Ship {
     if (!shieldOn) {
       //Simple collision check
       double distance = Vector2D.substractVectors(position, asteroid.getPosition()).abs();
-      if (distance < asteroid.getSimpleColisionRadius() + 40) {
-        Vector2D[] collisionPolygon = asteroid.getColisionPolygon();
+      if (distance < asteroid.getSimpleCollisionRadius() + 40) {
+        Vector2D[] collisionPolygon = asteroid.getCollisionPolygon();
 
         if (CollisionUtils.pointInPolygon(position, collisionPolygon)) {
           return true;
         }
 
         for (Vector2D hullVertice : hull) {
-          Vector2D p = Vector2D.rotateVector(hullVertice, orientation);
-          p.add(position);
+          Vector2D p = Vector2D.rotateVector(hullVertice, orientation).add(position);
           if (CollisionUtils.pointInPolygon(p, collisionPolygon)) {
             return true;
           }

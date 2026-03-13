@@ -2,22 +2,23 @@ package lu.unreal.asteroids.logic;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import javax.swing.Timer;
 
 import lu.unreal.asteroids.engine.RenderWindow;
 import lu.unreal.asteroids.engine.data.Vector2D;
+import lu.unreal.asteroids.objects.GameOverOverlay;
 import lu.unreal.asteroids.objects.Score;
 import lu.unreal.asteroids.objects.StarBackground;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.Asteroid.AsteroidSize;
 import lu.unreal.asteroids.objects.game.BasicShip;
-import lu.unreal.asteroids.objects.game.DummyShip;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 
@@ -37,10 +38,10 @@ public class GameLoop implements ActionListener {
   public GameLoop(RenderWindow frame) {
     this.frame = frame;
 
-    randomGenerator = new SecureRandom();
+    randomGenerator = new Random();
     asteroids = new ArrayList<>();
     projectiles = new ArrayList<>();
-    scoreBoard = new Score(0, 100);
+    scoreBoard = new Score(0, 3);
 
     timer = new Timer(MIN_TIMER_DELAY, this);
 
@@ -107,8 +108,8 @@ public class GameLoop implements ActionListener {
       }
 
       //Update projectiles
-      List<Projectile> projectilesToRemove = new LinkedList<Projectile>();
-      List<Asteroid> destroyedAsteroids = new LinkedList<Asteroid>();
+      Set<Projectile> projectilesToRemove = new HashSet<Projectile>();
+      Set<Asteroid> destroyedAsteroids = new HashSet<Asteroid>();
       List<Asteroid> newAsteroids = new LinkedList<Asteroid>();
       for (Projectile m : projectiles) {
         m.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
@@ -179,13 +180,15 @@ public class GameLoop implements ActionListener {
               playerShip.raiseShield(true);
               frame.addRenderObject(playerShip);
             } else {
-              //TODO: Game over
-              playerShip = new DummyShip();
+              //Game over
+              timer.stop();
+              playerShip = null;
+              frame.addRenderObject(new GameOverOverlay());
             }
-
+            break;
           }
         }
-        List<Projectile> shots = playerShip.getProjectiles();
+        List<Projectile> shots = playerShip != null ? playerShip.getProjectiles() : new LinkedList<>();
         projectiles.addAll(shots);
         for (Projectile p : shots) {
           frame.addRenderObject(p);

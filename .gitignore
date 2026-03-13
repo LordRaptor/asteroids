@@ -1,3 +1,10 @@
 target/
 *.iml
 .idea/
+/.env
+/.junie/memory/errors.md
+/.junie/memory/feedback.md
+/src/main/java/lu/unreal/asteroids/objects/GameOverOverlay.java
+/.junie/memory/language.json
+/.junie/memory/memory.version
+/.junie/memory/tasks.md

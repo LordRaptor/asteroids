@@ -2,7 +2,6 @@ package lu.unreal.asteroids.objects.game;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -31,7 +30,7 @@ public class Asteroid extends AbstractGameObject implements GameObject {
     }
   };
 
-  private static final Random rng = new SecureRandom();
+  private static final Random rng = new Random();
 
   private AsteroidSize size;
   private int hp;
@@ -76,8 +75,7 @@ public class Asteroid extends AbstractGameObject implements GameObject {
     boolean needToWrapY = false;
 
     for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-      Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
-      p.add(position);
+      Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation).add(position);
       xPoints[pointIndex] = p.getXInt();
       yPoints[pointIndex] = p.getYInt();
 
@@ -95,16 +93,10 @@ public class Asteroid extends AbstractGameObject implements GameObject {
     g2.drawPolygon(xPoints, yPoints, xPoints.length);
 
     if (needToWrapX && !needToWrapY) {
+      double cx = position.x < windowWidth / 2 ? windowWidth + position.x : -(windowWidth - position.x);
+      Vector2D wrappedCenter = new Vector2D(cx, position.y);
       for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-        Vector2D center = new Vector2D(position.x, position.y);
-        if (center.x < windowWidth / 2) {
-          center.x = windowWidth + center.x;
-        } else {
-          center.x = -(windowWidth - center.x);
-        }
-
-        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
-        p.add(center);
+        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation).add(wrappedCenter);
         xPoints[pointIndex] = p.getXInt();
         yPoints[pointIndex] = p.getYInt();
 
@@ -114,13 +106,12 @@ public class Asteroid extends AbstractGameObject implements GameObject {
       for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
         Vector2D center = new Vector2D(position.x, position.y);
         if (center.y < windowHeight / 2) {
-          center.y = windowHeight + center.y;
+          center = new Vector2D(center.x, windowHeight + center.y);
         } else {
-          center.y = -(windowHeight - center.y);
+          center = new Vector2D(center.x, -(windowHeight - center.y));
         }
 
-        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
-        p.add(center);
+        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation).add(center);
         xPoints[pointIndex] = p.getXInt();
         yPoints[pointIndex] = p.getYInt();
 
@@ -128,20 +119,11 @@ public class Asteroid extends AbstractGameObject implements GameObject {
       g2.drawPolygon(xPoints, yPoints, xPoints.length);
     } else if (needToWrapX && needToWrapY) {
       for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
-        Vector2D center = new Vector2D(position.x, position.y);
-        if (center.x < windowWidth / 2) {
-          center.x = windowWidth + center.x;
-        } else {
-          center.x = -(windowWidth - center.x);
-        }
-        if (center.y < windowHeight / 2) {
-          center.y = windowHeight + center.y;
-        } else {
-          center.y = -(windowHeight - center.y);
-        }
+        double cx = position.x < windowWidth / 2 ? windowWidth + position.x : -(windowWidth - position.x);
+        double cy = position.y < windowHeight / 2 ? windowHeight + position.y : -(windowHeight - position.y);
+        Vector2D center = new Vector2D(cx, cy);
 
-        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation);
-        p.add(center);
+        Vector2D p = Vector2D.rotateVector(points.get(pointIndex), orientation).add(center);
         xPoints[pointIndex] = p.getXInt();
         yPoints[pointIndex] = p.getYInt();
 
@@ -162,18 +144,28 @@ public class Asteroid extends AbstractGameObject implements GameObject {
     this.hp = hp;
   }
 
-  public Vector2D[] getColisionPolygon() {
+  public Vector2D[] getCollisionPolygon() {
     Vector2D[] polygon = new Vector2D[points.size()];
 
     for (int i = 0; i < points.size(); i++) {
-      Vector2D p = Vector2D.rotateVector(points.get(i), orientation);
-      p.add(position);
-      polygon[i] = p;
+      polygon[i] = Vector2D.rotateVector(points.get(i), orientation).add(position);
     }
 
     return polygon;
   }
 
+  /** @deprecated Use {@link #getCollisionPolygon()} instead. */
+  @Deprecated
+  public Vector2D[] getColisionPolygon() {
+    return getCollisionPolygon();
+  }
+
+  public double getSimpleCollisionRadius() {
+    return collisionRadius;
+  }
+
+  /** @deprecated Use {@link #getSimpleCollisionRadius()} instead. */
+  @Deprecated
   public double getSimpleColisionRadius() {
     return collisionRadius;
   }

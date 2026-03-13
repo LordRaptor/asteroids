@@ -43,19 +43,22 @@ public abstract class AbstractGameObject implements GameObject{
   public void update(long deltaTime, int fieldWidth, int fieldHeight) {
     double deltaTSeconds = deltaTime / 1000.0;
 
-    position.add(Vector2D.multiplyWithScalar(velocity, deltaTSeconds));
+    position = position.add(Vector2D.multiplyWithScalar(velocity, deltaTSeconds));
 
-    if (position.x < 0) {
-      position.x = fieldWidth - position.x;
-    } else if (position.x > fieldWidth) {
-      position.x = position.x - fieldWidth;
+    double px = position.x;
+    double py = position.y;
+    if (px < 0) {
+      px = fieldWidth + px;
+    } else if (px > fieldWidth) {
+      px = px - fieldWidth;
     }
 
-    if (position.y < 0) {
-      position.y = fieldHeight - position.y;
-    } else if (position.y > fieldHeight) {
-      position.y = position.y - fieldHeight;
+    if (py < 0) {
+      py = fieldHeight + py;
+    } else if (py > fieldHeight) {
+      py = py - fieldHeight;
     }
+    position = new Vector2D(px, py);
 
     orientation = (orientation + omega * deltaTSeconds) % (2 * Math.PI);
   }
