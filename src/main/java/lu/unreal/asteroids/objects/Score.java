@@ -4,11 +4,13 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
+import lu.unreal.asteroids.objects.interfaces.Weapon;
 
 public class Score implements RenderObject {
   private int score;
   private int lives;
   private int level;
+  private Weapon currentWeapon;
 
   public Score(int score, int lives) {
     super();
@@ -23,6 +25,10 @@ public class Score implements RenderObject {
     g2.drawString(String.format("Level: %d", level), 15, 15);
     g2.drawString(String.format("Score: %d", score), 15, 30);
     g2.drawString(String.format("Remaining Lives: %d", lives), 15, 45);
+    if (currentWeapon != null) {
+      String ammo = currentWeapon.getAmmoCount().map(a -> String.valueOf(a)).orElse("\u221e");
+      g2.drawString(String.format("Weapon: %s [%s]", currentWeapon.getName(), ammo), 15, 60);
+    }
   }
 
   @Override
@@ -56,6 +62,10 @@ public class Score implements RenderObject {
 
   public void increaseLevel() {
     level++;
+  }
+
+  public void setCurrentWeapon(Weapon weapon) {
+    this.currentWeapon = weapon;
   }
 
 }

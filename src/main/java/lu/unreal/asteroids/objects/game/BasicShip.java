@@ -227,4 +227,9 @@ public class BasicShip extends AbstractGameObject implements Ship {
     this.weapon = weapon;
   }
 
+  @Override
+  public Weapon getWeapon() {
+    return weapon;
+  }
+
 }

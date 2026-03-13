@@ -67,6 +67,11 @@ public class DummyShip extends AbstractGameObject implements Ship {
   }
 
   @Override
+  public Weapon getWeapon() {
+    return null;
+  }
+
+  @Override
   public List<Projectile> getProjectiles() {
     return new LinkedList<>();
   }

@@ -19,6 +19,10 @@ import lu.unreal.asteroids.objects.StarBackground;
 import lu.unreal.asteroids.objects.game.Asteroid;
 import lu.unreal.asteroids.objects.game.Asteroid.AsteroidSize;
 import lu.unreal.asteroids.objects.game.BasicShip;
+import lu.unreal.asteroids.objects.game.pickups.DoubleBlasterPickup;
+import lu.unreal.asteroids.objects.game.pickups.GatlingBlasterPickup;
+import lu.unreal.asteroids.objects.game.pickups.SpreadBlasterPickup;
+import lu.unreal.asteroids.objects.game.pickups.WeaponPickup;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 
@@ -26,6 +30,7 @@ public class GameLoop implements ActionListener {
   private final Random randomGenerator;
   private final List<Asteroid> asteroids;
   private final List<Projectile> projectiles;
+  private final List<WeaponPickup> pickups;
   private final int MIN_TIMER_DELAY = 8;
 
   private Ship playerShip;
@@ -41,7 +46,8 @@ public class GameLoop implements ActionListener {
     randomGenerator = new Random();
     asteroids = new ArrayList<>();
     projectiles = new ArrayList<>();
-    scoreBoard = new Score(0, 3);
+    pickups = new ArrayList<>();
+    scoreBoard = new Score(0, 1);
 
     timer = new Timer(MIN_TIMER_DELAY, this);
 
@@ -50,6 +56,7 @@ public class GameLoop implements ActionListener {
   public synchronized void initLevel() {
     asteroids.clear();
     projectiles.clear();
+    pickups.clear();
     frame.clearRenderObjects();
 
     //Set timestamp
@@ -125,6 +132,22 @@ public class GameLoop implements ActionListener {
               scoreBoard.addPoints(asteroid.getScore());
               //Spawn new asteroids
               AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
+              // Chance to spawn a weapon pickup
+              if (randomGenerator.nextDouble() < 0.05) {
+                Vector2D pickupSpeed = new Vector2D(randomGenerator.nextDouble() * 30 - 15, randomGenerator.nextDouble() * 30 - 15);
+                double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 2;
+                double pickupRoll = randomGenerator.nextDouble();
+                WeaponPickup pickup;
+                if (pickupRoll < 0.40) {
+                  pickup = new DoubleBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
+                } else if (pickupRoll < 0.75) {
+                  pickup = new GatlingBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
+                } else {
+                  pickup = new SpreadBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
+                }
+                pickups.add(pickup);
+                frame.addRenderObject(pickup);
+              }
               if (size != null) {
                 Vector2D parentSpeed = asteroid.getVelocity();
                 Vector2D parentPosition = asteroid.getPosition();
@@ -167,6 +190,23 @@ public class GameLoop implements ActionListener {
         frame.addRenderObject(a);
       }
 
+      //Update pickups
+      Set<WeaponPickup> pickupsToRemove = new HashSet<>();
+      for (WeaponPickup pickup : pickups) {
+        pickup.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        if (playerShip != null) {
+          double dist = Vector2D.substractVectors(playerShip.getPosition(), pickup.getPosition()).abs();
+          if (dist < 25) {
+            playerShip.setWeapon(pickup.getWeapon());
+            pickupsToRemove.add(pickup);
+          }
+        }
+      }
+      pickups.removeAll(pickupsToRemove);
+      for (WeaponPickup p : pickupsToRemove) {
+        frame.removeRenderObject(p);
+      }
+
       //Update ship
       if (playerShip != null) {
         playerShip.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
@@ -181,7 +221,6 @@ public class GameLoop implements ActionListener {
               frame.addRenderObject(playerShip);
             } else {
               //Game over
-              timer.stop();
               playerShip = null;
               frame.addRenderObject(new GameOverOverlay());
             }
@@ -194,17 +233,20 @@ public class GameLoop implements ActionListener {
           frame.addRenderObject(p);
         }
 
+        scoreBoard.setCurrentWeapon(playerShip != null ? playerShip.getWeapon() : null);
       }
     }
 
     //Slowing down timer if calculations took to long
-    long duration = System.currentTimeMillis() - start;
-    if (duration - 1 > timer.getDelay()) {
-      timer.setDelay(timer.getDelay() + 1);
-      System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
-    } else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
-      timer.setDelay(timer.getDelay() - 1);
-      System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
+    if (timer.isRunning()) {
+      long duration = System.currentTimeMillis() - start;
+      if (duration - 1 > timer.getDelay()) {
+        timer.setDelay(timer.getDelay() + 1);
+        System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
+      } else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
+        timer.setDelay(timer.getDelay() - 1);
+        System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
+      }
     }
   }
 

@@ -25,4 +25,6 @@ public interface Ship extends GameObject {
 
   public void setWeapon(Weapon weapon);
 
+  public Weapon getWeapon();
+
 }
