@@ -1,7 +1,5 @@
 package lu.unreal.asteroids.logic;
 
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -9,7 +7,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-import javax.swing.Timer;
+import javax.swing.SwingUtilities;
 
 import lu.unreal.asteroids.engine.RenderWindow;
 import lu.unreal.asteroids.engine.data.Vector2D;
@@ -26,18 +24,20 @@ import lu.unreal.asteroids.objects.game.pickups.WeaponPickup;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 
-public class GameLoop implements ActionListener {
+public class GameLoop {
   private final Random randomGenerator;
   private final List<Asteroid> asteroids;
   private final List<Projectile> projectiles;
   private final List<WeaponPickup> pickups;
-  private final int MIN_TIMER_DELAY = 8;
+  private static final int TARGET_FPS = 60;
+  private static final long FRAME_BUDGET_MS = 1000 / TARGET_FPS;
 
   private Ship playerShip;
   private Score scoreBoard;
 
   private final RenderWindow frame;
-  private final Timer timer;
+  private volatile boolean running;
+  private Thread gameThread;
   private long lastTickTimestamp;
 
   public GameLoop(RenderWindow frame) {
@@ -47,9 +47,7 @@ public class GameLoop implements ActionListener {
     asteroids = new ArrayList<>();
     projectiles = new ArrayList<>();
     pickups = new ArrayList<>();
-    scoreBoard = new Score(0, 1);
-
-    timer = new Timer(MIN_TIMER_DELAY, this);
+    scoreBoard = new Score(0, 3);
 
   }
 
@@ -133,7 +131,7 @@ public class GameLoop implements ActionListener {
               //Spawn new asteroids
               AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
               // Chance to spawn a weapon pickup
-              if (randomGenerator.nextDouble() < 0.05) {
+              if (randomGenerator.nextDouble() < 0.10) {
                 Vector2D pickupSpeed = new Vector2D(randomGenerator.nextDouble() * 30 - 15, randomGenerator.nextDouble() * 30 - 15);
                 double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 2;
                 double pickupRoll = randomGenerator.nextDouble();
@@ -237,36 +235,40 @@ public class GameLoop implements ActionListener {
       }
     }
 
-    //Slowing down timer if calculations took to long
-    if (timer.isRunning()) {
-      long duration = System.currentTimeMillis() - start;
-      if (duration - 1 > timer.getDelay()) {
-        timer.setDelay(timer.getDelay() + 1);
-        System.out.println("Increasing timer delay to " + timer.getDelay() + "ms");
-      } else if (duration + 1 < timer.getDelay() && timer.getDelay() > MIN_TIMER_DELAY) {
-        timer.setDelay(timer.getDelay() - 1);
-        System.out.println("Reducing timer delay to " + timer.getDelay() + "ms");
-      }
-    }
   }
 
-  public synchronized void stop() {
-    timer.stop();
+  public void stop() {
+    running = false;
   }
 
-  public synchronized void start() {
-    timer.start();
+  public void start() {
+    running = true;
     lastTickTimestamp = System.currentTimeMillis();
+    gameThread = new Thread(() -> {
+      while (running) {
+        long frameStart = System.currentTimeMillis();
+        SwingUtilities.invokeLater(() -> {
+          calculateTick();
+          frame.render();
+        });
+        long elapsed = System.currentTimeMillis() - frameStart;
+        long sleepTime = FRAME_BUDGET_MS - elapsed;
+        if (sleepTime > 0) {
+          try {
+            Thread.sleep(sleepTime);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            break;
+          }
+        }
+      }
+    }, "game-loop");
+    gameThread.setDaemon(true);
+    gameThread.start();
   }
 
   public Ship getShip() {
     return playerShip;
-  }
-
-  @Override
-  public void actionPerformed(ActionEvent e) {
-    calculateTick();
-    frame.render();
   }
 
 }
