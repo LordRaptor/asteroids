@@ -20,6 +20,7 @@ import lu.unreal.asteroids.objects.game.BasicShip;
 import lu.unreal.asteroids.objects.game.pickups.DoubleBlasterPickup;
 import lu.unreal.asteroids.objects.game.pickups.GatlingBlasterPickup;
 import lu.unreal.asteroids.objects.game.pickups.SpreadBlasterPickup;
+import lu.unreal.asteroids.objects.game.pickups.ShieldPickup;
 import lu.unreal.asteroids.objects.game.pickups.WeaponPickup;
 import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
@@ -29,6 +30,7 @@ public class GameLoop {
   private final List<Asteroid> asteroids;
   private final List<Projectile> projectiles;
   private final List<WeaponPickup> pickups;
+  private final List<ShieldPickup> shieldPickups;
   private static final int TARGET_FPS = 60;
   private static final long FRAME_BUDGET_MS = 1000 / TARGET_FPS;
 
@@ -47,6 +49,7 @@ public class GameLoop {
     asteroids = new ArrayList<>();
     projectiles = new ArrayList<>();
     pickups = new ArrayList<>();
+    shieldPickups = new ArrayList<>();
     scoreBoard = new Score(0, 3);
 
   }
@@ -55,6 +58,7 @@ public class GameLoop {
     asteroids.clear();
     projectiles.clear();
     pickups.clear();
+    shieldPickups.clear();
     frame.clearRenderObjects();
 
     //Set timestamp
@@ -130,8 +134,9 @@ public class GameLoop {
               scoreBoard.addPoints(asteroid.getScore());
               //Spawn new asteroids
               AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
-              // Chance to spawn a weapon pickup
-              if (randomGenerator.nextDouble() < 0.10) {
+              // Chance to spawn a pickup (0.00-0.10: weapon, 0.10-0.15: shield)
+              double dropRoll = randomGenerator.nextDouble();
+              if (dropRoll < 0.10) {
                 Vector2D pickupSpeed = new Vector2D(randomGenerator.nextDouble() * 30 - 15, randomGenerator.nextDouble() * 30 - 15);
                 double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 2;
                 double pickupRoll = randomGenerator.nextDouble();
@@ -145,6 +150,13 @@ public class GameLoop {
                 }
                 pickups.add(pickup);
                 frame.addRenderObject(pickup);
+              } else if (dropRoll < 0.15) {
+                // 5% chance for shield pickup
+                double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 3;
+                Vector2D pickupSpeed = new Vector2D((-0.5 + randomGenerator.nextDouble()) * 60, (-0.5 + randomGenerator.nextDouble()) * 60);
+                ShieldPickup shieldPickup = new ShieldPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
+                shieldPickups.add(shieldPickup);
+                frame.addRenderObject(shieldPickup);
               }
               if (size != null) {
                 Vector2D parentSpeed = asteroid.getVelocity();
@@ -203,6 +215,23 @@ public class GameLoop {
       pickups.removeAll(pickupsToRemove);
       for (WeaponPickup p : pickupsToRemove) {
         frame.removeRenderObject(p);
+      }
+
+      //Update shield pickups
+      Set<ShieldPickup> shieldPickupsToRemove = new HashSet<>();
+      for (ShieldPickup sp : shieldPickups) {
+        sp.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        if (playerShip != null) {
+          double dist = Vector2D.substractVectors(playerShip.getPosition(), sp.getPosition()).abs();
+          if (dist < 25) {
+            playerShip.raiseShield(true);
+            shieldPickupsToRemove.add(sp);
+          }
+        }
+      }
+      shieldPickups.removeAll(shieldPickupsToRemove);
+      for (ShieldPickup sp : shieldPickupsToRemove) {
+        frame.removeRenderObject(sp);
       }
 
       //Update ship
