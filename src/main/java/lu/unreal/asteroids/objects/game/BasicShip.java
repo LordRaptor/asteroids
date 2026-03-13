@@ -36,9 +36,6 @@ public class BasicShip extends AbstractGameObject implements Ship {
 
   public BasicShip(Vector2D initialPosition) {
     super(20, initialPosition, Vector2D.zero(), 0, 0);
-    position = initialPosition;
-    velocity = Vector2D.zero();
-    orientation = 0;
     setHp(150);
     initPoints();
     this.color = Color.LIGHT_GRAY;
@@ -82,12 +79,12 @@ public class BasicShip extends AbstractGameObject implements Ship {
       py = py - windowHeight;
     }
     position = new Vector2D(px, py);
+    if (shieldOn) {
+      shieldTimer += deltaSeconds;
+    }
     if (shieldOn && shieldTimer > 3.0) {
       shieldOn = false;
       shieldTimer = 0;
-    }
-    if (shieldOn) {
-      shieldTimer += deltaSeconds;
     }
 
   }
@@ -152,7 +149,6 @@ public class BasicShip extends AbstractGameObject implements Ship {
         return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getVelocity(), getOrientation());
       }
       weapon = new BasicBlaster();
-      return weapon.fireWeapon(Vector2D.rotateVector(gunmount, getOrientation()).add(getPosition()), getVelocity(), getOrientation());
     }
 
     return new LinkedList<>();

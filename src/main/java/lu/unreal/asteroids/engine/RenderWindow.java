@@ -59,27 +59,24 @@ public class RenderWindow extends JFrame {
   public void paint(Graphics g) {
     Insets insets = getInsets();
     ((Graphics2D) g).drawImage(buffers[bufferIndex], null, insets.left, insets.top);
+  }
+
+  public void render() {
     synchronized (renderObjects) {
-      bufferIndex = (bufferIndex + 1) % buffers.length;
-      Graphics2D g2 = buffers[bufferIndex].createGraphics();
+      int nextIndex = (bufferIndex + 1) % buffers.length;
+      Graphics2D g2 = buffers[nextIndex].createGraphics();
       g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       for (RenderObject renderObject : renderObjects) {
         renderObject.render(g2, getWindowWidth(), getWindowHeight());
       }
+      if (debug) {
+        long duration = System.currentTimeMillis() - lastFrameTimestamp;
+        lastFrameTimestamp = System.currentTimeMillis();
+        frameTime = frameTime * 0.95 + (duration / 1_000.0) * 0.05;
+        g2.drawString(String.format("%.0f fps", 1.0 / frameTime), 15, getWindowHeight() - 20);
+      }
+      bufferIndex = nextIndex;
     }
-
-    long duration = System.currentTimeMillis() - lastFrameTimestamp;
-    lastFrameTimestamp = System.currentTimeMillis();
-
-    frameTime = frameTime * 0.95 + (duration / 1_000.0) * 0.05;
-    if (debug) {
-      Graphics2D g2 = buffers[bufferIndex].createGraphics();
-      g2.drawString(String.format("%.0f fps", 1.0 / frameTime), insets.left + 15, getWindowHeight() - 20);
-    }
-
-  }
-
-  public void render() {
     repaint();
   }
 

@@ -134,30 +134,7 @@ public class GameLoop {
               scoreBoard.addPoints(asteroid.getScore());
               //Spawn new asteroids
               AsteroidSize size = AsteroidSize.getSmaller(asteroid.getSize());
-              // Chance to spawn a pickup (0.00-0.10: weapon, 0.10-0.15: shield)
-              double dropRoll = randomGenerator.nextDouble();
-              if (dropRoll < 0.10) {
-                Vector2D pickupSpeed = new Vector2D(randomGenerator.nextDouble() * 30 - 15, randomGenerator.nextDouble() * 30 - 15);
-                double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 2;
-                double pickupRoll = randomGenerator.nextDouble();
-                WeaponPickup pickup;
-                if (pickupRoll < 0.40) {
-                  pickup = new DoubleBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
-                } else if (pickupRoll < 0.75) {
-                  pickup = new GatlingBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
-                } else {
-                  pickup = new SpreadBlasterPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
-                }
-                pickups.add(pickup);
-                frame.addRenderObject(pickup);
-              } else if (dropRoll < 0.15) {
-                // 5% chance for shield pickup
-                double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 3;
-                Vector2D pickupSpeed = new Vector2D((-0.5 + randomGenerator.nextDouble()) * 60, (-0.5 + randomGenerator.nextDouble()) * 60);
-                ShieldPickup shieldPickup = new ShieldPickup(asteroid.getPosition(), pickupSpeed, 0, pickupOmega);
-                shieldPickups.add(shieldPickup);
-                frame.addRenderObject(shieldPickup);
-              }
+              spawnPickup(asteroid.getPosition());
               if (size != null) {
                 Vector2D parentSpeed = asteroid.getVelocity();
                 Vector2D parentPosition = asteroid.getPosition();
@@ -276,10 +253,8 @@ public class GameLoop {
     gameThread = new Thread(() -> {
       while (running) {
         long frameStart = System.currentTimeMillis();
-        SwingUtilities.invokeLater(() -> {
-          calculateTick();
-          frame.render();
-        });
+        calculateTick();
+        SwingUtilities.invokeLater(frame::render);
         long elapsed = System.currentTimeMillis() - frameStart;
         long sleepTime = FRAME_BUDGET_MS - elapsed;
         if (sleepTime > 0) {
@@ -294,6 +269,33 @@ public class GameLoop {
     }, "game-loop");
     gameThread.setDaemon(true);
     gameThread.start();
+  }
+
+  private void spawnPickup(Vector2D position) {
+    // Chance to spawn a pickup (0.00-0.10: weapon, 0.10-0.15: shield)
+    double dropRoll = randomGenerator.nextDouble();
+    if (dropRoll < 0.10) {
+      Vector2D pickupSpeed = new Vector2D(randomGenerator.nextDouble() * 30 - 15, randomGenerator.nextDouble() * 30 - 15);
+      double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 2;
+      double pickupRoll = randomGenerator.nextDouble();
+      WeaponPickup pickup;
+      if (pickupRoll < 0.40) {
+        pickup = new DoubleBlasterPickup(position, pickupSpeed, 0, pickupOmega);
+      } else if (pickupRoll < 0.75) {
+        pickup = new GatlingBlasterPickup(position, pickupSpeed, 0, pickupOmega);
+      } else {
+        pickup = new SpreadBlasterPickup(position, pickupSpeed, 0, pickupOmega);
+      }
+      pickups.add(pickup);
+      frame.addRenderObject(pickup);
+    } else if (dropRoll < 0.15) {
+      // 5% chance for shield pickup
+      double pickupOmega = (-0.5 + randomGenerator.nextDouble()) * 3;
+      Vector2D pickupSpeed = new Vector2D((-0.5 + randomGenerator.nextDouble()) * 60, (-0.5 + randomGenerator.nextDouble()) * 60);
+      ShieldPickup shieldPickup = new ShieldPickup(position, pickupSpeed, 0, pickupOmega);
+      shieldPickups.add(shieldPickup);
+      frame.addRenderObject(shieldPickup);
+    }
   }
 
   public Ship getShip() {
