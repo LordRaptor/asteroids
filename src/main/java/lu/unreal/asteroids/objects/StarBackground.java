@@ -3,7 +3,6 @@ package lu.unreal.asteroids.objects;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.security.SecureRandom;
 import java.util.Random;
 
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
@@ -14,7 +13,7 @@ public class StarBackground implements RenderObject {
   public StarBackground(int windowWidth, int windowHeight) {
     stars = new Point[100];
 
-    Random rng = new SecureRandom();
+    Random rng = new Random();
     for (int i = 0; i < stars.length; i++) {
       stars[i] = new Point(rng.nextInt(windowWidth), rng.nextInt(windowHeight));
     }

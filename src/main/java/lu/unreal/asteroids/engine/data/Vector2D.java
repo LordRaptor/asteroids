@@ -44,7 +44,7 @@ public class Vector2D {
   }
 
   public double abs() {
-    return Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
+    return Math.sqrt(x * x + y * y);
   }
 
   public double omega() {

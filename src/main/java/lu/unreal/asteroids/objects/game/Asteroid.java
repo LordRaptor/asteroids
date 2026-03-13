@@ -38,7 +38,13 @@ public class Asteroid extends AbstractGameObject implements GameObject {
 
   private double collisionRadius;
 
+  public double getCollisionRadius() {
+    return collisionRadius;
+  }
+
   List<Vector2D> points;
+  private int[] renderXPoints;
+  private int[] renderYPoints;
 
   public Asteroid(Vector2D position, Vector2D velocity, double omega, AsteroidSize size) {
     super(10, position, velocity, 0, omega);
@@ -62,14 +68,16 @@ public class Asteroid extends AbstractGameObject implements GameObject {
       points.add(point);
     }
     collisionRadius += 10;
+    renderXPoints = new int[points.size()];
+    renderYPoints = new int[points.size()];
   }
 
   @Override
   public void render(Graphics2D g2, int windowWidth, int windowHeight) {
     g2.setColor(getColor());
 
-    int[] xPoints = new int[points.size()];
-    int[] yPoints = new int[points.size()];
+    int[] xPoints = renderXPoints;
+    int[] yPoints = renderYPoints;
 
     boolean needToWrapX = false;
     boolean needToWrapY = false;

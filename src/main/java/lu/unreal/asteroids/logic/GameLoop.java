@@ -35,7 +35,7 @@ public class GameLoop {
   private static final long FRAME_BUDGET_MS = 1000 / TARGET_FPS;
 
   private Ship playerShip;
-  private Score scoreBoard;
+  private final Score scoreBoard;
 
   private final RenderWindow frame;
   private volatile boolean running;
@@ -100,7 +100,6 @@ public class GameLoop {
   }
 
   public synchronized void calculateTick() {
-    long start = System.currentTimeMillis();
     if (lastTickTimestamp == 0) {
       lastTickTimestamp = System.currentTimeMillis();
     }
@@ -111,20 +110,28 @@ public class GameLoop {
       long currentTime = System.currentTimeMillis();
       long deltaT = currentTime - lastTickTimestamp;
       lastTickTimestamp = currentTime;
+      int windowWidth = frame.getWindowWidth();
+      int windowHeight = frame.getWindowHeight();
       //Update asteroids
       for (Asteroid a : asteroids) {
-        a.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        a.update(deltaT, windowWidth, windowHeight);
       }
 
       //Update projectiles
-      Set<Projectile> projectilesToRemove = new HashSet<Projectile>();
-      Set<Asteroid> destroyedAsteroids = new HashSet<Asteroid>();
-      List<Asteroid> newAsteroids = new LinkedList<Asteroid>();
+      Set<Projectile> projectilesToRemove = new HashSet<>();
+      Set<Asteroid> destroyedAsteroids = new HashSet<>();
+      List<Asteroid> newAsteroids = new LinkedList<>();
       for (Projectile m : projectiles) {
-        m.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        m.update(deltaT, windowWidth, windowHeight);
 
         //Check hits
         for (Asteroid asteroid : asteroids) {
+          if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m)) {
+            double dx = m.getPosition().x - asteroid.getPosition().x;
+            double dy = m.getPosition().y - asteroid.getPosition().y;
+            double cr = asteroid.getCollisionRadius();
+            if (dx * dx + dy * dy > cr * cr) continue;
+          }
           if (!destroyedAsteroids.contains(asteroid) && !projectilesToRemove.contains(m) && m.collidesWith(asteroid)) {
             projectilesToRemove.add(m);
             asteroid.setHp(asteroid.getHp() - m.getDamage());
@@ -180,7 +187,7 @@ public class GameLoop {
       //Update pickups
       Set<WeaponPickup> pickupsToRemove = new HashSet<>();
       for (WeaponPickup pickup : pickups) {
-        pickup.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        pickup.update(deltaT, windowWidth, windowHeight);
         if (playerShip != null) {
           double dist = Vector2D.substractVectors(playerShip.getPosition(), pickup.getPosition()).abs();
           if (dist < 25) {
@@ -197,7 +204,7 @@ public class GameLoop {
       //Update shield pickups
       Set<ShieldPickup> shieldPickupsToRemove = new HashSet<>();
       for (ShieldPickup sp : shieldPickups) {
-        sp.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        sp.update(deltaT, windowWidth, windowHeight);
         if (playerShip != null) {
           double dist = Vector2D.substractVectors(playerShip.getPosition(), sp.getPosition()).abs();
           if (dist < 25) {
@@ -213,14 +220,14 @@ public class GameLoop {
 
       //Update ship
       if (playerShip != null) {
-        playerShip.update(deltaT, frame.getWindowWidth(), frame.getWindowHeight());
+        playerShip.update(deltaT, windowWidth, windowHeight);
         //Check collision
         for (Asteroid asteroid : asteroids) {
           if (playerShip.collidesWith(asteroid)) {
             scoreBoard.addLive(-1);
             frame.removeRenderObject(playerShip);
             if (scoreBoard.getLives() >= 0) {
-              playerShip = new BasicShip(new Vector2D(frame.getWindowWidth() / 2, frame.getWindowHeight() / 2));
+              playerShip = new BasicShip(new Vector2D(windowWidth / 2, windowHeight / 2));
               playerShip.raiseShield(true);
               frame.addRenderObject(playerShip);
             } else {
