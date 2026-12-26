@@ -1,0 +1,181 @@
+package lu.unreal.asteroids.training;
+
+import java.util.Objects;
+import java.util.concurrent.CancellationException;
+
+/**
+ * Trains a run in the background, generation after generation. It takes over the run: nobody else may train or close
+ * it. All methods are safe from any thread, and only {@link #close} waits.
+ */
+public final class TrainingService implements AutoCloseable {
+    /** What the service is doing. */
+    public enum State {
+        PAUSED, RUNNING,
+        /** The running generation is the last one before a pause. */
+        PAUSING,
+        /** Training stopped because of an error. It can be started again. */
+        FAILED,
+        /** The run is closed too. */
+        CLOSED
+    }
+
+    private static final System.Logger LOG = System.getLogger(TrainingService.class.getName());
+
+    private final TrainingRun run;
+    private final TrainingListener listener;
+    private final Thread thread;
+    private final Object monitor = new Object();
+    // Guarded by the monitor.
+    private State state = State.PAUSED;
+    private volatile boolean closing;
+
+    /** Creates a service that is paused. */
+    public TrainingService(TrainingRun run, TrainingListener listener) {
+        this.run = Objects.requireNonNull(run, "run");
+        this.listener = Objects.requireNonNull(listener, "listener");
+        thread = new Thread(this::work, "training");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        thread.start();
+    }
+
+    /** Starts or continues training. Does nothing after {@link #close}. */
+    public void start() {
+        synchronized (monitor) {
+            if (!closing) {
+                state = State.RUNNING;
+                monitor.notifyAll();
+            }
+        }
+    }
+
+    /** Pauses after the running generation. */
+    public void pause() {
+        synchronized (monitor) {
+            if (!closing && state == State.RUNNING) {
+                state = State.PAUSING;
+            }
+        }
+    }
+
+    public State state() {
+        synchronized (monitor) {
+            return state;
+        }
+    }
+
+    /** The training games of the running generation that are finished, or 0 between generations. */
+    public int finishedGames() {
+        return run.finishedGames();
+    }
+
+    /** The number of training games in every generation. */
+    public int gamesPerGeneration() {
+        return run.gamesPerGeneration();
+    }
+
+    /**
+     * Gives up the running generation, closes the run and waits until that is done. If files are locked, that can
+     * take some seconds. A listener may call this too, but then it does not wait.
+     */
+    @Override
+    public void close() {
+        synchronized (monitor) {
+            closing = true;
+            monitor.notifyAll();
+        }
+        if (Thread.currentThread() == thread) {
+            return;
+        }
+        boolean interrupted = false;
+        while (true) {
+            try {
+                thread.join();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void work() {
+        while (waitForStart()) {
+            tellState(State.RUNNING, null);
+            Throwable failure = null;
+            try {
+                while (trainsOn()) {
+                    GenerationRecord record = run.trainGeneration(() -> closing);
+                    tell(() -> listener.generationFinished(record, run.lastSaveFailure()));
+                }
+            } catch (Throwable e) {
+                if (closing && e instanceof CancellationException) {
+                    break;
+                }
+                LOG.log(System.Logger.Level.ERROR, "Training failed", e);
+                failure = e;
+            }
+            if (failure != null) {
+                change(State.FAILED, failure);
+            } else if (!closing) {
+                tellState(State.PAUSED, null);
+            }
+        }
+        Throwable failure = null;
+        try {
+            run.close();
+        } catch (Throwable e) {
+            LOG.log(System.Logger.Level.ERROR, "The last generations could not be saved", e);
+            failure = e;
+        }
+        change(State.CLOSED, failure);
+    }
+
+    /** Waits until there is something to do. Returns false if the service is being closed. */
+    private boolean waitForStart() {
+        synchronized (monitor) {
+            while (!closing && state != State.RUNNING && state != State.PAUSING) {
+                try {
+                    monitor.wait();
+                } catch (InterruptedException e) {
+                    // Nobody has a reason to interrupt this thread. Closing works without it.
+                }
+            }
+            return !closing;
+        }
+    }
+
+    /** Decides after each generation whether another one follows, and otherwise pauses. */
+    private boolean trainsOn() {
+        synchronized (monitor) {
+            if (closing) {
+                return false;
+            }
+            if (state == State.PAUSING) {
+                state = State.PAUSED;
+            }
+            return state == State.RUNNING;
+        }
+    }
+
+    private void change(State newState, Throwable failure) {
+        synchronized (monitor) {
+            state = newState;
+        }
+        tellState(newState, failure);
+    }
+
+    private void tellState(State newState, Throwable failure) {
+        tell(() -> listener.stateChanged(newState, failure));
+    }
+
+    private void tell(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException | Error e) {
+            LOG.log(System.Logger.Level.ERROR, "A training listener failed", e);
+        }
+    }
+}

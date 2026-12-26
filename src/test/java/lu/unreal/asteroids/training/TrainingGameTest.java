@@ -17,24 +17,18 @@ class TrainingGameTest {
     private static final Player IDLE = world -> Controls.IDLE;
 
     @Test
-    void limitsAreThreeMinutesAndTwentySeconds() {
-        assertEquals(3 * 60 * 60, TrainingGame.MAX_STEPS);
-        assertEquals(20 * 60, TrainingGame.MAX_STEPS_WITHOUT_HIT);
-    }
-
-    @Test
-    void idlePlayerEndsAfterTwentySeconds() {
+    void idlePlayerEndsAtTheLimitWithoutHits() {
         int full = 0;
         for (long seed = 0; seed < 20; seed++) {
             TrainingGame game = new TrainingGame(seed, IDLE);
             finish(game);
-            assertTrue(game.world().steps() <= 1_200);
+            assertTrue(game.world().steps() <= TrainingGame.MAX_STEPS_WITHOUT_HIT);
             if (!game.world().gameOver()) {
-                assertEquals(1_200, game.world().steps());
+                assertEquals(TrainingGame.MAX_STEPS_WITHOUT_HIT, game.world().steps());
                 full++;
             }
         }
-        assertTrue(full > 0, "no idle player survived for 20 seconds");
+        assertTrue(full > 0, "no idle player survived until the limit");
     }
 
     @Test

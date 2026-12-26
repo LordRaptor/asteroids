@@ -1,0 +1,182 @@
+package lu.unreal.asteroids.training;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.world.World;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class TrainingRunTest {
+    private static final int SHORT_GAMES = 900;
+    private static final BooleanSupplier NEVER = () -> false;
+
+    @TempDir
+    private Path root;
+
+    @Test
+    void threadsDoNotChangeResults() throws IOException {
+        List<GenerationRecord> one = trainWithoutStopping("one", 1);
+        assertEquals(5, one.size());
+        assertEquals(one, trainWithoutStopping("four", 4));
+        assertEquals(trainerOf("one"), trainerOf("four"));
+        assertNotEquals(one.get(0).best(), one.get(4).best());
+    }
+
+    @Test
+    void continuingEqualsNeverStopping() throws IOException {
+        List<GenerationRecord> expected = trainWithoutStopping("whole", 4);
+        try (TrainingRun run = create("parts", 4)) {
+            train(run, 2);
+        }
+        try (TrainingRun run = open("parts", 3)) {
+            assertEquals(expected.subList(0, 2), run.history());
+            train(run, 3);
+            assertEquals(expected, run.history());
+        }
+        assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    @Test
+    void cancelledGenerationIsRepeatedTheSame() throws IOException {
+        List<GenerationRecord> expected = trainWithoutStopping("whole", 4);
+        try (TrainingRun run = create("parts", 4)) {
+            train(run, 2);
+            String saved = trainerOf("parts");
+            AtomicInteger questions = new AtomicInteger();
+            assertThrows(CancellationException.class,
+                    () -> run.trainGeneration(() -> questions.incrementAndGet() > 20));
+            assertEquals(expected.subList(0, 2), run.history());
+            assertEquals(saved, trainerOf("parts"));
+        }
+        try (TrainingRun run = open("parts", 4)) {
+            train(run, 1);
+            // Also while the best player plays the test games.
+            assertThrows(CancellationException.class,
+                    () -> run.trainGeneration(() -> run.finishedGames() == run.gamesPerGeneration()));
+            assertEquals(0, run.finishedGames());
+            // Without closing it in between.
+            train(run, 2);
+            assertEquals(expected, run.history());
+        }
+        assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    @Test
+    void championIsChosenByTestScore() throws IOException {
+        List<GenerationRecord> history = trainWithoutStopping("run", 4);
+        GenerationRecord any = history.getFirst();
+        GenerationRecord lucky = new GenerationRecord(0, any.best(), 900, 80, 100, 1);
+        GenerationRecord good = new GenerationRecord(1, any.best(), 500, 80, 200, 1);
+        GenerationRecord tie = new GenerationRecord(2, any.best(), 999, 80, 200, 1);
+        assertEquals(good, GenerationRecord.champion(List.of(lucky, good, tie)).orElseThrow());
+        assertTrue(GenerationRecord.champion(List.of()).isEmpty());
+        try (TrainingRun run = open("run", 1)) {
+            assertEquals(GenerationRecord.champion(history), run.champion());
+        }
+    }
+
+    @Test
+    void scoresAreTheAveragesOfTheGamesOfTheBest() throws IOException {
+        RunSettings settings = new RunSettings("full", 11, 10, 2, World.RULES_VERSION, Instant.now());
+        try (TrainingRun run = TrainingRun.create(root, settings, 4)) {
+            run.trainGeneration(NEVER);
+            GenerationRecord record = run.trainGeneration(NEVER);
+            BrainPlayer player = new BrainPlayer(record.best());
+            GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), player, NEVER);
+            GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), player, NEVER);
+            assertEquals((first.fitness() + second.fitness()) / 2, record.bestFitness());
+            assertTrue(record.averageFitness() <= record.bestFitness());
+            double points = 0;
+            for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+                points += TrainingGame.play(Seeds.test(game), player, NEVER).score();
+            }
+            assertEquals(points / Seeds.TEST_GAMES, record.testScore());
+            // A replay repeats the first training game.
+            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), new BrainPlayer(record.best()), NEVER));
+        }
+    }
+
+    @Test
+    void rulesChangedIsReported() throws IOException {
+        trainWithoutStopping("run", 4);
+        try (TrainingRun run = open("run", 1)) {
+            assertFalse(run.rulesChanged());
+        }
+        Path file = root.resolve("run").resolve("run.json");
+        String json = Files.readString(file);
+        String changed = json.replace("\"rulesVersion\":" + World.RULES_VERSION, "\"rulesVersion\":0");
+        assertNotEquals(json, changed);
+        Files.writeString(file, changed);
+        try (TrainingRun run = open("run", 1)) {
+            assertTrue(run.rulesChanged());
+            assertEquals(5, run.history().size());
+        }
+    }
+
+    @Test
+    void saveFailureIsReportedUntilItWorksAgain() throws IOException {
+        TestFiles files = new TestFiles();
+        try (TrainingRun run = TrainingRun.create(root, settings("run"), 4, SHORT_GAMES, files)) {
+            files.failures = Integer.MAX_VALUE;
+            train(run, 2);
+            assertEquals("the file is locked", run.lastSaveFailure().orElseThrow().getMessage());
+            assertEquals(2, run.history().size());
+            files.failures = 0;
+            train(run, 3);
+            assertTrue(run.lastSaveFailure().isEmpty());
+        }
+        List<GenerationRecord> expected = trainWithoutStopping("other", 4);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(expected, run.history());
+        }
+    }
+
+    @Test
+    void oneCoreStaysFree() throws IOException {
+        assertEquals(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), TrainingRun.defaultThreads());
+        assertThrows(IllegalArgumentException.class, () -> TrainingRun.create(root, settings("run"), 0));
+        assertEquals(List.of(), RunFolder.list(root));
+    }
+
+    private List<GenerationRecord> trainWithoutStopping(String name, int threads) throws IOException {
+        try (TrainingRun run = create(name, threads)) {
+            train(run, 5);
+            return run.history();
+        }
+    }
+
+    private static void train(TrainingRun run, int generations) {
+        for (int i = 0; i < generations; i++) {
+            assertEquals(run.trainGeneration(NEVER), run.history().getLast());
+        }
+    }
+
+    private TrainingRun create(String name, int threads) throws IOException {
+        return TrainingRun.create(root, settings(name), threads, SHORT_GAMES, new FileOperations());
+    }
+
+    private TrainingRun open(String name, int threads) throws IOException {
+        return TrainingRun.open(root.resolve(name), threads, SHORT_GAMES, new FileOperations());
+    }
+
+    private static RunSettings settings(String name) {
+        return new RunSettings(name, 42, 20, 2, World.RULES_VERSION, Instant.now());
+    }
+
+    private String trainerOf(String name) throws IOException {
+        return Files.readString(root.resolve(name).resolve("trainer.json"));
+    }
+}
