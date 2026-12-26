@@ -170,7 +170,7 @@ public final class RunFolder implements AutoCloseable {
     }
 
     /** Makes a name that is allowed for a folder on Windows and Linux. */
-    private static String folderName(String name) {
+    static String folderName(String name) {
         String safe = name.strip().codePoints().limit(LONGEST_NAME)
                 .map(c -> Character.isLetterOrDigit(c) || c == ' ' || c == '-' ? c : '_')
                 .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)

@@ -60,14 +60,14 @@ public final class Seeds {
 
 `finished()`: game over, `steps() >= MAX_STEPS`, or `steps() - lastHitStep() >= MAX_STEPS_WITHOUT_HIT`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `idlePlayerEndsAfterTwentySeconds` at the latest; `hittingResetsTheLimit`; `neverLongerThanThreeMinutes` (use an invulnerable scripted case or a package-private limit).
   - `fitnessAddsPointsAndSeconds`: `new GameResult(300, 42.5, 9, 3).fitness() == 342.5`.
   - `generationsAndGamesGetDifferentSeeds`: 1,000 generations of 5 games for 3 run seeds give no duplicates and no test seed.
-- [ ] **Step 2:** `./gradlew test --tests '*TrainingGameTest' --tests '*SeedsTest'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command passes.
-- [ ] **Step 5:** Commit `feat: add training games with fixed limits`.
+- [x] **Step 2:** `./gradlew test --tests '*TrainingGameTest' --tests '*SeedsTest'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command passes.
+- [x] **Step 5:** Commit `feat: add training games with fixed limits`.
 
 ### Task 2: Run folder
 
@@ -77,13 +77,16 @@ public final class Seeds {
 
 ```java
 public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Instant created) {} // population 2..10_000, games 1..100
-public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore, int species) {}
+public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore, int species) {
+    public static Optional<GenerationRecord> champion(List<GenerationRecord> history);  // best test score, the earliest on a tie
+}
 public record RunSummary(Path folder, String name, int generations, Instant lastSaved) {}
 public final class RunFolder implements AutoCloseable {
     public static Path defaultRoot();                       // ~/.asteroids/runs
     public static List<RunSummary> list(Path root);         // newest first; skips folders that are not runs
     public static RunFolder create(Path root, RunSettings settings);
-    public static RunFolder open(Path folder);              // throws RunLockedException
+    public static RunFolder open(Path folder);              // throws RunLockedException, an IOException
+    // list, create, open and close can throw IOException, also in TrainingRun
     public RunSettings settings(); public List<GenerationRecord> history();
     Optional<String> trainerJson();
     void save(GenerationRecord record, String trainerJson) throws IOException;
@@ -101,10 +104,10 @@ public final class RunFolder implements AutoCloseable {
 
 - **Saving:** append the generation to the history and force it to disk. Write `trainer.json.tmp` and force it, move `trainer.json` to `.bak`, then move the new one into place (`ATOMIC_MOVE`). The history is therefore never behind the trainer.
 - **Retry:** 10 tries, waiting 50 ms and doubling up to 1 s. After a failure the records stay in memory; the next save writes them first, then the newest trainer.
-- **Opening:** read `trainer.json`; if missing or damaged, use the backup. Let G be its generation. Ignore a damaged last line and all records from G on, and cut them off at the next save. If a record below G is missing or damaged, opening fails and names the file and line; no file is changed.
+- **Opening:** read `trainer.json`; if missing or damaged, use the backup. Let G be its generation. Ignore a damaged last line and all records from G on, and cut them off at the next save. If a record below G is missing or damaged, try the backup, which needs one record less; if that does not help, opening fails and names the file and line; no file is changed. A file that stays locked is not a damaged one: opening fails instead of using the backup. A damaged `trainer.json` never replaces the backup. Without a usable trainer, only a history of at most one line starts again from the beginning.
 - **Folder names:** the name with everything except letters, digits, space, `-` and `_` replaced by `_`, trimmed, at most 60 characters; reserved Windows names get a `_` in front; if taken, " 2", " 3" and so on. Empty names are rejected.
 
-- [ ] **Step 1: Write the failing tests** (with `@TempDir`)
+- [x] **Step 1: Write the failing tests** (with `@TempDir`)
   - `keepsEveryGeneration`: 50 saves, close, open: 50 equal records in order.
   - `damagedTrainerFallsBackToBackup`: cut `trainer.json` in half; the history ends one generation earlier, and the next save continues it without a duplicate.
   - `halfWrittenLastLineIsIgnored`.
@@ -113,10 +116,10 @@ public final class RunFolder implements AutoCloseable {
   - `secondOpenIsRefused`; `closingReleasesTheLock`.
   - `namesBecomeSafeFolders`: `a/b:c`, `CON`, 100 characters, and the same name twice.
   - `damagedHistoryIsReportedNotRepaired`: all files are byte for byte the same after the failed open.
-- [ ] **Step 2:** `./gradlew test --tests '*RunFolderTest'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command passes.
-- [ ] **Step 5:** Commit `feat: save training runs safely`.
+- [x] **Step 2:** `./gradlew test --tests '*RunFolderTest'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command passes.
+- [x] **Step 5:** Commit `feat: save training runs safely`.
 
 ### Task 3: Training a run
 
@@ -133,6 +136,9 @@ public final class TrainingRun implements AutoCloseable {
     public Optional<GenerationRecord> champion();                   // best test score, the earliest on a tie
     public GenerationRecord trainGeneration(BooleanSupplier cancelled); // CancellationException leaves the run unchanged
     public Optional<IOException> lastSaveFailure();                 // empty again after a successful save
+    public static int defaultThreads();                             // leaves one core free
+    public Path folder();
+    public void close() throws IOException;                         // tries once more to save what could not be saved
 }
 public final class TrainingService implements AutoCloseable {
     public enum State { PAUSED, RUNNING, PAUSING, FAILED, CLOSED }
@@ -144,13 +150,13 @@ public final class TrainingService implements AutoCloseable {
 public interface TrainingListener { void generationFinished(GenerationRecord record, Optional<IOException> saveFailure); void stateChanged(TrainingService.State state, Throwable failure); }
 ```
 
-**Threads:** the service has one thread, "training", which alone uses the `Trainer`. Games run on a fixed pool of named daemon threads at below-normal priority. Listener calls come from the training thread; a window must pass them on with `invokeLater`. An exception from a listener is logged and does not stop training.
+**Threads:** the service has one thread, "training", which alone uses the `Trainer`. Games run on a fixed pool of named daemon threads at below-normal priority. The service takes over the run, and `close()` closes it too. Listener calls come from the training thread; a window must pass them on with `invokeLater`. `PAUSING` is therefore not reported to listeners: `pause()` changes `state()` at once. An exception from a listener is logged and does not stop training.
 
-**A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Save, then return.
+**A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Both happen inside the scorer, because `evolveTogether` moves the trainer on as soon as the scorer returns: cancelling during the test games must leave it unchanged too. Save, then return.
 
 **NeatDefaults:** 28 inputs, 3 outputs, `BrainKind.withoutMemory()`, output `TANH`, hidden `TANH` and `RELU`, `InitialConnections.ALL`, `removeConnectionProbability(0.02)`, compatibility threshold 1.5, `SpeciationSettings.towards(10)`, species stagnation limit 30, population stagnation limit 0 (off), `parallel(false)`. Task 5 may change these.
 
-- [ ] **Step 1: Write the failing tests** (population 20, 2 games, 5 generations; use a package-private step limit so each takes seconds)
+- [x] **Step 1: Write the failing tests** (population 20, 2 games, 5 generations; use a package-private step limit so each takes seconds)
   - `threadsDoNotChangeResults`: 1 and 4 threads give equal histories, genomes included.
   - `continuingEqualsNeverStopping`: 5 generations at once equal 2, close, open, 3 more.
   - `cancelledGenerationIsRepeatedTheSame`: cancel in generation 3, close, open; the result equals the uninterrupted run.
@@ -158,10 +164,10 @@ public interface TrainingListener { void generationFinished(GenerationRecord rec
   - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), new BrainPlayer(record.best()), ...)` twice gives equal results.
   - `rulesChangedIsReported`: `run.json` with another version.
   - Service: `pauseWaitsForTheGeneration`, `closeStopsQuickly` (below 2 s), `trainingGoesOnWhenSavingFails`, `failureIsReported`.
-- [ ] **Step 2:** `./gradlew test --tests '*TrainingRunTest' --tests '*TrainingServiceTest'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command passes.
-- [ ] **Step 5:** Commit `feat: train players that can be saved and continued`.
+- [x] **Step 2:** `./gradlew test --tests '*TrainingRunTest' --tests '*TrainingServiceTest'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command passes.
+- [x] **Step 5:** Commit `feat: train players that can be saved and continued`.
 
 ### Task 4: Command line
 
@@ -176,11 +182,11 @@ asteroids --evaluate NAME [--runs-dir PATH]
 - `--evaluate` plays the champion and `SpinAndFirePlayer` on the 10 test seeds and prints both average scores, their ratio and both hit rates.
 - Changed rules print the warning and go on. Wrong arguments print the usage and exit with 2.
 
-- [ ] **Step 1: Write the failing tests:** `trainsThenContinues` (2 + 2 generations give 4 records), `rejectsOtherSettingsForAnExistingRun`, `unknownOptionShowsUsage`, `worksWithoutADisplay` (with `java.awt.headless=true`).
-- [ ] **Step 2:** `./gradlew test --tests '*TrainCommandTest'` fails.
-- [ ] **Step 3:** Implement. Ctrl+C uses a shutdown hook that closes the service.
-- [ ] **Step 4:** The same command passes. Also press Ctrl+C in a real run and continue it; report the output.
-- [ ] **Step 5:** Commit `feat: train from the command line`.
+- [x] **Step 1: Write the failing tests:** `trainsThenContinues` (2 + 2 generations give 4 records), `rejectsOtherSettingsForAnExistingRun`, `unknownOptionShowsUsage`, `worksWithoutADisplay` (with `java.awt.headless=true`).
+- [x] **Step 2:** `./gradlew test --tests '*TrainCommandTest'` fails.
+- [x] **Step 3:** Implement. Ctrl+C uses a shutdown hook that closes the service.
+- [x] **Step 4:** The same command passes. Also press Ctrl+C in a real run and continue it; report the output.
+- [x] **Step 5:** Commit `feat: train from the command line`.
 
 ### Task 5: Do players learn?
 
