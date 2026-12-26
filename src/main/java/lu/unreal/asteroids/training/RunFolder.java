@@ -296,8 +296,8 @@ public final class RunFolder implements AutoCloseable {
         try {
             return Rules.fromJson(rules.toString());
         } catch (IllegalArgumentException e) {
-            throw new RunVersionException("This version of the game can't read the rules in " + file + ". The run was started "
-                    + "with another version of the game and can only be continued there: " + e.getMessage(), e);
+            throw new RunVersionException("This version of the game can't read the rules in " + file + ". The run was "
+                    + "started with another version of the game and can only be continued there: " + e.getMessage(), e);
         }
     }
 

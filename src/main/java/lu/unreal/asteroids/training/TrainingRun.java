@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -31,7 +32,7 @@ public final class TrainingRun implements AutoCloseable {
     private final RunFolder folder;
     private final Trainer trainer;
     private final int maxSteps;
-    private final ExecutorService pool;
+    private final ThreadPoolExecutor pool;
     private final AtomicInteger finishedGames = new AtomicInteger();
     private volatile IOException lastSaveFailure;
 
@@ -41,7 +42,7 @@ public final class TrainingRun implements AutoCloseable {
         trainer = folder.trainerJson().map(Trainer::fromJson)
                 .orElseGet(() -> NeatDefaults.newTrainer(folder.settings()));
         AtomicInteger number = new AtomicInteger();
-        pool = Executors.newFixedThreadPool(threads, task -> {
+        pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
             Thread thread = new Thread(task, "training-game-" + number.incrementAndGet() + " of "
                     + folder.settings().name());
             thread.setDaemon(true);
@@ -279,6 +280,27 @@ public final class TrainingRun implements AutoCloseable {
             case RuntimeException e -> throw e;
             case Error e -> throw e;
             default -> throw new IllegalStateException(failure);
+        }
+    }
+
+    /** How many games are played at the same time. */
+    public int threads() {
+        return pool.getCorePoolSize();
+    }
+
+    /**
+     * Changes how many games are played at the same time, also during a generation. That does not change the results.
+     * Threads that are no longer wanted finish their game first. Safe from any thread.
+     */
+    public synchronized void setThreads(int threads) {
+        checkThreads(threads);
+        // The core size must never be above the maximum.
+        if (threads > pool.getMaximumPoolSize()) {
+            pool.setMaximumPoolSize(threads);
+            pool.setCorePoolSize(threads);
+        } else {
+            pool.setCorePoolSize(threads);
+            pool.setMaximumPoolSize(threads);
         }
     }
 

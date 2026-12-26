@@ -38,6 +38,27 @@ class TrainingRunTest {
     }
 
     @Test
+    void changingTheThreadsDoesNotChangeResults() throws Exception {
+        List<GenerationRecord> expected = trainWithoutStopping("whole", 4);
+        String name = "run with other threads";
+        try (TrainingRun run = create(name, 1)) {
+            train(run, 1);
+            assertEquals(1, threadsOf(name));
+            run.setThreads(5);
+            assertEquals(5, run.threads());
+            train(run, 2);
+            assertEquals(5, threadsOf(name));
+            run.setThreads(2);
+            train(run, 2);
+            for (int i = 0; i < 500 && threadsOf(name) > 2; i++) {
+                Thread.sleep(10);
+            }
+            assertEquals(2, threadsOf(name));
+            assertEquals(expected, run.history());
+        }
+    }
+
+    @Test
     void continuingEqualsNeverStopping() throws IOException {
         List<GenerationRecord> expected = trainWithoutStopping("whole", 4);
         try (TrainingRun run = create("parts", 4)) {

@@ -16,9 +16,6 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
-import lu.unreal.asteroids.player.BrainPlayer;
-import lu.unreal.asteroids.player.Player;
-import lu.unreal.asteroids.player.SpinAndFirePlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
@@ -167,8 +164,9 @@ public final class TrainCommand {
         Optional<Long> seed = number("--seed", Long.MIN_VALUE, Long.MAX_VALUE);
         Optional<Long> population = number("--population", 2, 10_000);
         Optional<Long> games = number("--games", 1, 100);
-        long generations = number("--generations", 1, Integer.MAX_VALUE).orElse(Long.MAX_VALUE);
-        Optional<Duration> time = number("--minutes", 1, 1_000_000).map(Duration::ofMinutes);
+        TrainingLimit limit = new TrainingLimit(
+                number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
+                number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
         int threads = number("--threads", 1, 1_000).orElse((long) TrainingRun.defaultThreads()).intValue();
 
         Optional<Path> existing = find(root, name);
@@ -198,14 +196,13 @@ public final class TrainCommand {
         if (run.balanceChanged()) {
             out.println("This run keeps the balance values it was started with. They differ from balance.json.");
         }
-        return train(run, generations, time);
+        return train(run, limit);
     }
 
-    private int train(TrainingRun run, long generations, Optional<Duration> time) {
+    private int train(TrainingRun run, TrainingLimit limit) {
         out.println(" generation  best fitness  average fitness  test score  species  seconds");
-        Printer printer = new Printer(generations, time);
-        TrainingService service = new TrainingService(run, printer);
-        printer.service = service;
+        Printer printer = new Printer();
+        TrainingService service = new TrainingService(run, printer, clock);
         Thread stopper = new Thread(() -> {
             // Ctrl+C. The process ends as soon as this thread does.
             service.close();
@@ -218,7 +215,7 @@ public final class TrainCommand {
             out.flush();
         }, "stop-training");
         Runtime.getRuntime().addShutdownHook(stopper);
-        service.start();
+        service.start(limit);
         try {
             printer.done.await();
         } catch (InterruptedException e) {
@@ -243,30 +240,18 @@ public final class TrainCommand {
         return DONE;
     }
 
-    /** Prints a line for each generation, and decides when it is enough. */
+    /** Prints a line for each generation. */
     private final class Printer implements TrainingListener {
         final CountDownLatch done = new CountDownLatch(1);
         volatile TrainingService service;
         volatile Throwable failure;
         /** Why the last generations could not be saved, known once the service is closed. */
         volatile Throwable saveFailure;
-        private final Optional<Duration> time;
-        private final long start = clock.getAsLong();
-        private long generationsLeft;
-        private long generationStart = start;
-
-        Printer(long generations, Optional<Duration> time) {
-            generationsLeft = generations;
-            this.time = time;
-        }
+        private long generationStart = System.nanoTime();
 
         @Override
         public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
-            long now = clock.getAsLong();
-            generationsLeft--;
-            if (generationsLeft == 0 || time.isPresent() && now - start >= time.get().toNanos()) {
-                service.pause();
-            }
+            long now = System.nanoTime();
             out.println(format("%11d  %12.1f  %15.1f  %10.1f  %7d  %7.1f", record.generation(), record.bestFitness(),
                     record.averageFitness(), record.testScore(), record.species(), (now - generationStart) / 1e9));
             generationStart = now;
@@ -304,31 +289,18 @@ public final class TrainCommand {
             return FAILED;
         }
         warnAboutRules(settings.rulesVersion() != World.RULES_VERSION);
-        Evaluation evolved = Evaluation.of(settings.rules(), new BrainPlayer(champion.get().best()));
-        Evaluation scripted = Evaluation.of(settings.rules(), new SpinAndFirePlayer());
+        Evaluation evaluation = Evaluation.of(champion.get().best(), settings.rules(), game -> { }, () -> false);
         out.println("Average of " + Seeds.EVALUATION_GAMES + " games that training has never used");
         out.println(format("%-24s  %8s  %8s", "", "Score", "Hit rate"));
-        out.println(format("%-24s  %8.1f  %7.1f%%", "Best, from generation " + champion.get().generation(),
-                evolved.score, 100 * evolved.hitRate));
-        out.println(format("%-24s  %8.1f  %7.1f%%", "SpinAndFirePlayer", scripted.score, 100 * scripted.hitRate));
-        out.println(scripted.score == 0 ? "Ratio: none, because SpinAndFirePlayer has no points"
-                : format("Ratio: %.2f", evolved.score / scripted.score));
+        print("Best, from generation " + champion.get().generation(), evaluation.player());
+        print("SpinAndFirePlayer", evaluation.spinAndFire());
+        out.println(evaluation.ratio().isEmpty() ? "Ratio: none, because SpinAndFirePlayer has no points"
+                : format("Ratio: %.2f", evaluation.ratio().getAsDouble()));
         return DONE;
     }
 
-    private record Evaluation(double score, double hitRate) {
-        static Evaluation of(Rules rules, Player player) {
-            double score = 0;
-            long fired = 0;
-            long hit = 0;
-            for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
-                GameResult result = TrainingGame.play(Seeds.evaluation(game), rules, player, () -> false);
-                score += result.score();
-                fired += result.shotsFired();
-                hit += result.shotsHit();
-            }
-            return new Evaluation(score / Seeds.EVALUATION_GAMES, fired == 0 ? 0 : (double) hit / fired);
-        }
+    private void print(String player, Evaluation.Result result) {
+        out.println(format("%-24s  %8.1f  %7.1f%%", player, result.score(), 100 * result.hitRate()));
     }
 
     private void warnAboutRules(boolean changed) {
