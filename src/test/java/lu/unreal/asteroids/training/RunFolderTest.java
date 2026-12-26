@@ -496,8 +496,64 @@ class RunFolderTest {
                 new RunSummary(root.resolve("second"), "second", 0, Instant.EPOCH)), RunFolder.list(root));
     }
 
-    @Test
-    void defaultRootIsInTheHomeDirectory() {
+@Test
+void listShowsWhereTrainingGoesOn() throws IOException {
+    TestFiles files = new TestFiles();
+    Path folder;
+    try (RunFolder run = RunFolder.create(root, SETTINGS, files)) {
+        folder = onlyFolder();
+        saveNext(run);
+        assertListedAsOpened(folder);
+        saveNext(run);
+        files.unwritable = "trainer.json.tmp";
+        for (int i = 0; i < 3; i++) {
+            assertThrows(IOException.class, () -> saveNext(run));
+        }
+        assertEquals(5, Files.readAllLines(folder.resolve("history.jsonl")).size());
+        assertEquals(2, RunFolder.list(root).getFirst().generations());
+        files.unwritable = null;
+    }
+    assertListedAsOpened(folder);
+}
+
+@Test
+void listShowsWhereADamagedRunGoesOn() throws IOException {
+    Path folder = createWith(4);
+    Path history = folder.resolve("history.jsonl");
+    byte[] complete = Files.readAllBytes(history);
+    Files.write(history, Arrays.copyOf(complete, complete.length - 20));
+    assertListedAsOpened(folder);
+    Files.write(history, complete);
+    cutInHalf(folder.resolve("trainer.json"));
+    assertListedAsOpened(folder);
+    Files.delete(folder.resolve("trainer.json"));
+    assertListedAsOpened(folder);
+    Files.delete(folder.resolve("trainer.json.bak"));
+    assertListedAsOpened(folder);
+}
+
+@Test
+void runThatCannotBeContinuedStaysInTheList() throws IOException {
+    Path folder = createWith(3);
+    cutInHalf(folder.resolve("trainer.json"));
+    cutInHalf(folder.resolve("trainer.json.bak"));
+    assertThrows(IOException.class, () -> RunFolder.open(folder));
+    assertEquals(3, RunFolder.list(root).getFirst().generations());
+}
+
+private void assertListedAsOpened(Path folder) throws IOException {
+    // A copy, because the run itself can be open.
+    Path copy = copy(folder, "copy");
+    try (RunFolder run = RunFolder.open(copy)) {
+        for (RunSummary listed : RunFolder.list(root)) {
+            assertEquals(run.nextGeneration(), listed.generations(), listed.folder().toString());
+        }
+    }
+    deleteRecursively(copy);
+}
+
+@Test
+void defaultRootIsInTheHomeDirectory() {
         assertEquals(Path.of(System.getProperty("user.home"), ".asteroids", "runs"), RunFolder.defaultRoot());
     }
 

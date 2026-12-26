@@ -2,11 +2,16 @@ package lu.unreal.asteroids.training;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -141,11 +146,6 @@ public final class RunFolder implements AutoCloseable {
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        byte[] history = readIfThere(folder.resolve(HISTORY), files);
-        int generations = 0;
-        for (byte b : history == null ? new byte[0] : history) {
-            generations += b == '\n' ? 1 : 0;
-        }
         Instant[] lastSaved = {created};
         for (String trainer : List.of(BACKUP, TRAINER)) {
             retry(files, () -> {
@@ -156,7 +156,53 @@ public final class RunFolder implements AutoCloseable {
                 }
             });
         }
-        return new RunSummary(folder, name, generations, lastSaved[0]);
+        return new RunSummary(folder, name, generationsToContinue(folder, files), lastSaved[0]);
+    }
+
+    /** Returns after how many generations {@link #open} would go on, without reading everything if all is well. */
+    private static int generationsToContinue(Path folder, FileOperations files) throws IOException {
+        byte[] history = readIfThere(folder.resolve(HISTORY), files);
+        int lines = 0;
+        for (byte b : history == null ? new byte[0] : history) {
+            lines += b == '\n' ? 1 : 0;
+        }
+        if (lines == 0 && !Files.exists(folder.resolve(TRAINER)) && !Files.exists(folder.resolve(BACKUP))
+                || lines == quickGeneration(folder.resolve(TRAINER))) {
+            return lines;
+        }
+        try {
+            return readContents(folder, readSettings(folder, files), files).nextGeneration;
+        } catch (IOException e) {
+            return lines; // It can't be continued. Opening it says why.
+        }
+    }
+
+    /**
+     * Reads only the beginning of the state of a trainer, which can have many megabytes.
+     *
+     * @return the number of finished generations, or -1 if the file is missing, incomplete or can't be read now
+     */
+    private static int quickGeneration(Path trainer) {
+        try (SeekableByteChannel channel = Files.newByteChannel(trainer)) {
+            ByteBuffer last = ByteBuffer.allocate(1);
+            channel.position(Math.max(0, channel.size() - 1));
+            if (channel.read(last) != 1 || last.get(0) != '}') {
+                return -1;
+            }
+            channel.position(0);
+            JsonReader json = new JsonReader(new InputStreamReader(Channels.newInputStream(channel),
+                    StandardCharsets.UTF_8));
+            json.beginObject();
+            while (json.hasNext()) {
+                if (json.nextName().equals("generation")) {
+                    return json.nextInt();
+                }
+                json.skipValue();
+            }
+        } catch (IOException | RuntimeException e) {
+            // Whoever needs the number reads the files completely.
+        }
+        return -1;
     }
 
     /** Creates a run in a new folder, whose name is made from the name of the run. */
