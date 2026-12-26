@@ -3,25 +3,25 @@ package lu.unreal.asteroids.world;
 import java.util.List;
 import lu.unreal.omnius.neat.SeededRandom;
 
-/** Helps tests to build and compare worlds. */
-final class Worlds {
+/** Helps tests to build and compare worlds, also from other packages. */
+public final class Worlds {
     private Worlds() {
     }
 
     /** A world in which the asteroids are the only objects besides the ship. */
-    static World with(int extraShips, Ship ship, Asteroid... asteroids) {
+    public static World with(int extraShips, Ship ship, Asteroid... asteroids) {
         return new World(1, extraShips, ship, List.of(asteroids), List.of(), List.of());
     }
 
-    static World withShot(Shot shot, Asteroid... asteroids) {
+    public static World withShot(Shot shot, Asteroid... asteroids) {
         return new World(1, 0, new Ship(640, 450), List.of(asteroids), List.of(shot), List.of());
     }
 
-    static World withPickup(Ship ship, Pickup pickup, Asteroid... asteroids) {
+    public static World withPickup(Ship ship, Pickup pickup, Asteroid... asteroids) {
         return new World(1, 0, ship, List.of(asteroids), List.of(), List.of(pickup));
     }
 
-    static Ship unshieldedShip(double x, double y) {
+    public static Ship unshieldedShip(double x, double y) {
         Ship ship = new Ship(x, y);
         while (ship.shielded()) {
             ship.step(Controls.IDLE);
@@ -29,23 +29,45 @@ final class Worlds {
         return ship;
     }
 
-    /** An asteroid that neither moves nor spins. */
-    static Asteroid resting(AsteroidSize size, double x, double y) {
-        return new Asteroid(size, x, y, 0, 0, 0, new SeededRandom(1));
+    /** A ship at rest, with its shield up. */
+    public static Ship ship(double x, double y) {
+        return new Ship(x, y);
     }
 
-    static Shot shot(double x, double y, double velocityX, double velocityY) {
+    /** Lets a ship fly alone, without a world. */
+    public static void fly(Ship ship, Controls controls, int steps) {
+        for (int i = 0; i < steps; i++) {
+            ship.step(controls);
+        }
+    }
+
+    /** An asteroid that moves without spinning. The same size always gives the same outline. */
+    public static Asteroid moving(AsteroidSize size, double x, double y, double velocityX, double velocityY) {
+        return new Asteroid(size, x, y, velocityX, velocityY, 0, new SeededRandom(1));
+    }
+
+    /** A pickup that neither moves nor spins. */
+    public static Pickup pickup(PickupType type, double x, double y) {
+        return new Pickup(type, x, y, 0, 0, 0);
+    }
+
+    /** An asteroid that neither moves nor spins. */
+    public static Asteroid resting(AsteroidSize size, double x, double y) {
+        return moving(size, x, y, 0, 0);
+    }
+
+    public static Shot shot(double x, double y, double velocityX, double velocityY) {
         return new Shot(x, y, velocityX, velocityY, WeaponType.BASIC.damage(), WeaponType.BASIC.shotSeconds());
     }
 
-    static void step(World world, Controls controls, int times) {
+    public static void step(World world, Controls controls, int times) {
         for (int i = 0; i < times; i++) {
             world.step(controls);
         }
     }
 
     /** Everything about a world that can differ, exactly. */
-    static String describe(World world) {
+    public static String describe(World world) {
         Ship ship = world.ship();
         StringBuilder text = new StringBuilder()
                 .append(world.steps()).append(' ').append(world.level()).append(' ').append(world.score())
@@ -68,7 +90,7 @@ final class Worlds {
     }
 
     /** Everything about the asteroids that can differ, exactly. */
-    static String describe(List<Asteroid> asteroids) {
+    public static String describe(List<Asteroid> asteroids) {
         StringBuilder text = new StringBuilder();
         for (Asteroid asteroid : asteroids) {
             text.append(asteroid.size())
