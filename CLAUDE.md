@@ -9,6 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew test --tests '*WorldTest'      # Run one test class
 ./gradlew run                            # Run the game, 1280x900 inside the frame
 ./gradlew run --args=1024x768            # Run with another window size
+./gradlew run --args="--train test --minutes 1 --runs-dir build/runs"   # Train without a window
 ./gradlew jmh -PjmhInclude=GameBenchmark  # Measure speed on one thread, about a minute
 ./gradlew updateGoldenGames              # Record seeded games again, after raising RULES_VERSION
 ```
@@ -23,7 +24,7 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 ## Architecture
 
-**Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu.
+**Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu. Arguments that start with `--` go to `training.TrainCommand` instead, which must not load any window class.
 
 **World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
 
@@ -33,6 +34,8 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
 
+**Training (`training`):** `TrainingRun` trains one generation per call with Omnius and saves it; `TrainingService` does that in the background and tells a `TrainingListener`; `TrainCommand` is the command line. Everything it can do is in classes that the window uses too, such as `TrainingLimit` and `Evaluation`; only reading arguments and printing belong into the command. Results must not depend on the number of threads or on closing and continuing a run, so every game gets its seed from `Seeds`, and scores are added in a fixed order. `TrainingGame` is the only place that creates worlds for training, tests and replays. `RunFolder` owns the files of a run and describes their format: a save must leave files that can be opened after every single step. Use `--runs-dir` or `@TempDir` for trials, never the owner's `~/.asteroids`. This package must not use AWT, Swing or `ui`.
+
 **Window (`ui`):** `GameWindow` shows one screen at a time. `PlayPanel` runs a game: a Swing timer asks `StepClock` how many steps are due, plays them and repaints. Everything happens on Swing's thread, so painting never sees a half-finished step; no other thread may touch a visible world. `WorldPainter` scales the playfield to the panel and keeps its shape. `TextMenu` is the list of entries shared by the start menu, pause and game over; it ignores Space on purpose, because players still hold the fire key when the game ends.
 
 ## Key Packages
@@ -41,4 +44,5 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 |---|---|
 | `world/` | Rules and state: Rules, World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
 | `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
+| `training/` | Evolving players: TrainingRun, TrainingService, RunFolder, TrainingGame, TrainCommand |
 | `ui/` | GameWindow, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |

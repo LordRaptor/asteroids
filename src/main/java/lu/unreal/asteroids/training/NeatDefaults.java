@@ -1,0 +1,41 @@
+package lu.unreal.asteroids.training;
+
+import java.util.List;
+import lu.unreal.asteroids.player.Senses;
+import lu.unreal.omnius.genome.Activation;
+import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.neat.InitialConnections;
+import lu.unreal.omnius.neat.Neat;
+import lu.unreal.omnius.neat.Settings;
+import lu.unreal.omnius.species.SpeciationSettings;
+import lu.unreal.omnius.training.Trainer;
+import lu.unreal.omnius.training.TrainerSettings;
+
+/** How new runs evolve. A saved run keeps the settings it was started with. */
+final class NeatDefaults {
+    private NeatDefaults() {
+    }
+
+    static Trainer newTrainer(RunSettings run) {
+        Settings settings = Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
+                .outputActivation(Activation.TANH)
+                .hiddenActivations(List.of(Activation.TANH, Activation.RELU))
+                .initialConnections(InitialConnections.ALL)
+                .removeConnectionProbability(0.02)
+                // With the larger defaults of Omnius, most children play much worse than their parents, and training
+                // stalls after about 35 generations. See docs/benchmarks/training.md.
+                .weightNudge(0.3)
+                .replaceWeightProbability(0.02)
+                .compatibilityThreshold(1.5)
+                .build();
+        TrainerSettings training = TrainerSettings.builder()
+                .populationSize(run.population())
+                .speciation(SpeciationSettings.towards(10))
+                // Every generation plays other games, so a high score can be luck that is hard to repeat.
+                .speciesStagnationLimit(30)
+                .populationStagnationLimit(0)
+                .parallel(false)
+                .build();
+        return Trainer.create(Neat.create(settings, run.seed()), training);
+    }
+}
