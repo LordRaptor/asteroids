@@ -1,0 +1,89 @@
+package lu.unreal.asteroids.ui.training;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.TrainingListener;
+import lu.unreal.asteroids.training.TrainingService.State;
+import lu.unreal.asteroids.world.World;
+
+/** A training that only does what a test says. */
+final class FakeTraining implements Training {
+    final CountDownLatch canClose = new CountDownLatch(1);
+    volatile Throwable closeFailure;
+    volatile State state = State.PAUSED;
+    int finishedGames;
+    boolean rulesChanged;
+    List<GenerationRecord> history = List.of();
+    private TrainingListener listener;
+
+    TrainingScreen screen(boolean start, Runnable toMenu) {
+        return new TrainingScreen(listener -> {
+            this.listener = listener;
+            return this;
+        }, start, toMenu);
+    }
+
+    void finish(GenerationRecord record, IOException saveFailure) {
+        listener.generationFinished(record, Optional.ofNullable(saveFailure));
+    }
+
+    void change(State newState, Throwable failure) {
+        state = newState;
+        listener.stateChanged(newState, failure);
+    }
+
+    @Override
+    public RunSettings settings() {
+        return new RunSettings("fake", 42, 150, 5, World.RULES_VERSION, Instant.EPOCH);
+    }
+
+    @Override
+    public List<GenerationRecord> history() {
+        return history;
+    }
+
+    @Override
+    public boolean rulesChanged() {
+        return rulesChanged;
+    }
+
+    @Override
+    public void start() {
+        state = State.RUNNING;
+    }
+
+    @Override
+    public void pause() {
+        state = State.PAUSING;
+    }
+
+    @Override
+    public State state() {
+        return state;
+    }
+
+    @Override
+    public int finishedGames() {
+        return finishedGames;
+    }
+
+    @Override
+    public int gamesPerGeneration() {
+        return 750;
+    }
+
+    @Override
+    public void close() {
+        try {
+            canClose.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        change(State.CLOSED, closeFailure);
+    }
+}

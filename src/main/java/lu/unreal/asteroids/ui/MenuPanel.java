@@ -11,10 +11,12 @@ import javax.swing.JPanel;
 final class MenuPanel extends JPanel {
     private final TextMenu menu;
 
-    MenuPanel(Runnable play, Runnable quit) {
+    MenuPanel(Runnable play, Runnable newTraining, Runnable continueTraining, Runnable quit) {
         super(new BorderLayout());
         menu = new TextMenu("ASTEROIDS", Color.WHITE, "Fly: arrow keys or WASD     Fire: Space     Pause: Escape")
                 .with("Play", play)
+                .with("New training", newTraining)
+                .with("Continue training", continueTraining)
                 .with("Quit", quit);
         add(menu);
     }
