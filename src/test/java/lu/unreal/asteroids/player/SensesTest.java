@@ -83,6 +83,35 @@ class SensesTest {
     }
 
     @Test
+    void seesAcrossTheTopAndBottomEdge() {
+        Asteroid asteroid = Worlds.resting(AsteroidSize.SMALL, 640, 30);
+        double[] inputs = read(Worlds.with(0, Worlds.ship(640, 890), asteroid));
+        assertEquals(near(40 - asteroid.outerRadius()), inputs[0], 1e-9);
+        assertEquals(1, inputs[NEAREST + 1], 1e-9);
+    }
+
+    @Test
+    void asteroidSpeedIsRelativeToTheShip() {
+        Ship ship = Worlds.ship(640, 450);
+        Worlds.fly(ship, THRUST, 30); // now 200 units/s towards larger y
+        double[] inputs = read(Worlds.with(0, ship, Worlds.resting(AsteroidSize.TINY, ship.x(), ship.y() + 150)));
+        assertEquals(200.0 / 300, inputs[1], 1e-9);
+        inputs = read(Worlds.with(0, ship, Worlds.moving(AsteroidSize.TINY, ship.x(), ship.y() + 150, 0, 200)));
+        assertEquals(0, inputs[1], 1e-9);
+        inputs = read(Worlds.with(0, ship, Worlds.resting(AsteroidSize.TINY, ship.x() - 150, ship.y())));
+        assertEquals(200.0 / 300, inputs[NEAREST + 3], 1e-9);
+
+        // The same for a ship that flies along the other axis, towards larger x.
+        ship = Worlds.ship(640, 450);
+        Worlds.fly(ship, Controls.of(Turn.LEFT, false, false), 24);
+        Worlds.fly(ship, THRUST, 30);
+        Vector ahead = new Vector(0, 150).rotated(ship.angle());
+        inputs = read(Worlds.with(0, ship,
+                Worlds.resting(AsteroidSize.TINY, ship.x() + ahead.x(), ship.y() + ahead.y())));
+        assertEquals(200.0 / 300, inputs[1], 1e-9);
+    }
+
+    @Test
     void sectorsGoClockwiseFromTheNose() {
         Vector ahead = new Vector(0, 200);
         for (int sector = 0; sector < 8; sector++) {
@@ -190,6 +219,18 @@ class SensesTest {
 
         inputs = read(new World(1, 0));
         assertArrayEquals(new double[3], new double[] {inputs[25], inputs[26], inputs[27]});
+    }
+
+    @Test
+    void findsPickupsAcrossTheEdges() {
+        double[] inputs = read(Worlds.withPickup(Worlds.ship(1270, 450),
+                Worlds.pickup(PickupType.SHIELD, 30, 450)));
+        assertEquals(-1, inputs[PICKUP], 1e-9);
+        assertEquals(near(40), inputs[PICKUP + 2], 1e-9);
+
+        inputs = read(Worlds.withPickup(Worlds.ship(640, 890), Worlds.pickup(PickupType.SHIELD, 640, 20)));
+        assertEquals(1, inputs[PICKUP + 1], 1e-9);
+        assertEquals(near(30), inputs[PICKUP + 2], 1e-9);
     }
 
     @Test

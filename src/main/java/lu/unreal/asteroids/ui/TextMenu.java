@@ -4,8 +4,8 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
-import java.awt.event.FocusListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -34,6 +34,8 @@ final class TextMenu extends JPanel {
     private final JLabel title;
     private final JLabel text;
     private final List<JButton> buttons = new ArrayList<>();
+    /** The entry shown as selected. It also gets the focus. */
+    private JButton selected;
     private double scale;
 
     TextMenu(String title, Color titleColor, String text) {
@@ -58,8 +60,8 @@ final class TextMenu extends JPanel {
     /** Adds an entry below the others. */
     TextMenu with(String name, Runnable whenChosen) {
         JButton button = new JButton(name);
+        button.setName(name);
         button.getAccessibleContext().setAccessibleName(name);
-        button.setForeground(Color.LIGHT_GRAY);
         button.setContentAreaFilled(false);
         button.setBorderPainted(false);
         button.setFocusPainted(false);
@@ -69,27 +71,21 @@ final class TextMenu extends JPanel {
         keys.put(KeyStroke.getKeyStroke("ENTER"), "pressed");
         keys.put(KeyStroke.getKeyStroke("released ENTER"), "released");
         button.addActionListener(_ -> whenChosen.run());
-        button.addFocusListener(new FocusListener() {
+        button.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                button.setForeground(Color.YELLOW);
-                button.setText("> " + name + " <");
-            }
-
-            @Override
-            public void focusLost(FocusEvent e) {
-                button.setForeground(Color.LIGHT_GRAY);
-                button.setText(name);
+                mark(button);
             }
         });
         button.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
-                button.requestFocusInWindow();
+                select(button);
             }
         });
         buttons.add(button);
         add(button);
+        mark(buttons.getFirst());
         scale = 0; // the new button has no font yet
         return this;
     }
@@ -105,19 +101,30 @@ final class TextMenu extends JPanel {
 
     /** Stops at both ends, so that a held thrust key always ends at the first entry. */
     private void moveSelection(int by) {
-        for (int i = 0; i < buttons.size(); i++) {
-            if (buttons.get(i).isFocusOwner()) {
-                buttons.get(Math.clamp(i + by, 0, buttons.size() - 1)).requestFocusInWindow();
-                return;
-            }
+        select(buttons.get(Math.clamp(buttons.indexOf(selected) + by, 0, buttons.size() - 1)));
+    }
+
+    private boolean select(JButton button) {
+        mark(button);
+        return button.requestFocusInWindow();
+    }
+
+    private void mark(JButton button) {
+        selected = button;
+        for (JButton each : buttons) {
+            each.setForeground(each == selected ? Color.YELLOW : Color.LIGHT_GRAY);
+            each.setText(each == selected ? "> " + each.getName() + " <" : each.getName());
         }
-        requestFocusInWindow();
     }
 
     /** Selects the first entry. */
     @Override
     public boolean requestFocusInWindow() {
-        return buttons.getFirst().requestFocusInWindow();
+        return select(buttons.getFirst());
+    }
+
+    JButton selected() {
+        return selected;
     }
 
     @Override

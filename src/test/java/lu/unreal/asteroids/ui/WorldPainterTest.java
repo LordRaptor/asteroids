@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.ui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,7 +19,7 @@ class WorldPainterTest {
 
     @Test
     void asteroidOnTheEdgeIsDrawnOnBothSides() {
-        BufferedImage image = paint(1280, 900);
+        BufferedImage image = paint(world, 1280, 900);
         assertTrue(anyGreen(image, 0, 100), "left side");
         assertFalse(anyGreen(image, 100, 1180), "middle");
         assertTrue(anyGreen(image, 1180, 1280), "right side");
@@ -26,13 +27,27 @@ class WorldPainterTest {
 
     @Test
     void wideWindowHasBlackBars() {
-        BufferedImage image = paint(1920, 900);
+        BufferedImage image = paint(world, 1920, 900);
         assertTrue(allBlack(image, 0, 320), "left bar");
         assertTrue(anyGreen(image, 320, 420), "playfield");
         assertTrue(allBlack(image, 1600, 1920), "right bar");
     }
 
-    private BufferedImage paint(int width, int height) {
+    @Test
+    void asteroidOnTheTopEdgeIsAlsoDrawnAtTheBottom() {
+        BufferedImage image = paint(Worlds.with(0, Worlds.ship(640, 450),
+                Worlds.resting(AsteroidSize.LARGE, 300, 5)), 1280, 900);
+        assertTrue(anyGreen(image.getSubimage(0, 0, 1280, 100), 0, 1280), "top");
+        assertFalse(anyGreen(image.getSubimage(0, 100, 1280, 700), 0, 1280), "middle");
+        assertTrue(anyGreen(image.getSubimage(0, 800, 1280, 100), 0, 1280), "bottom");
+    }
+
+    @Test
+    void shipIsDrawnAtItsPlace() {
+        assertEquals(Color.LIGHT_GRAY.getRGB(), paint(world, 1280, 900).getRGB(640, 450));
+    }
+
+    private static BufferedImage paint(World world, int width, int height) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         new WorldPainter().paint(g, world, width, height);

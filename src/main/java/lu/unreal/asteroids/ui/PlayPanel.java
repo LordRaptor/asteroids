@@ -43,6 +43,7 @@ final class PlayPanel extends JPanel {
     /** Shown while the game is paused or over, otherwise {@code null}. */
     private TextMenu menu;
     private boolean escapeHeld;
+    /** The window around this panel, or {@code null}. */
     private Window window;
 
     PlayPanel(Runnable toMenu) {
@@ -127,7 +128,8 @@ final class PlayPanel extends JPanel {
 
     /** Sees all keys, also while an entry of a menu has the focus, so that no release is missed. */
     private boolean keyEvent(KeyEvent e) {
-        if (window != null && window.isFocused()) {
+        // Keys typed into another window, such as a dialog, are not for the game.
+        if (SwingUtilities.getRoot(e.getComponent()) == window) {
             if (e.getID() == KeyEvent.KEY_PRESSED) {
                 pressed(e.getKeyCode());
             } else if (e.getID() == KeyEvent.KEY_RELEASED) {
@@ -165,7 +167,9 @@ final class PlayPanel extends JPanel {
     public void addNotify() {
         super.addNotify();
         window = SwingUtilities.getWindowAncestor(this);
-        window.addWindowFocusListener(focus);
+        if (window != null) {
+            window.addWindowFocusListener(focus);
+        }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keys);
         if (running()) {
             clock.restart();
