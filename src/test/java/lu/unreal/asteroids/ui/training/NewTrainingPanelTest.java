@@ -24,7 +24,6 @@ import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
-import lu.unreal.omnius.neat.InitialConnections;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -170,14 +169,14 @@ class NewTrainingPanelTest {
             NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
             type(panel, "name", "My run");
             click(panel, "Advanced");
-            click(panel, "None");
+            type(panel, "startConnections", "6");
             type(panel, "addNode", "0.25");
             type(panel, "addConnection", "0,5");
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(InitialConnections.NONE, 0.25, 0.5), run.settings().evolution());
+            assertEquals(new Evolution(6, 0.25, 0.5), run.settings().evolution());
         }
     }
 
@@ -204,11 +203,15 @@ class NewTrainingPanelTest {
             assertFalse(error(panel, "addConnection").isBlank());
             type(panel, "addNode", "0");
             type(panel, "addConnection", "0");
-            click(panel, "All inputs to all outputs");
+            type(panel, "startConnections", "3");
             assertTrue(panel.check());
-            click(panel, "None");
+            type(panel, "startConnections", "0");
             assertFalse(panel.check());
             assertFalse(error(panel, "addConnection").isBlank());
+            type(panel, "startConnections", "3000000000");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "startConnections").contains("3000000000"), error(panel, "startConnections"));
+            assertTrue(error(panel, "addConnection").isBlank());
         });
     }
 

@@ -27,6 +27,7 @@ import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
 import lu.unreal.asteroids.training.Evaluation;
+import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
@@ -34,7 +35,6 @@ import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
-import lu.unreal.omnius.neat.InitialConnections;
 
 /** What a training rarely needs: limits, the load on the computer, a test of its players, and where it is stored. */
 @SuppressWarnings("serial") // never serialized
@@ -310,8 +310,9 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nSeed: ").append(settings.seed())
                 .append("\nPlayers per generation: ").append(Look.number(settings.population()))
                 .append("\nGames per player: ").append(settings.gamesPerPlayer())
-                .append("\nConnections of the first networks: ")
-                .append(settings.evolution().startingConnections() == InitialConnections.ALL ? "all" : "none")
+                .append("\nConnections of each first network: ")
+                .append(settings.evolution().startingConnections() == Evolution.ALL_CONNECTIONS ? "all"
+                        : settings.evolution().startingConnections())
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
                 .append("\nProbability of a new connection: ").append(settings.evolution().addConnection());
         if (record != null) {

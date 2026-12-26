@@ -143,7 +143,7 @@ class OptionsPanelTest {
         String text = text("details");
         for (String part : new String[] {training.folder().toString(), "Seed: 42", "Players per generation: 150",
                 "Games per player: 5", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds",
-                "first networks: all", "new node: 0.125", "new connection: 0.25"}) {
+                "first network: all", "new node: 0.125", "new connection: 0.25"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
     }

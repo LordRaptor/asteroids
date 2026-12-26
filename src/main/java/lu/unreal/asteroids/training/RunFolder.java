@@ -1,11 +1,14 @@
 package lu.unreal.asteroids.training;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.stream.JsonReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
@@ -28,7 +31,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
-import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.training.Trainer;
 
 /**
@@ -61,7 +63,11 @@ public final class RunFolder implements AutoCloseable {
     private static final String LOCK = "run.lock";
     private static final String TEMPORARY = ".tmp";
 
-    private static final int FORMAT = 1;
+    /** Runs of format 2 start with a number of random connections, which earlier versions of the game don't know. */
+    private static final int NEWEST_FORMAT = 2;
+    /** Starting connections that are no number, because the number of all can change with the inputs. */
+    private static final String ALL = "ALL";
+    private static final String NONE = "NONE";
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -217,7 +223,9 @@ public final class RunFolder implements AutoCloseable {
         FileChannel lock = lock(folder, files);
         try {
             JsonObject json = new JsonObject();
-            json.addProperty("format", FORMAT);
+            int connections = settings.evolution().startingConnections();
+            String name = connections == Evolution.ALL_CONNECTIONS ? ALL : connections == 0 ? NONE : null;
+            json.addProperty("format", name == null ? NEWEST_FORMAT : 1);
             json.addProperty("name", settings.name());
             json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
             json.addProperty("population", settings.population());
@@ -225,7 +233,11 @@ public final class RunFolder implements AutoCloseable {
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
             JsonObject evolution = new JsonObject();
-            evolution.addProperty("startingConnections", settings.evolution().startingConnections().name());
+            if (name == null) {
+                evolution.addProperty("startingConnections", connections);
+            } else {
+                evolution.addProperty("startingConnections", name);
+            }
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
             json.add("evolution", evolution);
@@ -328,12 +340,15 @@ public final class RunFolder implements AutoCloseable {
         int format;
         try {
             JsonObject json = parse(content);
-            format = json.get("format").getAsInt();
-            if (format == FORMAT) {
+            format = wholeNumber(json, "format");
+            if (format < 1) {
+                throw new IllegalArgumentException("there is no format " + format);
+            }
+            if (format <= NEWEST_FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
-                        readEvolution(json.getAsJsonObject("evolution")),
+                        readEvolution(json, format),
                         Instant.parse(json.get("created").getAsString()));
             }
         } catch (RuntimeException e) {
@@ -342,11 +357,51 @@ public final class RunFolder implements AutoCloseable {
         throw new RunVersionException(file + " was written by a newer version of the game: format " + format, null);
     }
 
-    /** @param evolution {@code null} if the run was created before these values were stored */
-    private static Evolution readEvolution(JsonObject evolution) {
-        return evolution == null ? Evolution.BEFORE_STORED
-                : new Evolution(InitialConnections.valueOf(evolution.get("startingConnections").getAsString()),
-                        evolution.get("addNode").getAsDouble(), evolution.get("addConnection").getAsDouble());
+    /** Runs of format 1 have the names of all or no connections, or no evolution at all if they are older than it. */
+    private static Evolution readEvolution(JsonObject run, int format) {
+        if (format == 1 && !run.has("evolution")) {
+            return Evolution.BEFORE_STORED;
+        }
+        if (!(run.get("evolution") instanceof JsonObject evolution)) {
+            throw new IllegalArgumentException("evolution is missing or no object");
+        }
+        int connections = format == 1 ? namedConnections(evolution) : wholeNumber(evolution, "startingConnections");
+        return new Evolution(connections, number(evolution, "addNode").doubleValue(),
+                number(evolution, "addConnection").doubleValue());
+    }
+
+    private static int namedConnections(JsonObject evolution) {
+        JsonElement name = evolution.get("startingConnections");
+        if (new JsonPrimitive(ALL).equals(name)) {
+            return Evolution.ALL_CONNECTIONS;
+        }
+        if (new JsonPrimitive(NONE).equals(name)) {
+            return 0;
+        }
+        throw new IllegalArgumentException("startingConnections must be " + ALL + " or " + NONE + " in format 1: "
+                + (name == null ? "it is missing" : name));
+    }
+
+    /** Reads a number without rounding it or cutting anything off. */
+    private static int wholeNumber(JsonObject json, String name) {
+        BigDecimal number = number(json, name);
+        try {
+            return number.intValueExact();
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException(name + " must be a whole number in the usual range: " + number, e);
+        }
+    }
+
+    private static BigDecimal number(JsonObject json, String name) {
+        JsonElement value = json.get(name);
+        if (value instanceof JsonPrimitive primitive && primitive.isNumber()) {
+            try {
+                return new BigDecimal(primitive.getAsString());
+            } catch (NumberFormatException e) {
+                // Such as NaN. Same message as for anything else that is no number.
+            }
+        }
+        throw new IllegalArgumentException(name + " must be a number: " + (value == null ? "it is missing" : value));
     }
 
     private static Rules readRules(JsonObject rules, Path file) throws IOException {

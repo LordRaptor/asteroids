@@ -4,6 +4,7 @@ import java.util.List;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 import lu.unreal.omnius.species.SpeciationSettings;
@@ -20,10 +21,13 @@ final class NeatDefaults {
     }
 
     static Trainer newTrainer(RunSettings run) {
+        int connections = run.evolution().startingConnections();
+        boolean all = connections == Evolution.ALL_CONNECTIONS;
         Settings settings = Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
                 .outputActivation(Activation.TANH)
                 .hiddenActivations(List.of(Activation.TANH, Activation.RELU))
-                .initialConnections(run.evolution().startingConnections())
+                .initialConnections(all ? InitialConnections.ALL : InitialConnections.NONE)
+                .randomInitialConnections(all ? 0 : connections)
                 .addNodeProbability(run.evolution().addNode())
                 .addConnectionProbability(run.evolution().addConnection())
                 .removeConnectionProbability(0.02)
