@@ -8,13 +8,14 @@ import javax.swing.JPanel;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.training.NewTrainingPanel;
 import lu.unreal.asteroids.ui.training.RunListPanel;
+import lu.unreal.asteroids.ui.training.Session;
 import lu.unreal.asteroids.ui.training.TrainingScreen;
 import lu.unreal.asteroids.world.Rules;
 
 /** Shows one screen of the game at a time, first the start menu. It needs no window, so that tests can use it. */
 @SuppressWarnings("serial") // never serialized
 public final class Screens extends JPanel {
-    private final Path runs;
+    private final Session session;
     private final Runnable leave;
     /** The training on the screen, or {@code null}. */
     private TrainingScreen training;
@@ -27,7 +28,7 @@ public final class Screens extends JPanel {
      */
     public Screens(Path runs, Runnable leave) {
         super(new BorderLayout());
-        this.runs = runs;
+        session = new Session(runs);
         this.leave = leave;
         setBackground(Color.BLACK);
         showMenu();
@@ -46,13 +47,13 @@ public final class Screens extends JPanel {
     /** Goes to the start menu. */
     public void showMenu() {
         showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu, Rules.standard())),
-                () -> showScreen(new NewTrainingPanel(runs, run -> showTraining(run, true), this::showMenu)),
-                () -> showScreen(new RunListPanel(runs, run -> showTraining(run, false), this::showMenu)),
+                () -> showScreen(new NewTrainingPanel(session, run -> showTraining(run, true), this::showMenu)),
+                () -> showScreen(new RunListPanel(session, run -> showTraining(run, false), this::showMenu)),
                 leave));
     }
 
     private void showTraining(TrainingRun run, boolean start) {
-        showScreen(new TrainingScreen(run, start, this::showMenu));
+        showScreen(new TrainingScreen(run, session, start, this::showMenu));
     }
 
     /** Ends the program, but lets a training save first. That never takes long. */

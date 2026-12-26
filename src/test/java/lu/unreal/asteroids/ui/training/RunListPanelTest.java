@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
@@ -92,12 +93,29 @@ class RunListPanelTest {
         assertFalse(opened.isDone());
     }
 
+    @Test
+    void runsOfAnotherFolderCanBeListed() throws Exception {
+        create("run").close();
+        Path other = root.resolve("other");
+        Session session = new Session(other, (_, current) -> {
+            assertEquals(other, current);
+            return Optional.of(root);
+        });
+        onSwingThread(() -> panel = new RunListPanel(session, opened::complete, () -> { }));
+        awaitMessage("no saved trainings");
+        onSwingThread(() -> find(panel, JButton.class, "Other folder\u2026").doClick(0));
+        awaitMessage("opens paused");
+        open();
+        opened.get(20, TimeUnit.SECONDS).close();
+        assertEquals(root, session.runs());
+    }
+
     private TrainingRun create(String name) throws IOException {
         return TrainingRun.create(root, new RunSettings(name, 1, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
     }
 
     private void show(Path folder) throws Exception {
-        onSwingThread(() -> panel = new RunListPanel(folder, opened::complete, () -> { }));
+        onSwingThread(() -> panel = new RunListPanel(new Session(folder), opened::complete, () -> { }));
     }
 
     private void open() throws Exception {

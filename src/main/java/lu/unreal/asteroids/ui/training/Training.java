@@ -1,8 +1,10 @@
 package lu.unreal.asteroids.ui.training;
 
+import java.nio.file.Path;
 import java.util.List;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService;
@@ -26,7 +28,19 @@ interface Training {
     /** Whether a normal game uses other balance values than the run, which keeps its own. */
     boolean balanceChanged();
 
-    void start();
+    /** Where the run is stored. */
+    Path folder();
+
+    /** Starts to count towards the limit, also if the training is running already. */
+    void start(TrainingLimit limit);
+
+    /** When the training will pause by itself. */
+    TrainingService.Limits limits();
+
+    /** How many games are played at the same time. */
+    int threads();
+
+    void setThreads(int threads);
 
     void pause();
 
@@ -76,8 +90,28 @@ interface Training {
             }
 
             @Override
-            public void start() {
-                service.start();
+            public Path folder() {
+                return run.folder();
+            }
+
+            @Override
+            public void start(TrainingLimit limit) {
+                service.start(limit);
+            }
+
+            @Override
+            public TrainingService.Limits limits() {
+                return service.limits();
+            }
+
+            @Override
+            public int threads() {
+                return service.threads();
+            }
+
+            @Override
+            public void setThreads(int threads) {
+                service.setThreads(threads);
             }
 
             @Override

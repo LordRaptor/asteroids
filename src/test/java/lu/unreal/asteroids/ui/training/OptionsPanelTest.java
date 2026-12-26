@@ -1,0 +1,203 @@
+package lu.unreal.asteroids.ui.training;
+
+import static lu.unreal.asteroids.ui.training.Records.await;
+import static lu.unreal.asteroids.ui.training.Records.find;
+import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
+import static lu.unreal.asteroids.ui.training.Records.record;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import lu.unreal.asteroids.training.Evaluation;
+import lu.unreal.asteroids.training.TrainingLimit;
+import lu.unreal.asteroids.training.TrainingService.State;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+@Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+class OptionsPanelTest {
+    private static final Evaluation RESULT =
+            new Evaluation(new Evaluation.Result(4500, 0.314), new Evaluation.Result(3000, 0.2));
+
+    private final FakeTraining training = new FakeTraining();
+    private final AtomicInteger threadsHeard = new AtomicInteger();
+    private OptionsPanel panel;
+
+    @Test
+    void limitsCountFromEveryStart() throws Exception {
+        create((_, _, _, _) -> RESULT);
+        assertTrue(start());
+        assertEquals(TrainingLimit.NONE, training.limit);
+        type("limitGenerations", " 10 ");
+        type("limitMinutes", "30");
+        update();
+        click("applyLimits");
+        assertEquals(new TrainingLimit(OptionalInt.of(10), Optional.of(Duration.ofMinutes(30))), training.limit);
+    }
+
+    @Test
+    void wrongLimitsDoNotStartTheTraining() throws Exception {
+        create((_, _, _, _) -> RESULT);
+        for (String wrong : new String[] {"0", "-1", "abc", "3000000000"}) {
+            type("limitGenerations", wrong);
+            type("limitMinutes", wrong);
+            assertFalse(start());
+            assertEquals("From 1 to 2,147,483,647, or empty", label("limitGenerationsError"));
+            assertEquals("From 1 to 1,000,000, or empty", label("limitMinutesError"));
+        }
+        assertEquals(State.PAUSED, training.state);
+        type("limitGenerations", "");
+        type("limitMinutes", "1");
+        assertTrue(start());
+        assertEquals("", label("limitGenerationsError") + label("limitMinutesError"));
+    }
+
+    @Test
+    void threadsChangeAtOnceAndStayInRange() throws Exception {
+        create((_, _, _, _) -> RESULT);
+        click("fewerThreads");
+        assertEquals(1, training.threads);
+        assertEquals(1, threadsHeard.get());
+        assertFalse(enabled("fewerThreads"));
+        int most = Math.max(2, Runtime.getRuntime().availableProcessors());
+        for (int i = 0; i < most + 3; i++) {
+            click("moreThreads");
+        }
+        assertEquals(most, training.threads);
+        assertEquals(most + " of " + most, label("threads"));
+    }
+
+    @Test
+    void testShowsItsProgressAndResult() throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        create((genome, rules, progress, _) -> {
+            assertSame(record(3).best(), genome);
+            assertEquals(training.settings().rules(), rules);
+            progress.accept(120);
+            awaitLatch(go);
+            return RESULT;
+        });
+        click("testBest");
+        await(() -> {
+            update();
+            return result().equals("Testing generation 3: 120 of 200 games");
+        });
+        assertFalse(enabled("testBest") || enabled("testSelected"));
+        go.countDown();
+        await(() -> enabled("testBest"));
+        assertEquals("""
+                Generation 3: 4,500 points on average, 31% of its shots hit
+                Script: 3,000 points on average, 20% of its shots hit
+                The player has 1.50 times the points of the script.""", result());
+        assertFalse(enabled("cancelTest"));
+        assertEquals(State.PAUSED, training.state);
+    }
+
+    @Test
+    void selectedGenerationCanBeTestedAndCancelled() throws Exception {
+        create((genome, _, _, cancelled) -> {
+            assertSame(record(1).best(), genome);
+            while (!cancelled.getAsBoolean()) {
+                Thread.onSpinWait();
+            }
+            throw new CancellationException();
+        });
+        assertTrue(find(panel, JButton.class, "testSelected").getText().endsWith("1"));
+        click("testSelected");
+        click("cancelTest");
+        await(() -> enabled("testSelected"));
+        assertEquals("Cancelled.", result());
+    }
+
+    @Test
+    void failuresAreExplained() throws Exception {
+        create((_, _, _, _) -> {
+            throw new IllegalArgumentException("wrong inputs");
+        });
+        click("testBest");
+        await(() -> result().contains("another version"));
+        assertTrue(enabled("testBest"));
+    }
+
+    @Test
+    void scriptWithoutPointsHasNoFactor() {
+        String text = OptionsPanel.describe(3,
+                new Evaluation(new Evaluation.Result(10, 0), new Evaluation.Result(0, 0)));
+        assertTrue(text.contains("no factor"), text);
+    }
+
+    @Test
+    void detailsTellWhatTheCommandLinePrints() throws Exception {
+        create((_, _, _, _) -> RESULT);
+        String text = text("details");
+        for (String part : new String[] {training.folder().toString(), "Seed: 42", "Players per generation: 150",
+                "Games per player: 5", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds"}) {
+            assertTrue(text.contains(part), part + " in " + text);
+        }
+    }
+
+    private void create(OptionsPanel.Tester tester) throws Exception {
+        onSwingThread(() -> panel = new OptionsPanel(training, threadsHeard::set, tester));
+        update();
+    }
+
+    /** The best player is of generation 3, and generation 1 is selected. */
+    private void update() throws Exception {
+        onSwingThread(() -> panel.update(record(3), record(1), record(4), 1_500_000_000));
+    }
+
+    private boolean start() throws Exception {
+        boolean[] started = new boolean[1];
+        onSwingThread(() -> started[0] = panel.start());
+        return started[0];
+    }
+
+    private void type(String field, String text) throws Exception {
+        onSwingThread(() -> find(panel, JTextField.class, field).setText(text));
+    }
+
+    private void click(String button) throws Exception {
+        onSwingThread(() -> find(panel, JButton.class, button).doClick(0));
+    }
+
+    private boolean enabled(String button) throws Exception {
+        boolean[] enabled = new boolean[1];
+        onSwingThread(() -> enabled[0] = find(panel, JButton.class, button).isEnabled());
+        return enabled[0];
+    }
+
+    private String label(String name) throws Exception {
+        String[] text = new String[1];
+        onSwingThread(() -> text[0] = find(panel, JLabel.class, name).getText());
+        return text[0];
+    }
+
+    private String result() throws Exception {
+        return text("testResult");
+    }
+
+    private String text(String name) throws Exception {
+        String[] text = new String[1];
+        onSwingThread(() -> text[0] = find(panel, JTextArea.class, name).getText());
+        return text[0];
+    }
+
+    private static void awaitLatch(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

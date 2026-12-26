@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -28,7 +27,7 @@ import lu.unreal.asteroids.world.World;
 /** Asks for the settings of a new run and creates it. */
 @SuppressWarnings("serial") // never serialized
 public final class NewTrainingPanel extends Form {
-    private final Path root;
+    private final Session session;
     private final Consumer<TrainingRun> created;
     private final JPanel fields = new JPanel(new GridBagLayout());
     /** The name in the form, unless the user changes it. */
@@ -41,28 +40,44 @@ public final class NewTrainingPanel extends Form {
     private final Field games = new Field("games", "Games per player",
             String.valueOf(RunSettings.DEFAULT_GAMES_PER_PLAYER));
     private final JButton start = Look.button("Start training", this::create);
+    private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
     /**
      * Creates the form.
      *
-     * @param root the folder with all runs
+     * @param session knows the folder with all runs
      * @param created takes over the new run, on Swing's thread
      * @param back leaves the form
      */
-    public NewTrainingPanel(Path root, Consumer<TrainingRun> created, Runnable back) {
+    public NewTrainingPanel(Session session, Consumer<TrainingRun> created, Runnable back) {
         super("New training", back);
-        this.root = root;
+        this.session = session;
         this.created = created;
         fields.setOpaque(false);
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(fields, BorderLayout.NORTH);
-        fill(Look.scrollable(top), List.of(start, backButton()));
+        fill(Look.scrollable(top), List.of(start, folder, backButton()));
+        useFolder();
+    }
+
+    private void useFolder() {
+        Path root = session.runs();
         say("The same seed and numbers always give the same training. More players and games make each generation"
-                + " better, but slower.", false);
-        Background.run("reading the names of the runs", () -> RunNames.read(root), this::proposeUniqueName, _ -> {
+                + " better, but slower.\nFolder: " + root, false);
+        Background.run("reading the names of the runs", () -> RunNames.read(root), taken -> {
+            if (root.equals(session.runs())) {
+                proposeUniqueName(taken);
+            }
+        }, _ -> {
             // Creating the run reads them again, and then says what is wrong.
         });
+    }
+
+    private void chooseFolder() {
+        if (session.chooseRuns(this)) {
+            useFolder();
+        }
     }
 
     private void proposeUniqueName(List<String> taken) {
@@ -90,17 +105,7 @@ public final class NewTrainingPanel extends Form {
         final JLabel error = Look.label(" ", Font.PLAIN, 13, Look.ERROR);
 
         Field(String id, String label, String value) {
-            input = new JTextField(value, 18);
-            input.setName(id);
-            input.setFont(Look.font(Font.PLAIN, 15));
-            input.setBackground(Look.RAISED);
-            input.setForeground(Look.TEXT);
-            input.setCaretColor(Look.TEXT);
-            input.setSelectionColor(Look.TEST_SCORE);
-            input.setSelectedTextColor(Look.TEXT);
-            input.setDisabledTextColor(Look.DISABLED);
-            input.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Look.DISABLED),
-                    BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+            input = Look.input(id, value, 18);
             input.setMinimumSize(new Dimension(120, input.getPreferredSize().height));
             input.addActionListener(_ -> create());
             error.setName(id + "Error");
@@ -196,7 +201,9 @@ public final class NewTrainingPanel extends Form {
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
-        RunOpener.open(this, () -> create(root, settings, proposed), created, e -> {
+        Path root = session.runs();
+        int threads = session.threads();
+        RunOpener.open(this, () -> create(root, settings, proposed, threads), created, e -> {
             setBusy(false);
             if (e instanceof NameTakenException) {
                 say("Choose another name, so that you can tell the trainings apart.", true);
@@ -209,7 +216,7 @@ public final class NewTrainingPanel extends Form {
     }
 
     /** @param proposed whether the user has left the name to the form, which then makes it unique */
-    private static TrainingRun create(Path root, RunSettings settings, boolean proposed)
+    private static TrainingRun create(Path root, RunSettings settings, boolean proposed, int threads)
             throws IOException, NameTakenException {
         List<String> taken = RunNames.read(root);
         if (!proposed && RunNames.isTaken(settings.name(), taken)) {
@@ -217,11 +224,12 @@ public final class NewTrainingPanel extends Form {
         }
         RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
                 settings.gamesPerPlayer());
-        return TrainingRun.create(root, named, TrainingRun.defaultThreads());
+        return TrainingRun.create(root, named, threads);
     }
 
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
+        folder.setEnabled(!busy);
         for (Field field : List.of(name, seed, population, games)) {
             field.input.setEnabled(!busy);
         }

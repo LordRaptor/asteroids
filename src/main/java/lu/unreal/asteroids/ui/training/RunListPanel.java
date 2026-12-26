@@ -26,24 +26,25 @@ import lu.unreal.asteroids.training.TrainingRun;
 public final class RunListPanel extends Form {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    private final Path root;
+    private final Session session;
     private final Consumer<TrainingRun> opened;
     private final Runs model = new Runs();
     private final JTable table = new JTable(model);
     private final JButton open = Look.button("Open", this::open);
+    private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
     /**
      * Creates the list and starts to load it.
      *
-     * @param root the folder with all runs
+     * @param session knows the folder with all runs
      * @param opened takes over the chosen run, on Swing's thread
      * @param back leaves the list
      */
-    public RunListPanel(Path root, Consumer<TrainingRun> opened, Runnable back) {
+    public RunListPanel(Session session, Consumer<TrainingRun> opened, Runnable back) {
         super("Continue training", back);
-        this.root = root;
+        this.session = session;
         this.opened = opened;
-        fill(Look.scrollable(table), List.of(open, backButton()));
+        fill(Look.scrollable(table), List.of(open, folder, backButton()));
         table.getColumnModel().getColumn(0).setPreferredWidth(400);
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(150);
@@ -68,9 +69,30 @@ public final class RunListPanel extends Form {
             }
         });
         table.getSelectionModel().addListSelectionListener(_ -> open.setEnabled(table.getSelectedRow() >= 0));
+        load();
+    }
+
+    private void load() {
+        Path root = session.runs();
+        model.runs = List.of();
+        model.fireTableDataChanged();
         open.setEnabled(false);
         say("Looking for saved trainings\u2026", false);
-        Background.run("listing runs", () -> Listing.read(root), this::show, e -> say(Problems.listing(e), true));
+        Background.run("listing runs", () -> Listing.read(root), listing -> {
+            if (root.equals(session.runs())) {
+                show(listing);
+            }
+        }, e -> {
+            if (root.equals(session.runs())) {
+                say(Problems.listing(e), true);
+            }
+        });
+    }
+
+    private void chooseFolder() {
+        if (session.chooseRuns(this)) {
+            load();
+        }
     }
 
     /**
@@ -104,9 +126,10 @@ public final class RunListPanel extends Form {
             say("Not in the list, because the settings can't be read: " + String.join(", ", listing.unreadable)
                     + ". The files are damaged, in use, or from another version of the game.", true);
         } else if (listing.runs.isEmpty()) {
-            say("There are no saved trainings yet. Go back and choose \u201cNew training\u201d to start one.", false);
+            say("There are no saved trainings yet. Go back and choose \u201cNew training\u201d to start one.\nFolder: "
+                    + session.runs(), false);
         } else {
-            say("A training opens paused, so you can look at its history first.\nFolder: " + root, false);
+            say("A training opens paused, so you can look at its history first.\nFolder: " + session.runs(), false);
         }
     }
 
@@ -116,9 +139,10 @@ public final class RunListPanel extends Form {
             return;
         }
         RunSummary run = model.runs.get(row);
+        int threads = session.threads();
         setBusy(true);
         say("Opening \u201c" + run.name() + "\u201d\u2026", false);
-        RunOpener.open(this, () -> TrainingRun.open(run.folder(), TrainingRun.defaultThreads()), opened, e -> {
+        RunOpener.open(this, () -> TrainingRun.open(run.folder(), threads), opened, e -> {
             setBusy(false);
             say(Problems.opening(run.name(), e), true);
         });
@@ -126,6 +150,7 @@ public final class RunListPanel extends Form {
 
     private void setBusy(boolean busy) {
         open.setEnabled(!busy);
+        folder.setEnabled(!busy);
         table.setEnabled(!busy);
     }
 

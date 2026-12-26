@@ -20,6 +20,7 @@ import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -74,6 +75,21 @@ final class Look {
         area.setForeground(color);
         area.setBorder(null);
         return area;
+    }
+
+    static JTextField input(String name, String text, int columns) {
+        JTextField input = new JTextField(text, columns);
+        input.setName(name);
+        input.setFont(font(Font.PLAIN, 15));
+        input.setBackground(RAISED);
+        input.setForeground(TEXT);
+        input.setCaretColor(TEXT);
+        input.setSelectionColor(TEST_SCORE);
+        input.setSelectedTextColor(TEXT);
+        input.setDisabledTextColor(DISABLED);
+        input.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(DISABLED),
+                BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+        return input;
     }
 
     static JButton button(String text, Runnable action) {

@@ -1,13 +1,17 @@
 package lu.unreal.asteroids.ui.training;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CountDownLatch;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
+import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -25,13 +29,17 @@ final class FakeTraining implements Training {
     /** Only needed if the history has gaps. */
     int nextGeneration = -1;
     List<GenerationRecord> history = List.of();
+    TrainingLimit limit;
+    TrainingService.Limits limits = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
+    int threads = 2;
+    final Session session = new Session(Path.of("runs"));
     private TrainingListener listener;
 
     TrainingScreen screen(boolean start, Runnable toMenu) {
         return new TrainingScreen(listener -> {
             this.listener = listener;
             return this;
-        }, start, toMenu);
+        }, session, start, toMenu);
     }
 
     void finish(GenerationRecord record, IOException saveFailure) {
@@ -74,8 +82,29 @@ final class FakeTraining implements Training {
     }
 
     @Override
-    public void start() {
+    public Path folder() {
+        return Path.of("runs", "fake");
+    }
+
+    @Override
+    public void start(TrainingLimit newLimit) {
+        limit = newLimit;
         state = State.RUNNING;
+    }
+
+    @Override
+    public TrainingService.Limits limits() {
+        return limits;
+    }
+
+    @Override
+    public int threads() {
+        return threads;
+    }
+
+    @Override
+    public void setThreads(int newThreads) {
+        threads = newThreads;
     }
 
     @Override

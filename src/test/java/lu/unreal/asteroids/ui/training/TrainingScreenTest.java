@@ -12,17 +12,23 @@ import java.awt.Component;
 import java.awt.Container;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
+import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -296,7 +302,7 @@ class TrainingScreenTest {
     void closingDuringAGenerationReturnsQuickly(@TempDir Path root) throws Exception {
         TrainingRun run = TrainingRun.create(root,
                 new RunSettings("run", 42, 500, 20, World.RULES_VERSION, Worlds.RULES, Instant.now()), 4);
-        onSwingThread(() -> screen = new TrainingScreen(run, true, menus::incrementAndGet));
+        onSwingThread(() -> screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet));
         await(() -> {
             update();
             return !status().contains(", 0 of");
@@ -314,7 +320,7 @@ class TrainingScreenTest {
         TrainingRun run = TrainingRun.create(root,
                 new RunSettings("run", 42, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
         onSwingThread(() -> {
-            screen = new TrainingScreen(run, true, menus::incrementAndGet);
+            screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet);
             await(() -> run.history().size() >= 3);
         });
         await(() -> !status().contains("generation 0"));
@@ -345,6 +351,69 @@ class TrainingScreenTest {
             text[0] = notice.getText();
         });
         return text[0];
+    }
+
+    @Test
+    void limitsAreCheckedAndShown() throws Exception {
+        create(false);
+        onSwingThread(() -> find(screen, JTextField.class, "limitGenerations").setText("x"));
+        click("startOrPause");
+        assertEquals(State.PAUSED, training.state);
+        onSwingThread(() -> {
+            assertTrue(part(OptionsPanel.class).getParent().getParent().isVisible(), "the mistake can be seen");
+            find(screen, JTextField.class, "limitGenerations").setText("5");
+        });
+        click("startOrPause");
+        assertEquals(TrainingLimit.generations(5), training.limit);
+        training.limits = new TrainingService.Limits(OptionalInt.of(4), Optional.of(Duration.ofSeconds(61)));
+        update();
+        assertEquals("Training: generation 0, 0 of 750 games. Pauses after generation 4 or in 2 min", status());
+    }
+
+    @Test
+    void optionsTakeThePlaceOfTheNetworkAndTheChart() throws Exception {
+        create(false);
+        for (boolean shown : new boolean[] {false, true, false}) {
+            onSwingThread(() -> {
+                assertEquals(shown, part(OptionsPanel.class).getParent().getParent().isVisible());
+                assertEquals(!shown, part(ProgressChart.class).getParent().getParent().isVisible());
+            });
+            click("Options");
+        }
+    }
+
+    @Test
+    void numberOfThreadsIsKeptForTheNextRun() throws Exception {
+        create(true);
+        click("fewerThreads");
+        assertEquals(1, training.session.threads());
+    }
+
+    /** Plays the real games of a test. */
+    @Test
+    void testingAPlayerLeavesTheTrainingAlone() throws Exception {
+        training.history = Records.history(3);
+        create(true);
+        click("testBest");
+        await(() -> {
+            update();
+            return find(screen, JTextArea.class, "testResult").getText().contains("points on average");
+        });
+        assertEquals(State.RUNNING, training.state);
+        assertEquals(3, training.history.size());
+    }
+
+    @Test
+    void closingCancelsATest() throws Exception {
+        training.history = Records.history(3);
+        create(true);
+        onSwingThread(() -> {
+            button("testBest").doClick(0);
+            button("Menu").doClick(0);
+            assertTrue(find(screen, JTextArea.class, "testResult").getText().startsWith("Stopping"));
+        });
+        training.canClose.countDown();
+        await(() -> menus.get() == 1);
     }
 
     private long replaySeed() throws Exception {
