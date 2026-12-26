@@ -10,10 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -230,8 +233,53 @@ class TrainingScreenTest {
         });
     }
 
-    @Test
-    void timerRunsOnlyWhileTheScreenIsShown() throws Exception {
+/** Swing offers a key to the rest of the window only if the focused component leaves it alone. */
+@Test
+void readOnlyTextLeavesTheSpeedKeysToTheWindow() throws Exception {
+    create(false);
+    onSwingThread(() -> {
+        List<JTextArea> areas = new ArrayList<>();
+        collectTexts(screen, areas);
+        assertTrue(areas.contains(find(screen, JTextArea.class, "details")));
+        for (JTextArea area : areas) {
+            assertFalse(area.isEditable());
+            assertFalse(uses(area, '+') || uses(area, '-'), area.getName() + ": " + area.getText());
+        }
+    });
+}
+
+@Test
+void numberFieldsKeepTheirKeys() throws Exception {
+    create(false);
+    onSwingThread(() -> {
+        JTextField input = find(screen, JTextField.class, "limitGenerations");
+        for (char key : "1+-2".toCharArray()) {
+            assertTrue(uses(input, key));
+        }
+        assertEquals("1+-2", input.getText());
+    });
+}
+
+private static void collectTexts(Container parent, List<JTextArea> found) {
+    for (Component child : parent.getComponents()) {
+        if (child instanceof JTextArea area) {
+            found.add(area);
+        }
+        if (child instanceof Container container) {
+            collectTexts(container, found);
+        }
+    }
+}
+
+/** Types a character into a component as if it had the focus. Returns whether the component used it. */
+private static boolean uses(JComponent component, char key) {
+    KeyEvent event = new KeyEvent(component, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, key);
+    KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(component, event);
+    return event.isConsumed();
+}
+
+@Test
+void timerRunsOnlyWhileTheScreenIsShown() throws Exception {
         create(true);
         onSwingThread(() -> screen.addNotify());
         training.finishedGames = 10;
