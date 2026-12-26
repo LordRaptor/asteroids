@@ -1,6 +1,6 @@
 # Asteroids with an evolving AI player: design
 
-Status: draft, waiting for approval
+Status: approved by the owner on 2026-12-26
 
 Items marked **(call)** were decided by Claude, not by the owner, and are open to change.
 
