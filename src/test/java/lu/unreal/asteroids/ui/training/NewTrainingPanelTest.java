@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -203,6 +204,7 @@ class NewTrainingPanelTest {
             assertFalse(error(panel, "addConnection").isBlank());
             type(panel, "addNode", "0");
             type(panel, "addConnection", "0");
+            click(panel, "All inputs to all outputs");
             assertTrue(panel.check());
             click(panel, "None");
             assertFalse(panel.check());
@@ -246,6 +248,38 @@ class NewTrainingPanelTest {
             }
         }
         assertFalse(created.isDone());
+    }
+
+    @Test
+    void smallWindowScrollsToTheMistake() throws Exception {
+        NewTrainingPanel[] panel = new NewTrainingPanel[1];
+        onSwingThread(() -> {
+            panel[0] = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            Records.paint(panel[0], 640, 480);
+            click(panel[0], "Advanced");
+            Records.paint(panel[0], 640, 480);
+        });
+        onSwingThread(() -> {
+            assertInView(panel[0], "addNode");
+            assertInView(panel[0], "addConnection");
+            type(panel[0], "seed", "x");
+            type(panel[0], "addConnection", "x");
+            click(panel[0], "Start training");
+        });
+        onSwingThread(() -> {
+            assertInView(panel[0], "seed");
+            type(panel[0], "seed", "1");
+            click(panel[0], "Advanced");
+            Records.paint(panel[0], 640, 480);
+            click(panel[0], "Start training");
+            Records.paint(panel[0], 640, 480);
+        });
+        onSwingThread(() -> assertInView(panel[0], "addConnection"));
+    }
+
+    private static void assertInView(NewTrainingPanel panel, String field) {
+        JTextField input = find(panel, JTextField.class, field);
+        assertEquals(new Rectangle(input.getSize()), input.getVisibleRect(), field);
     }
 
     private void createRun(String name) throws Exception {

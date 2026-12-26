@@ -20,17 +20,16 @@ public record Evolution(InitialConnections startingConnections, double addNode, 
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public Evolution {
         Objects.requireNonNull(startingConnections, "startingConnections");
-        checkProbability("node", addNode);
-        checkProbability("connection", addConnection);
+        checkProbability(addNode);
+        checkProbability(addConnection);
         if (startingConnections == InitialConnections.NONE && addConnection == 0) {
-            throw new IllegalArgumentException(
-                    "The probability of a new connection must be more than 0 if networks start without any");
+            throw new IllegalArgumentException("Must be more than 0 if networks start with none");
         }
     }
 
-    private static void checkProbability(String of, double value) {
+    private static void checkProbability(double value) {
         if (!(value >= 0 && value <= 1)) {
-            throw new IllegalArgumentException("The probability of a new " + of + " must be from 0 to 1: " + value);
+            throw new IllegalArgumentException("The probability must be from 0 to 1: " + value);
         }
     }
 }

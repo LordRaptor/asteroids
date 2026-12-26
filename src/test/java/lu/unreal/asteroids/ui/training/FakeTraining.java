@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CountDownLatch;
+import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -15,6 +16,7 @@ import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.neat.InitialConnections;
 
 /** A training that only does what a test says. */
 final class FakeTraining implements Training {
@@ -53,7 +55,8 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings(name, 42, 150, 5, World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
+        return new RunSettings(name, 42, 150, 5, World.RULES_VERSION, Worlds.RULES,
+                new Evolution(InitialConnections.ALL, 0.125, 0.25), Instant.EPOCH);
     }
 
     @Override

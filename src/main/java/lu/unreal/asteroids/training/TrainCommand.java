@@ -220,14 +220,13 @@ public final class TrainCommand {
             }
             out.println("Continuing after " + run.nextGeneration() + " generations: " + run.folder());
         } else {
-            Evolution evolution;
-            try {
-                evolution = new Evolution(start.orElse(Evolution.DEFAULT.startingConnections()),
-                        addNode.orElse(Evolution.DEFAULT.addNode()),
-                        addConnection.orElse(Evolution.DEFAULT.addConnection()));
-            } catch (IllegalArgumentException e) {
-                throw new UsageException(e.getMessage());
+            InitialConnections connections = start.orElse(Evolution.DEFAULT.startingConnections());
+            double newConnection = addConnection.orElse(Evolution.DEFAULT.addConnection());
+            if (connections == InitialConnections.NONE && newConnection == 0) {
+                throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
             }
+            Evolution evolution = new Evolution(connections, addNode.orElse(Evolution.DEFAULT.addNode()),
+                    newConnection);
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),

@@ -2,11 +2,13 @@ package lu.unreal.asteroids.ui.training;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.file.Path;
@@ -16,6 +18,8 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -68,9 +72,9 @@ public final class NewTrainingPanel extends Form {
         fields.setOpaque(false);
         advanced.setOpaque(false);
         addStartingConnections();
-        addNode = new Field(advanced, "addNode", "Probability that a child gets a new node",
+        addNode = new Field(advanced, "addNode", "Probability of a new node",
                 String.valueOf(Evolution.DEFAULT.addNode()));
-        addConnection = new Field(advanced, "addConnection", "Probability that a child gets a new connection",
+        addConnection = new Field(advanced, "addConnection", "Probability of a new connection",
                 String.valueOf(Evolution.DEFAULT.addConnection()));
         startWith(Evolution.DEFAULT.startingConnections());
         showAdvanced(false);
@@ -122,6 +126,17 @@ public final class NewTrainingPanel extends Form {
         showAdvanced.setSelected(visible);
         revalidate();
         repaint();
+        if (visible) {
+            scrollTo(advanced, () -> new Rectangle(advanced.getSize()));
+        }
+    }
+
+    /** Scrolls once the form has its new layout, because only then the place is known. */
+    private void scrollTo(JPanel panel, Supplier<Rectangle> place) {
+        EventQueue.invokeLater(() -> {
+            validate();
+            panel.scrollRectToVisible(place.get());
+        });
     }
 
     private static GridBagConstraints below() {
@@ -175,10 +190,13 @@ public final class NewTrainingPanel extends Form {
 
     /** A text field below its name and what is wrong with its content. */
     private final class Field {
+        private final JPanel parent;
+        private final JPanel above = new JPanel(new BorderLayout(12, 0));
         final JTextField input;
         final JLabel error = Look.label(" ", Font.PLAIN, 13, Look.ERROR);
 
         Field(JPanel parent, String id, String label, String value) {
+            this.parent = parent;
             input = Look.input(id, value, 18);
             input.setMinimumSize(new Dimension(120, input.getPreferredSize().height));
             input.addActionListener(_ -> create());
@@ -186,7 +204,6 @@ public final class NewTrainingPanel extends Form {
             GridBagConstraints at = below();
             JLabel title = Look.label(label, Font.PLAIN, 14, Look.MUTED);
             title.setLabelFor(input);
-            JPanel above = new JPanel(new BorderLayout(12, 0));
             above.setOpaque(false);
             above.add(title, BorderLayout.WEST);
             above.add(error);
@@ -194,6 +211,14 @@ public final class NewTrainingPanel extends Form {
             parent.add(above, at);
             at.insets = new Insets(0, 0, 10, 0);
             parent.add(input, at);
+        }
+
+        void show() {
+            scrollTo(parent, () -> above.getBounds().union(input.getBounds()));
+        }
+
+        boolean isWrong() {
+            return !error.getText().isBlank();
         }
 
         String text() {
@@ -274,10 +299,13 @@ public final class NewTrainingPanel extends Form {
             showAdvanced(true); // Otherwise nobody would see what is wrong.
         }
         // No short circuit: every field shows its own error.
-        return growthIsRight & name.check(() -> settings(name.text(), 0, players, plays, usual))
+        boolean right = growthIsRight & name.check(() -> settings(name.text(), 0, players, plays, usual))
                 & seed.check(seed::seed)
                 & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, usual)))
                 & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, usual)));
+        Stream.of(name, seed, population, games, addNode, addConnection).filter(Field::isWrong).findFirst()
+                .ifPresent(Field::show);
+        return right;
     }
 
     private void create() {
@@ -296,6 +324,7 @@ public final class NewTrainingPanel extends Form {
             if (e instanceof NameTakenException) {
                 say("Choose another name, so that you can tell the trainings apart.", true);
                 name.error.setText(e.getMessage());
+                name.show();
                 requestFocusInWindow();
             } else {
                 say(Problems.creating(e), true);
