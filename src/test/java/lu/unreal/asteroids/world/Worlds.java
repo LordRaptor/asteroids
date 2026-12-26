@@ -128,6 +128,11 @@ public final class Worlds {
         return new Ship(RULES, x, y);
     }
 
+    /** Gives a ship the shield of a pickup. */
+    public static void giveShield(Ship ship) {
+        ship.takeShield();
+    }
+
     /** Lets a ship fly alone, without a world. */
     public static void fly(Ship ship, Controls controls, int steps) {
         for (int i = 0; i < steps; i++) {
@@ -171,6 +176,7 @@ public final class Worlds {
                 .append('\n').append(ship.x()).append(' ').append(ship.y())
                 .append(' ').append(ship.velocityX()).append(' ').append(ship.velocityY())
                 .append(' ').append(ship.angle()).append(' ').append(ship.shieldSecondsLeft())
+                .append(' ').append(ship.holdsShield())
                 .append(' ').append(ship.weapon().type()).append(' ').append(ship.weapon().ammo()).append('\n');
         for (Shot shot : world.shots()) {
             text.append(shot.x()).append(' ').append(shot.y())

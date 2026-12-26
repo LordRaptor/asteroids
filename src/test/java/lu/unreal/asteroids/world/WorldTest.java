@@ -215,17 +215,6 @@ class WorldTest {
     }
 
     @Test
-    void shieldPickupRestartsShield() {
-        Ship ship = new Ship(RULES, 640, 450);
-        for (int i = 0; i < 120; i++) {
-            ship.step(Controls.IDLE);
-        }
-        World world = Worlds.withPickup(ship, new Pickup(PickupType.SHIELD, 650, 450, 0, 0, 0), farAway);
-        world.step(Controls.IDLE);
-        assertEquals(179.0 / 60, world.ship().shieldSecondsLeft(), 1e-9);
-    }
-
-    @Test
     void fourShipsInTotal() {
         World world = Worlds.with(3, unshieldedShip(640, 450),
                 resting(AsteroidSize.LARGE, 640, 450));

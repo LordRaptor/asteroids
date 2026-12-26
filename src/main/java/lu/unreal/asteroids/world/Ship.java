@@ -18,7 +18,9 @@ public final class Ship {
     private double velocityX;
     private double velocityY;
     private double angle;
+    /** The steps left of the shield that a new ship starts with. */
     private int shieldStepsLeft;
+    private boolean holdsShield;
     private Weapon weapon;
 
     /** Creates a ship at rest, with its shield up and the basic weapon. */
@@ -82,9 +84,23 @@ public final class Ship {
         weapon.volleyFired();
     }
 
-    /** Raises the shield, or restarts its time if it is already up. */
+    /** Raises the shield of a new ship, which blocks everything for a while. */
     void raiseShield() {
-        shieldStepsLeft = (int) Math.round(rules.shieldSeconds / World.STEP_SECONDS);
+        shieldStepsLeft = startShieldSteps();
+    }
+
+    private int startShieldSteps() {
+        return (int) Math.round(rules.shieldSeconds / World.STEP_SECONDS);
+    }
+
+    /** Gives the ship the shield of a pickup. Does nothing if it already has one. */
+    void takeShield() {
+        holdsShield = true;
+    }
+
+    /** Takes away the shield of a pickup. */
+    void loseShield() {
+        holdsShield = false;
     }
 
     /** Replaces the weapon by a new one with full ammunition. */
@@ -113,12 +129,23 @@ public final class Ship {
         return angle;
     }
 
+    /** Whether the shield of a new ship is still up. It blocks asteroids without destroying them. */
     public boolean shielded() {
         return shieldStepsLeft > 0;
     }
 
     public double shieldSecondsLeft() {
         return shieldStepsLeft * World.STEP_SECONDS;
+    }
+
+    /** How much of the time of the shield of a new ship is left, from 1 to 0. */
+    public double shieldShareLeft() {
+        return shieldStepsLeft == 0 ? 0 : (double) shieldStepsLeft / startShieldSteps();
+    }
+
+    /** Whether the ship has the shield of a pickup. It lasts until an asteroid hits it, which destroys both. */
+    public boolean holdsShield() {
+        return holdsShield;
     }
 
     public Weapon weapon() {

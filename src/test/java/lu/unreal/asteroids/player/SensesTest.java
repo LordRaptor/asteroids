@@ -210,6 +210,16 @@ class SensesTest {
     }
 
     @Test
+    void heldShieldCountsAsAFullShield() {
+        Ship ship = Worlds.unshieldedShip(640, 450);
+        World world = Worlds.withPickup(ship, Worlds.pickup(PickupType.SHIELD, 640, 450),
+                Worlds.resting(AsteroidSize.TINY, 100, 100));
+        assertEquals(0, read(world)[23]);
+        Worlds.step(world, Controls.IDLE, 1000);
+        assertEquals(1, read(world)[23]);
+    }
+
+    @Test
     void findsTheNearestPickup() {
         double[] inputs = read(Worlds.withPickup(Worlds.ship(640, 450),
                 Worlds.pickup(PickupType.SHIELD, 440, 450)));

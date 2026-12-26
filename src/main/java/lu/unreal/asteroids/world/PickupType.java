@@ -12,7 +12,7 @@ public enum PickupType {
 
     void giveTo(Ship ship) {
         if (weapon == null) {
-            ship.raiseShield();
+            ship.takeShield();
         } else {
             ship.take(weapon);
         }
