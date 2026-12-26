@@ -54,9 +54,15 @@ final class Problems {
                 + " when you continue this run, with the same results. " + details(failure);
     }
 
-    static String givingUp() {
-        return "Saving takes too long. Another program may be using the files. Generations that are not saved are"
-                + " trained again when you continue this run, with the same results.";
+    /**
+     * Says that the window does not wait any longer.
+     *
+     * @param failure why the last save failed, or {@code null} if it did not
+     */
+    static String givingUp(IOException failure) {
+        return "Saving takes too long. " + (failure == null ? "Another program may be using the files."
+                : "The last save failed.") + " Generations that are not saved are trained again when you continue this"
+                + " run, with the same results." + (failure == null ? "" : " " + details(failure));
     }
 
     static String training(Throwable failure) {

@@ -3,10 +3,13 @@ package lu.unreal.asteroids.ui.training;
 import static lu.unreal.asteroids.ui.training.Records.await;
 import static lu.unreal.asteroids.ui.training.Records.find;
 import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
+import static lu.unreal.asteroids.ui.training.Records.record;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -85,8 +88,23 @@ class ScreensTest {
         training.canClose.countDown();
     }
 
-    @Test
-    void noticeOfLostGenerationsCanBeSkipped() throws Exception {
+@Test
+void givingUpNamesTheLastSaveError() throws Exception {
+    openTraining();
+    training.finish(record(0), new AccessDeniedException("trainer.json"));
+    close();
+    await(() -> text(JLabel.class, "status").startsWith("Closing in a few seconds"));
+    String notice = text(JTextArea.class, "problem");
+    assertTrue(notice.contains("access denied: trainer.json"), notice);
+    assertTrue(notice.contains("trained again"), notice);
+    assertFalse(notice.contains("nother program"), notice);
+    close();
+    assertEquals(1, left.get());
+    training.canClose.countDown();
+}
+
+@Test
+void noticeOfLostGenerationsCanBeSkipped() throws Exception {
         training.closeFailure = new IOException("the disk is full");
         training.canClose.countDown();
         openTraining();

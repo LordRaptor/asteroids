@@ -572,7 +572,7 @@ public final class TrainingScreen extends JPanel {
             return Problems.closing(closeFailure);
         }
         if (lastNotice) {
-            return Problems.givingUp();
+            return Problems.givingUp(saveFailure);
         }
         if (whenClosed != null && !closed && saveFailure != null) {
             return Problems.lastAttempt(saveFailure);
