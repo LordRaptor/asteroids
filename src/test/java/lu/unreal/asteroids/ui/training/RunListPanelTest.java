@@ -84,7 +84,7 @@ class RunListPanelTest {
         TrainingRun run = create("run");
         run.close();
         Path settings = run.folder().resolve("run.json");
-        Files.writeString(settings, Files.readString(settings).replaceFirst("\"format\": *1", "\"format\": 99"));
+        Files.writeString(settings, Files.readString(settings).replaceFirst("\"format\": *\\d+", "\"format\": 99"));
         show(root);
         awaitMessage("opens paused");
         open();

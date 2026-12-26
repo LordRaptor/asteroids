@@ -502,7 +502,7 @@ class RunFolderTest {
         Path folder = createWith(1);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        Files.writeString(file, good.replaceFirst("\"format\": *1", "\"format\": 99"));
+        Files.writeString(file, good.replaceFirst("\"format\": *\\d+", "\"format\": 99"));
         assertOpenFailsWithoutChanges(folder, "run.json", "newer version");
         assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
         cutInHalf(file);
