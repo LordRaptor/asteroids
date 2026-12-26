@@ -47,9 +47,9 @@ Tasks 1 and 2 in parallel, then 3, then 4, then 5. Tasks 1 and 2 may start while
 public record GameResult(int score, double seconds, long shotsFired, long shotsHit) { public double fitness(); } // score + seconds
 public final class TrainingGame {   // also used for replays, so both follow the same limits
     public static final int MAX_STEPS = 10_800, MAX_STEPS_WITHOUT_HIT = 1_200;
-    public TrainingGame(long seed, Player player);  // resets the player
+    public TrainingGame(long seed, Rules rules, Player player);  // resets the player
     public World world(); public boolean finished(); public void step(); public GameResult result();
-    public static GameResult play(long seed, Player player, BooleanSupplier cancelled); // checks every 600 steps; throws CancellationException
+    public static GameResult play(long seed, Rules rules, Player player, BooleanSupplier cancelled); // checks every 600 steps; throws CancellationException
 }
 public final class Seeds {
     public static long training(long runSeed, int generation, int game); // SeededRandom.derived(runSeed, generation, game).nextLong()
@@ -76,7 +76,7 @@ public final class Seeds {
 **Produces:**
 
 ```java
-public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Instant created) {} // population 2..10_000, games 1..100
+public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Rules rules, Instant created) {} // population 2..10_000, games 1..100
 public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore, int species) {}
 public record RunSummary(Path folder, String name, int generations, Instant lastSaved) {}
 public final class RunFolder implements AutoCloseable {
@@ -94,7 +94,7 @@ public final class RunFolder implements AutoCloseable {
 
 | File | Content |
 |---|---|
-| `run.json` | `format` 1 and the settings; seed as a string; written once |
+| `run.json` | `format` 1 and the settings; seed as a string; the rules from `Rules.toJson()`; written once |
 | `history.jsonl` | one generation per line, genome from `Genome.toJson()`; only ever appended |
 | `trainer.json`, `trainer.json.bak` | `Trainer.toJson()`, and the one before |
 | `run.lock` | held with a `FileLock` while the run is open |
@@ -144,6 +144,8 @@ public final class TrainingService implements AutoCloseable {
 public interface TrainingListener { void generationFinished(GenerationRecord record, Optional<IOException> saveFailure); void stateChanged(TrainingService.State state, Throwable failure); }
 ```
 
+**Rules:** a new run stores `Rules.standard()`. All its training, test and replay games use the stored rules, also after `balance.json` changes. `World.RULES_VERSION` only stands for the behaviour of the code. Rules of a run that lack a key of the current code cannot be read; opening it then says so.
+
 **Threads:** the service has one thread, "training", which alone uses the `Trainer`. Games run on a fixed pool of named daemon threads at below-normal priority. Listener calls come from the training thread; a window must pass them on with `invokeLater`. An exception from a listener is logged and does not stop training.
 
 **A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Save, then return.
@@ -155,7 +157,7 @@ public interface TrainingListener { void generationFinished(GenerationRecord rec
   - `continuingEqualsNeverStopping`: 5 generations at once equal 2, close, open, 3 more.
   - `cancelledGenerationIsRepeatedTheSame`: cancel in generation 3, close, open; the result equals the uninterrupted run.
   - `championIsChosenByTestScore`: a record with lower fitness and higher test score wins.
-  - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), new BrainPlayer(record.best()), ...)` twice gives equal results.
+  - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), settings.rules(), new BrainPlayer(record.best()), ...)` twice gives equal results.
   - `rulesChangedIsReported`: `run.json` with another version.
   - Service: `pauseWaitsForTheGeneration`, `closeStopsQuickly` (below 2 s), `trainingGoesOnWhenSavingFails`, `failureIsReported`.
 - [ ] **Step 2:** `./gradlew test --tests '*TrainingRunTest' --tests '*TrainingServiceTest'` fails.

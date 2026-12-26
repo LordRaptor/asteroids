@@ -49,6 +49,7 @@ public final class WorldHash {
         hash = mix(hash, ship.angle());
         hash = mix(hash, ship.shielded() ? 1 : 0);
         hash = mix(hash, ship.shieldSecondsLeft());
+        hash = mix(hash, ship.holdsShield() ? 1 : 0);
         hash = mix(hash, ship.weapon().type().ordinal());
         hash = mix(hash, ship.weapon().ammo());
         return mix(hash, ship.weapon().ready() ? 1 : 0);

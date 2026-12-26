@@ -6,12 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 ./gradlew build                          # Compile, test, build the distribution zip
-./gradlew test --tests '*Vector2DTest'   # Run one test class
-./gradlew run                            # Run the game (1280x900)
-./gradlew run --args=1024x768            # Run with a custom resolution
+./gradlew test --tests '*WorldTest'      # Run one test class
+./gradlew run                            # Run the game, 1280x900 inside the frame
+./gradlew run --args=1024x768            # Run with another window size
 ```
 
-Java 25, with all compiler warnings treated as errors. The zip in `build/distributions` contains start scripts. Tests use JUnit Jupiter and are still few.
+Java 25, with all compiler warnings treated as errors. The zip in `build/distributions` contains start scripts. Tests use JUnit Jupiter and run without a display.
 
 Omnius (`omniusVersion` in `gradle.properties`) comes from GitHub Packages, which needs a token even for public packages: `packagesToken` in `~/.gradle/gradle.properties`, or the environment variable `PACKAGES_TOKEN`. To use a local checkout instead, add `-PlocalOmnius=<absolute path to omnius>`.
 
@@ -21,27 +21,20 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 ## Architecture
 
-**Entry point:** `lu.unreal.asteroids.Asteroids` — parses optional `widthxheight` arg, then creates `RenderWindow`, `GameLoop`, and input handlers.
+**Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu.
 
-**Game loop:** `logic.GameLoop` runs in a daemon thread capped at 60 FPS. Each tick calls `calculateTick()` which updates all entity positions (delta-time based), checks collisions, spawns pickups, and advances level when all asteroids are destroyed.
+**World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
 
-**Rendering:** `engine.RenderWindow` (JFrame) holds a list of `RenderObject` implementations sorted by z-index. Double-buffered with two `BufferedImage`s. Every frame is redrawn; the dirty flag only avoids re-sorting by z-index when no object was added.
+**Balance:** tune fire rates, damage, drop chances, speeds, asteroids and levels in `src/main/resources/balance.json`. It is loaded once into an immutable `Rules`, which every world gets; `new World(seed, extraShips)` uses these standard rules. `Rules` checks every value and names the key if one is wrong. Drop shares are relative to each other, and ammunition must be a multiple of the shots in a volley. Tests never check the numbers in the file: they use `Worlds.RULES` or `Worlds.rulesWith("ship.thrust = 90")`, so changing the balance breaks none. A new key makes rules that were stored earlier unreadable.
 
-**Physics:** `engine.data.Vector2D` handles 2D math. All game objects extend `objects.game.AbstractGameObject` which stores position/velocity as `Vector2D` and wraps entities at screen edges.
+**Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
 
-**Collision:** `engine.utils.CollisionUtils` — projectile hits use point-in-polygon; ship-asteroid tests whether the ship's centre or hull points lie inside the asteroid's polygon (crossing edges alone are missed); pickups use distance (25px radius). Shield (3s duration) blocks all asteroid collisions.
-
-**Weapons:** `objects.interfaces.Weapon` interface with `fireWeapon()` returning projectile lists. Four implementations: `BasicBlaster` (default, unlimited), `DoubleBlaster`, `GatlingBlaster`, `SpreadBlaster`. Weapon pickups drop on asteroid destruction (10% chance).
-
-**Asteroids** split into 2 smaller fragments on destruction across 5 size tiers: HUGE → LARGE → MEDIUM → SMALL → TINY → gone.
-
-**Score/UI:** `objects.Score` renders lives, level, score, and current weapon at top-left (z-index 1000). `GameOverOverlay` appears when lives reach -1.
+**Window (`ui`):** `GameWindow` shows one screen at a time. `PlayPanel` runs a game: a Swing timer asks `StepClock` how many steps are due, plays them and repaints. Everything happens on Swing's thread, so painting never sees a half-finished step; no other thread may touch a visible world. `WorldPainter` scales the playfield to the panel and keeps its shape. `TextMenu` is the list of entries shared by the start menu, pause and game over; it ignores Space on purpose, because players still hold the fire key when the game ends.
 
 ## Key Packages
 
 | Package | Purpose |
 |---|---|
-| `engine/` | RenderWindow, Vector2D, CollisionUtils, RenderObject interface |
-| `logic/` | GameLoop, KeyInput, WindowInput |
-| `objects/game/` | AbstractGameObject, BasicShip, Asteroid, weapons/, projectiles/, pickups/ |
-| `objects/` | Score, GameOverOverlay, StarBackground, entity interfaces |
+| `world/` | Rules and state: Rules, World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
+| `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
+| `ui/` | GameWindow, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |

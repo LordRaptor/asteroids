@@ -12,21 +12,22 @@ import lu.unreal.omnius.neat.SeededRandom;
  * seed and controls always give the same game. Not thread-safe, but any number of worlds can run side by side.
  */
 public final class World {
-    /** The version of the rules. Raise it whenever a seeded game can turn out differently than before. */
-    public static final int RULES_VERSION = 1;
+    /**
+     * The version of the code that plays by the {@link Rules}. Raise it whenever a seeded game can turn out differently
+     * than before with the same rules. A new value in {@code balance.json} does not count: whoever wants to
+     * repeat a game later must store its rules.
+     */
+    public static final int RULES_VERSION = 3;
     /** The game time that passes in one step. */
     public static final double STEP_SECONDS = 1.0 / 60;
-    /** The ships in reserve in a normal game, which makes 4 in total. */
-    public static final int NORMAL_EXTRA_SHIPS = 3;
 
     // Stream 1 belongs to Level.
     private static final long PICKUP_STREAM = 2;
     private static final long SPLIT_STREAM = 3;
 
     private static final double PICKUP_DISTANCE = 25;
-    private static final double WEAPON_CHANCE = 0.10;
-    private static final double SHIELD_CHANCE = 0.05;
 
+    private final Rules rules;
     private final long seed;
     private final SeededRandom pickupRandom;
     private final SeededRandom splitRandom;
@@ -52,21 +53,29 @@ public final class World {
     private long shotsHit;
     private long lastHitStep;
 
+    /** Starts a game with level 1 and the {@linkplain Rules#standard() standard rules}. */
+    public World(long seed, int extraShips) {
+        this(seed, extraShips, Rules.standard());
+    }
+
     /**
      * Starts a game with level 1.
      *
      * @param seed decides everything that is random
      * @param extraShips how many ships can be lost before the last one
+     * @param rules the balance of the game
      */
-    public World(long seed, int extraShips) {
-        this(seed, extraShips, newShip(), Level.create(seed, 1), List.of(), List.of());
+    public World(long seed, int extraShips, Rules rules) {
+        this(seed, extraShips, rules, newShip(rules), Level.create(rules, seed, 1), List.of(), List.of());
     }
 
     /** Starts a game with chosen objects, for tests. */
-    World(long seed, int extraShips, Ship ship, List<Asteroid> asteroids, List<Shot> shots, List<Pickup> pickups) {
+    World(long seed, int extraShips, Rules rules, Ship ship, List<Asteroid> asteroids, List<Shot> shots,
+          List<Pickup> pickups) {
         if (extraShips < 0) {
             throw new IllegalArgumentException("extraShips must not be negative: " + extraShips);
         }
+        this.rules = rules;
         this.seed = seed;
         this.extraShips = extraShips;
         this.ship = ship;
@@ -80,8 +89,8 @@ public final class World {
         splitRandom = SeededRandom.derived(seed, SPLIT_STREAM);
     }
 
-    private static Ship newShip() {
-        return new Ship(Level.START_X, Level.START_Y);
+    private static Ship newShip(Rules rules) {
+        return new Ship(rules, Level.START_X, Level.START_Y);
     }
 
     /** Advances the game by one step. Does nothing once the game is over. */
@@ -99,8 +108,8 @@ public final class World {
         stepPickups();
         boolean wasShielded = ship.shielded();
         ship.step(controls);
-        if (!ship.shielded() && shipTouchesAsteroid(!wasShielded)) {
-            loseShip();
+        if (!ship.shielded()) {
+            collide(!wasShielded);
             if (gameOver) {
                 return;
             }
@@ -159,7 +168,7 @@ public final class World {
         shotsHit++;
         lastHitStep = steps;
         if (asteroid.damage(damage)) {
-            score += asteroid.size().points();
+            score += asteroid.points();
             asteroids.remove(asteroid);
             dropPickup(asteroid.x(), asteroid.y());
             asteroid.split(splitRandom, newParts);
@@ -168,11 +177,12 @@ public final class World {
 
     private void dropPickup(double x, double y) {
         double roll = pickupRandom.nextDouble();
-        if (roll < WEAPON_CHANCE) {
+        if (roll < rules.weaponChance) {
             double kind = pickupRandom.nextDouble();
-            PickupType type = kind < 0.40 ? PickupType.DOUBLE : kind < 0.75 ? PickupType.GATLING : PickupType.SPREAD;
+            PickupType type = kind < rules.doubleBelow ? PickupType.DOUBLE
+                    : kind < rules.gatlingBelow ? PickupType.GATLING : PickupType.SPREAD;
             addPickup(type, x, y, 15, 1);
-        } else if (roll < WEAPON_CHANCE + SHIELD_CHANCE) {
+        } else if (roll < rules.weaponChance + rules.shieldChance) {
             addPickup(PickupType.SHIELD, x, y, 30, 1.5);
         }
     }
@@ -198,36 +208,49 @@ public final class World {
     }
 
     /**
-     * Tests the ship's outline against all asteroids.
+     * Tests the ship's outline against all asteroids. If the ship holds a shield, all that touch it are destroyed
+     * without leaving anything, and the shield is used up. Otherwise the ship is lost.
      *
      * @param wholeStep whether to test the way that the ship and the asteroids took in this step too, not only where
      *        they are now
      */
-    private boolean shipTouchesAsteroid(boolean wholeStep) {
+    private void collide(boolean wholeStep) {
         double sin = StrictMath.sin(ship.angle());
         double cos = StrictMath.cos(ship.angle());
-        for (Asteroid asteroid : asteroids) {
-            double x = Field.deltaX(asteroid.x(), ship.x());
-            double y = Field.deltaY(asteroid.y(), ship.y());
-            // The ship's path as seen from the asteroid. It comes from the velocities, not from an earlier position,
-            // so it cannot lead from a lost ship to the new one.
-            double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
-            double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
-            double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
-            if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
+        boolean shield = ship.holdsShield();
+        for (Iterator<Asteroid> iterator = asteroids.iterator(); iterator.hasNext(); ) {
+            Asteroid asteroid = iterator.next();
+            if (!shipTouches(asteroid, sin, cos, wholeStep)) {
                 continue;
             }
-            for (int i = 0; i < hullX.length; i++) {
-                hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
-                hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
+            if (!shield) {
+                loseShip();
+                return;
             }
-            if (Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
-                    || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
-                            pathX, pathY)) {
-                return true;
-            }
+            score += asteroid.points();
+            iterator.remove();
+            ship.loseShield();
         }
-        return false;
+    }
+
+    private boolean shipTouches(Asteroid asteroid, double sin, double cos, boolean wholeStep) {
+        double x = Field.deltaX(asteroid.x(), ship.x());
+        double y = Field.deltaY(asteroid.y(), ship.y());
+        // The ship's path as seen from the asteroid. It comes from the velocities, not from an earlier position,
+        // so it cannot lead from a lost ship to the new one.
+        double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
+        double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
+        double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
+        if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
+            return false;
+        }
+        for (int i = 0; i < hullX.length; i++) {
+            hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
+            hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
+        }
+        return Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
+                || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
+                        pathX, pathY);
     }
 
     /** Returns how close a straight path that ends at (x, y) comes to (0, 0), squared. */
@@ -245,7 +268,7 @@ public final class World {
             gameOver = true;
         } else {
             extraShips--;
-            ship = newShip();
+            ship = newShip(rules);
         }
     }
 
@@ -253,8 +276,12 @@ public final class World {
         level++;
         shots.clear();
         pickups.clear();
-        asteroids.addAll(Level.create(seed, level));
-        ship = newShip();
+        asteroids.addAll(Level.create(rules, seed, level));
+        boolean heldShield = ship.holdsShield();
+        ship = newShip(rules);
+        if (heldShield) {
+            ship.takeShield();
+        }
     }
 
     public boolean gameOver() {

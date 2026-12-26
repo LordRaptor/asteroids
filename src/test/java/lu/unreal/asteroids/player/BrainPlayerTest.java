@@ -44,16 +44,15 @@ class BrainPlayerTest {
 
     @Test
     void brainPlayerRepeatsAGameExactly() {
-        // With memory, so that a missing reset would show.
-        BrainPlayer player = new BrainPlayer(randomGenome(Senses.INPUTS, Senses.OUTPUTS));
+        // Every step adds to the outputs, so turning starts in the fourth step, but at once without a reset.
+        BrainPlayer player = new BrainPlayer(genome(BrainKind.withMemory(), 0.09, 0.01, 0.01));
         String first = play(player);
-        assertTrue(player.brain().nodeValues()[0] != 0);
         player.reset();
         assertEquals(first, play(player));
     }
 
     private static String play(Player player) {
-        World world = new World(5, World.NORMAL_EXTRA_SHIPS);
+        World world = new World(5, 3, Worlds.RULES);
         while (!world.gameOver() && world.seconds() < 60) {
             world.step(player.decide(world));
         }
@@ -67,12 +66,13 @@ class BrainPlayerTest {
     }
 
     private static void assertControls(Turn turn, boolean thrust, boolean fire, double... outputs) {
-        Controls controls = new BrainPlayer(constantGenome(outputs)).decide(new World(1, 0));
+        Controls controls = new BrainPlayer(genome(BrainKind.withoutMemory(), outputs))
+                .decide(new World(1, 0, Worlds.RULES));
         assertEquals(new Controls(turn, thrust, fire), controls);
     }
 
-    /** A network whose outputs are always the given values. */
-    private static Genome constantGenome(double... outputs) {
+    /** A network whose outputs are always the given values. With memory, they grow by these values in every step. */
+    private static Genome genome(BrainKind kind, double... outputs) {
         List<NodeGene> nodes = new ArrayList<>();
         for (int i = 0; i < Senses.INPUTS; i++) {
             nodes.add(new NodeGene(i, NodeType.INPUT, Activation.IDENTITY, null));
@@ -83,7 +83,10 @@ class BrainPlayerTest {
             int id = Senses.INPUTS + 1 + i;
             nodes.add(new NodeGene(id, NodeType.OUTPUT, Activation.IDENTITY, null));
             connections.add(new ConnectionGene(i, Senses.INPUTS, id, outputs[i], true));
+            if (kind.equals(BrainKind.withMemory())) {
+                connections.add(new ConnectionGene(outputs.length + i, id, id, 1, true));
+            }
         }
-        return Genome.of(BrainKind.withoutMemory(), nodes, connections);
+        return Genome.of(kind, nodes, connections);
     }
 }

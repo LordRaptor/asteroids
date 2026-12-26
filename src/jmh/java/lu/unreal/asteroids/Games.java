@@ -4,6 +4,7 @@ import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
@@ -38,7 +39,7 @@ final class Games {
 
     private void startNext() {
         seed = seed % SEEDS + 1;
-        world = new World(seed, 0);
+        world = new World(seed, 0, Worlds.RULES);
         player.reset();
     }
 

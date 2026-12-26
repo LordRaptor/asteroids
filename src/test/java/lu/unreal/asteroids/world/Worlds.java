@@ -1,39 +1,133 @@
 package lu.unreal.asteroids.world;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.List;
 import lu.unreal.omnius.neat.SeededRandom;
 
 /** Helps tests to build and compare worlds, also from other packages. */
 public final class Worlds {
+    /**
+     * The rules for tests. They stay the same when someone changes the balance of the game, so they need not match
+     * {@code balance.json}.
+     */
+    public static final Rules RULES = Rules.fromJson("""
+            {
+              "weapons": {
+                "basic": {
+                  "cooldownSeconds": 0.25,
+                  "damage": 20,
+                  "shotSeconds": 2.0,
+                  "shotSpeed": 300
+                },
+                "double": {
+                  "cooldownSeconds": 0.15,
+                  "damage": 15,
+                  "shotSeconds": 2.0,
+                  "shotSpeed": 300,
+                  "ammo": 100
+                },
+                "gatling": {
+                  "cooldownSeconds": 0.075,
+                  "damage": 12,
+                  "shotSeconds": 2.0,
+                  "shotSpeed": 300,
+                  "ammo": 100
+                },
+                "spread": {
+                  "cooldownSeconds": 0.75,
+                  "damage": 10,
+                  "shotSeconds": 0.75,
+                  "shotSpeed": 300,
+                  "ammo": 100
+                }
+              },
+              "drops": {
+                "weaponChance": 0.04,
+                "shieldChance": 0.03,
+                "weaponShares": {
+                  "double": 40,
+                  "gatling": 35,
+                  "spread": 25
+                }
+              },
+              "ship": {
+                "turnRadiansPerSecond": 4.0,
+                "thrust": 400,
+                "maxSpeed": 800,
+                "startShieldSeconds": 3.0,
+                "extraShips": 3
+              },
+              "asteroids": {
+                "huge": { "hitPoints": 150, "points": 50 },
+                "large": { "hitPoints": 75, "points": 75 },
+                "medium": { "hitPoints": 40, "points": 100 },
+                "small": { "hitPoints": 25, "points": 125 },
+                "tiny": { "hitPoints": 10, "points": 150 }
+              },
+              "levels": {
+                "largeAsteroids": {
+                  "inFirstLevel": 4,
+                  "morePerLevel": 1,
+                  "max": 12,
+                  "startSpeed": 55
+                },
+                "hugeAsteroids": {
+                  "levelsPerAsteroid": 3,
+                  "max": 3,
+                  "startSpeed": 50
+                },
+                "speedGrowthPerLevel": 0.1,
+                "maxSpeedFactor": 2.0,
+                "safeDistance": 200
+              }
+            }
+            """);
+
     private Worlds() {
+    }
+
+    /** The test rules with some values replaced, each given as {@code "path.to.key = value"}. */
+    public static Rules rulesWith(String... changes) {
+        JsonObject root = JsonParser.parseString(RULES.toJson()).getAsJsonObject();
+        for (String change : changes) {
+            String[] keyAndValue = change.split(" = ");
+            String[] path = keyAndValue[0].split("\\.");
+            JsonObject parent = root;
+            for (int i = 0; i < path.length - 1; i++) {
+                parent = parent.getAsJsonObject(path[i]);
+            }
+            parent.add(path[path.length - 1], JsonParser.parseString(keyAndValue[1]));
+        }
+        return Rules.fromJson(root.toString());
     }
 
     /** A world in which the asteroids are the only objects besides the ship. */
     public static World with(int extraShips, Ship ship, Asteroid... asteroids) {
-        return new World(1, extraShips, ship, List.of(asteroids), List.of(), List.of());
+        return new World(1, extraShips, RULES, ship, List.of(asteroids), List.of(), List.of());
     }
 
     public static World withShot(Shot shot, Asteroid... asteroids) {
-        return new World(1, 0, new Ship(640, 450), List.of(asteroids), List.of(shot), List.of());
+        return new World(1, 0, RULES, new Ship(RULES, 640, 450), List.of(asteroids), List.of(shot), List.of());
     }
 
     public static World withPickup(Ship ship, Pickup pickup, Asteroid... asteroids) {
-        return new World(1, 0, ship, List.of(asteroids), List.of(), List.of(pickup));
+        return new World(1, 0, RULES, ship, List.of(asteroids), List.of(), List.of(pickup));
     }
 
     /** A game that starts with the asteroids of a later level, although it counts as level 1. */
-    public static World crowded(long seed, int level, int extraShips) {
-        return new World(seed, extraShips, new Ship(Level.START_X, Level.START_Y), Level.create(seed, level),
-                List.of(), List.of());
+    public static World crowded(long seed, int level, int extraShips, Rules rules) {
+        return new World(seed, extraShips, rules, new Ship(rules, Level.START_X, Level.START_Y),
+                Level.create(rules, seed, level), List.of(), List.of());
     }
 
-    /** Raises the ship's shield, or restarts its time. */
+    /** Raises the shield of a new ship again. */
     public static void raiseShield(World world) {
         world.ship().raiseShield();
     }
 
     public static Ship unshieldedShip(double x, double y) {
-        Ship ship = new Ship(x, y);
+        Ship ship = new Ship(RULES, x, y);
         while (ship.shielded()) {
             ship.step(Controls.IDLE);
         }
@@ -42,7 +136,12 @@ public final class Worlds {
 
     /** A ship at rest, with its shield up. */
     public static Ship ship(double x, double y) {
-        return new Ship(x, y);
+        return new Ship(RULES, x, y);
+    }
+
+    /** Gives a ship the shield of a pickup. */
+    public static void giveShield(Ship ship) {
+        ship.takeShield();
     }
 
     /** Lets a ship fly alone, without a world. */
@@ -54,7 +153,7 @@ public final class Worlds {
 
     /** An asteroid that moves without spinning. The same size always gives the same outline. */
     public static Asteroid moving(AsteroidSize size, double x, double y, double velocityX, double velocityY) {
-        return new Asteroid(size, x, y, velocityX, velocityY, 0, new SeededRandom(1));
+        return new Asteroid(RULES, size, x, y, velocityX, velocityY, 0, new SeededRandom(1));
     }
 
     /** A pickup that neither moves nor spins. */
@@ -68,7 +167,7 @@ public final class Worlds {
     }
 
     public static Shot shot(double x, double y, double velocityX, double velocityY) {
-        return new Shot(x, y, velocityX, velocityY, WeaponType.BASIC.damage(), WeaponType.BASIC.shotSeconds());
+        return new Shot(x, y, velocityX, velocityY, 20, 2);
     }
 
     public static void step(World world, Controls controls, int times) {
@@ -88,6 +187,7 @@ public final class Worlds {
                 .append('\n').append(ship.x()).append(' ').append(ship.y())
                 .append(' ').append(ship.velocityX()).append(' ').append(ship.velocityY())
                 .append(' ').append(ship.angle()).append(' ').append(ship.shieldSecondsLeft())
+                .append(' ').append(ship.holdsShield())
                 .append(' ').append(ship.weapon().type()).append(' ').append(ship.weapon().ammo()).append('\n');
         for (Shot shot : world.shots()) {
             text.append(shot.x()).append(' ').append(shot.y())

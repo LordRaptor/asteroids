@@ -69,7 +69,7 @@ public class GameBenchmark {
     }
 
     private World playCrowded(long seed, int steps) {
-        World world = Worlds.crowded(seed, CROWDED_LEVEL, 0);
+        World world = Worlds.crowded(seed, CROWDED_LEVEL, 0, Worlds.RULES);
         for (int i = 0; i < steps; i++) {
             Worlds.raiseShield(world);
             world.step(spinner.decide(world));

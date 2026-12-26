@@ -1,6 +1,8 @@
 package lu.unreal.asteroids;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -9,15 +11,19 @@ import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.RandomPlayer;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.WorldHash;
 import lu.unreal.asteroids.world.Worlds;
 
 /** Plays the games whose exact course is recorded, and records them. */
 final class GoldenGames {
-    /** The recorded games for the current rules. */
+    /** The recorded games for the current version of the rules. */
     static final String FILE_NAME = "games-v" + World.RULES_VERSION + ".txt";
 
+    /** The balance to play with. It stays the same when someone tunes the game. */
+    private static final String RULES_FILE = "/golden/rules.json";
+    private static final int EXTRA_SHIPS = 3;
     private static final int SEEDS = 20;
     /** Games with the asteroids of a late level, because the others hardly get beyond level 1. */
     private static final int CROWDED_SEEDS = 5;
@@ -42,25 +48,41 @@ final class GoldenGames {
     }
 
     /** Plays all games and describes each in one line. */
-    static List<String> playAll() {
+    static List<String> playAll() throws IOException {
+        Rules rules = Rules.fromJson(read(RULES_FILE));
         List<String> games = new ArrayList<>();
         for (int seed = 1; seed <= SEEDS; seed++) {
-            games.add(play(seed, "spin", new SpinAndFirePlayer(), new World(seed, World.NORMAL_EXTRA_SHIPS)));
-            games.add(play(seed, "random", new RandomPlayer(seed), new World(seed, World.NORMAL_EXTRA_SHIPS)));
+            games.add(play(seed, "spin", new SpinAndFirePlayer(), new World(seed, EXTRA_SHIPS, rules)));
+            games.add(play(seed, "random", new RandomPlayer(seed), new World(seed, EXTRA_SHIPS, rules)));
         }
         for (int seed = 1; seed <= CROWDED_SEEDS; seed++) {
             games.add(play(seed, "random-crowded", new RandomPlayer(seed),
-                    Worlds.crowded(seed, CROWDED_LEVEL, PLENTY_OF_SHIPS)));
+                    Worlds.crowded(seed, CROWDED_LEVEL, PLENTY_OF_SHIPS, rules)));
         }
         return games;
+    }
+
+    /** Reads a resource of the tests. */
+    static String read(String name) throws IOException {
+        try (InputStream file = GoldenGames.class.getResourceAsStream(name)) {
+            if (file == null) {
+                throw new IOException(name + " is missing");
+            }
+            return new String(file.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static String play(long seed, String name, Player player, World world) {
         Senses senses = new Senses();
         double[] inputs = new double[Senses.INPUTS];
         long hash = 0;
+        int shieldHits = 0;
         while (!world.gameOver() && world.steps() < MAX_STEPS) {
+            boolean heldShield = world.ship().holdsShield();
             world.step(player.decide(world));
+            if (heldShield && !world.ship().holdsShield()) {
+                shieldHits++;
+            }
             if (world.steps() % STEPS_BETWEEN_HASHES == 0 || world.gameOver()) {
                 hash = WorldHash.mix(hash, WorldHash.of(world));
                 senses.read(world, inputs);
@@ -69,7 +91,7 @@ final class GoldenGames {
                 }
             }
         }
-        return "seed=%d player=%s steps=%d score=%d level=%d hash=%016x"
-                .formatted(seed, name, world.steps(), world.score(), world.level(), hash);
+        return "seed=%d player=%s steps=%d score=%d level=%d shieldHits=%d hash=%016x"
+                .formatted(seed, name, world.steps(), world.score(), world.level(), shieldHits, hash);
     }
 }

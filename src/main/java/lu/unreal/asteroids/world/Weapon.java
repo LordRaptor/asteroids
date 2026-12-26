@@ -8,17 +8,23 @@ public final class Weapon {
     private static final double TOLERANCE = 1e-9;
 
     private final WeaponType type;
+    private final Rules.WeaponRules rules;
     private int ammo;
     /** Seconds until the next volley. Down to one step below 0, so that the average rate is exact. */
     private double cooldownLeft;
 
-    Weapon(WeaponType type) {
+    Weapon(WeaponType type, Rules.WeaponRules rules) {
         this.type = type;
-        this.ammo = type.initialAmmo();
+        this.rules = rules;
+        this.ammo = rules.ammo();
     }
 
     public WeaponType type() {
         return type;
+    }
+
+    Rules.WeaponRules rules() {
+        return rules;
     }
 
     /** The shots left, or -1 if they are unlimited. */
@@ -37,7 +43,7 @@ public final class Weapon {
 
     /** Uses up the ammunition of one volley and starts the cooldown. */
     void volleyFired() {
-        cooldownLeft += type.cooldown();
+        cooldownLeft += rules.cooldown();
         if (ammo != UNLIMITED) {
             ammo -= type.shotsPerVolley();
         }

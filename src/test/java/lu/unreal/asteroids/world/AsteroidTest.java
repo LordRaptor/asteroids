@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,7 +31,7 @@ class AsteroidTest {
 
     @Test
     void movesSpinsAndCrossesTheEdge() {
-        Asteroid asteroid = new Asteroid(AsteroidSize.LARGE, 1279.5, 450, 60, -30, 0.6, random);
+        Asteroid asteroid = new Asteroid(RULES, AsteroidSize.LARGE, 1279.5, 450, 60, -30, 0.6, random);
         Vector corner = new Vector(asteroid.cornerX(0), asteroid.cornerY(0));
         asteroid.step();
         assertEquals(0.5, asteroid.x(), 1e-9);
@@ -52,7 +53,7 @@ class AsteroidTest {
     @Test
     void splitsIntoTwoSmallerOnes() {
         for (int i = 0; i < 100; i++) {
-            Asteroid parent = new Asteroid(AsteroidSize.HUGE, 1, 1, 20, -10, 0, random);
+            Asteroid parent = new Asteroid(RULES, AsteroidSize.HUGE, 1, 1, 20, -10, 0, random);
             List<Asteroid> parts = new ArrayList<>();
             parent.split(random, parts);
             assertEquals(2, parts.size());
@@ -75,6 +76,6 @@ class AsteroidTest {
     }
 
     private Asteroid asteroid(AsteroidSize size) {
-        return new Asteroid(size, 100, 100, 0, 0, 0, random);
+        return new Asteroid(RULES, size, 100, 100, 0, 0, 0, random);
     }
 }

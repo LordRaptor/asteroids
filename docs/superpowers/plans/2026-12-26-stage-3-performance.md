@@ -36,17 +36,17 @@ Tasks 1 and 2 can run in parallel after stage 2 is merged. Tasks 3 and 4 follow 
 
 ### Task 1: Golden games
 
-**Files:** Create `src/test/java/lu/unreal/asteroids/world/WorldHash.java`, `src/test/java/lu/unreal/asteroids/GoldenGamesTest.java`, `src/test/java/lu/unreal/asteroids/player/RandomPlayer.java`, `src/test/resources/golden/games-v1.txt`.
+**Files:** Create `src/test/java/lu/unreal/asteroids/world/WorldHash.java`, `src/test/java/lu/unreal/asteroids/GoldenGamesTest.java`, `src/test/java/lu/unreal/asteroids/player/RandomPlayer.java`, `src/test/resources/golden/games-v3.txt`.
 
 **Produces:** `WorldHash.of(World): long` over the raw bits of every public value of world, ship, asteroids with corners, shots and pickups. `RandomPlayer(long seed)`: changes its controls every 10 steps.
 
-- [ ] **Step 1:** Write `seededGamesTurnOutAsRecorded`. It plays seeds 1 to 20, each with `SpinAndFirePlayer` and `RandomPlayer(seed)`, 3 extra ships, up to 7,200 steps. Every 60 steps it mixes in `WorldHash` and the bits of the 28 senses. Each line of the file holds seed, player, steps, score, level and hash. The message names the first game that differs.
+- [ ] **Step 1:** Write `seededGamesTurnOutAsRecorded`. It plays seeds 1 to 20, each with `SpinAndFirePlayer` and `RandomPlayer(seed)`, 3 extra ships, up to 7,200 steps. The games use fixed rules from the test sources (`Worlds.RULES`), never `balance.json`, so that tuning the balance does not break the test. Every 60 steps it mixes in `WorldHash` and the bits of the 28 senses. Each line of the file holds seed, player, steps, score, level and hash. The message names the first game that differs.
 - [ ] **Step 2:** Add `./gradlew updateGoldenGames`, which writes `games-v<RULES_VERSION>.txt`. The test fails with a clear message if the file for the current version is missing.
 - [ ] **Step 3:** Record the file and run `./gradlew test --tests '*GoldenGamesTest'`: passes. Change `STEP_SECONDS` to 1.0 / 61 for a moment: it fails. Undo.
 - [ ] **Step 4:** Check that CI on Linux passes with the file recorded on Windows.
 - [ ] **Step 5:** Commit `test: record how seeded games turn out`.
 
-Changing the file for an existing version is only right if the rules changed on purpose. Then `RULES_VERSION` goes up in the same commit.
+Changing the file for an existing version is only right if the behaviour of the code changed on purpose. Then `RULES_VERSION` goes up in the same commit.
 
 ### Task 2: Benchmark and baseline
 

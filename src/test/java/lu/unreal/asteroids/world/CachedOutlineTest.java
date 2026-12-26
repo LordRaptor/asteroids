@@ -17,7 +17,7 @@ class CachedOutlineTest {
     @Test
     void outlineFollowsEveryStep() {
         SeededRandom random = new SeededRandom(5);
-        Asteroid asteroid = new Asteroid(AsteroidSize.HUGE, 1270, 5, 50, -40, 0.9, random);
+        Asteroid asteroid = new Asteroid(Worlds.RULES, AsteroidSize.HUGE, 1270, 5, 50, -40, 0.9, random);
         assertOutlineFollows(asteroid);
 
         List<Asteroid> parts = new ArrayList<>();
@@ -55,7 +55,7 @@ class CachedOutlineTest {
     }
 
     private static long play(long seed) {
-        World world = Worlds.crowded(seed, 9, 1_000_000);
+        World world = Worlds.crowded(seed, 9, 1_000_000, Worlds.RULES);
         RandomPlayer player = new RandomPlayer(seed);
         long hash = 0;
         for (int step = 0; step < 3_000; step++) {

@@ -1,11 +1,8 @@
 package lu.unreal.asteroids;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -24,12 +21,11 @@ class GoldenGamesTest {
         assertEquals(expected.size(), actual.size(), "number of games");
     }
 
-    private static List<String> recorded() throws IOException {
-        String name = "/golden/" + GoldenGames.FILE_NAME;
-        try (InputStream file = GoldenGamesTest.class.getResourceAsStream(name)) {
-            assertNotNull(file, "No recorded games for these rules: " + name
-                    + " is missing. Run ./gradlew updateGoldenGames");
-            return new String(file.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+    private static List<String> recorded() {
+        try {
+            return GoldenGames.read("/golden/" + GoldenGames.FILE_NAME).lines().toList();
+        } catch (IOException e) {
+            throw new AssertionError("No recorded games for these rules. Run ./gradlew updateGoldenGames", e);
         }
     }
 }
