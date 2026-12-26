@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,6 +20,7 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
+import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 import lu.unreal.omnius.training.GenerationReport;
@@ -30,7 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    Instant.parse("2026-12-26T10:15:30.123456789Z"));
+                    new Evolution(InitialConnections.NONE, 0.123, 0.456), Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
     private Path root;
@@ -63,6 +66,25 @@ class RunFolderTest {
             assertEquals(List.of(), run.history());
             assertTrue(run.trainerJson().isEmpty());
         }
+    }
+
+    @Test
+    void runsWithoutStoredEvolutionKeepTheOldOne() throws IOException {
+        Path folder = createWith(0);
+        Path file = folder.resolve("run.json");
+        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        json.remove("evolution");
+        Files.writeString(file, json.toString());
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(Evolution.BEFORE_STORED, run.settings().evolution());
+        }
+    }
+
+    @Test
+    void theTrainerUsesTheStoredEvolution() {
+        Settings used = NeatDefaults.newTrainer(SETTINGS).neat().settings();
+        assertEquals(SETTINGS.evolution(), new Evolution(used.initialConnections(), used.addNodeProbability(),
+                used.addConnectionProbability()));
     }
 
     @Test

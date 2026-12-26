@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -16,12 +17,14 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.neat.InitialConnections;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -162,6 +165,54 @@ class NewTrainingPanelTest {
     }
 
     @Test
+    void advancedFieldsSayHowNetworksGrow() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "name", "My run");
+            click(panel, "Advanced");
+            click(panel, "None");
+            type(panel, "addNode", "0.25");
+            type(panel, "addConnection", "0,5");
+            Records.paint(panel, 1280, 900);
+            click(panel, "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(new Evolution(InitialConnections.NONE, 0.25, 0.5), run.settings().evolution());
+        }
+    }
+
+    @Test
+    void unchangedAdvancedFieldsGiveTheDefaults() throws Exception {
+        onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }),
+                "Start training"));
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(Evolution.DEFAULT, run.settings().evolution());
+        }
+    }
+
+    @Test
+    void mistakesInHiddenFieldsAreShown() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            JTextField addNode = find(panel, JTextField.class, "addNode");
+            assertFalse(addNode.getParent().isVisible());
+            type(panel, "addNode", "1.5");
+            type(panel, "addConnection", "often");
+            assertFalse(panel.check());
+            assertTrue(addNode.getParent().isVisible());
+            assertTrue(error(panel, "addNode").contains("1.5"), error(panel, "addNode"));
+            assertFalse(error(panel, "addConnection").isBlank());
+            type(panel, "addNode", "0");
+            type(panel, "addConnection", "0");
+            click(panel, "All inputs to all outputs");
+            assertTrue(panel.check());
+            click(panel, "None");
+            assertFalse(panel.check());
+            assertFalse(error(panel, "addConnection").isBlank());
+        });
+    }
+
+    @Test
     void failureIsExplainedAndCanBeRepeated() throws Exception {
         Path file = Files.createFile(root.resolve("not a folder"));
         NewTrainingPanel[] panel = new NewTrainingPanel[1];
@@ -197,6 +248,38 @@ class NewTrainingPanelTest {
             }
         }
         assertFalse(created.isDone());
+    }
+
+    @Test
+    void smallWindowScrollsToTheMistake() throws Exception {
+        NewTrainingPanel[] panel = new NewTrainingPanel[1];
+        onSwingThread(() -> {
+            panel[0] = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            Records.paint(panel[0], 640, 480);
+            click(panel[0], "Advanced");
+            Records.paint(panel[0], 640, 480);
+        });
+        onSwingThread(() -> {
+            assertInView(panel[0], "addNode");
+            assertInView(panel[0], "addConnection");
+            type(panel[0], "seed", "x");
+            type(panel[0], "addConnection", "x");
+            click(panel[0], "Start training");
+        });
+        onSwingThread(() -> {
+            assertInView(panel[0], "seed");
+            type(panel[0], "seed", "1");
+            click(panel[0], "Advanced");
+            Records.paint(panel[0], 640, 480);
+            click(panel[0], "Start training");
+            Records.paint(panel[0], 640, 480);
+        });
+        onSwingThread(() -> assertInView(panel[0], "addConnection"));
+    }
+
+    private static void assertInView(NewTrainingPanel panel, String field) {
+        JTextField input = find(panel, JTextField.class, field);
+        assertEquals(new Rectangle(input.getSize()), input.getVisibleRect(), field);
     }
 
     private void createRun(String name) throws Exception {

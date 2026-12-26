@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.training.Trainer;
 
 /**
@@ -223,6 +224,11 @@ public final class RunFolder implements AutoCloseable {
             json.addProperty("gamesPerPlayer", settings.gamesPerPlayer());
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
+            JsonObject evolution = new JsonObject();
+            evolution.addProperty("startingConnections", settings.evolution().startingConnections().name());
+            evolution.addProperty("addNode", settings.evolution().addNode());
+            evolution.addProperty("addConnection", settings.evolution().addConnection());
+            json.add("evolution", evolution);
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
             Path temporary = folder.resolve(SETTINGS + TEMPORARY);
@@ -327,12 +333,20 @@ public final class RunFolder implements AutoCloseable {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
+                        readEvolution(json.getAsJsonObject("evolution")),
                         Instant.parse(json.get("created").getAsString()));
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
         throw new RunVersionException(file + " was written by a newer version of the game: format " + format, null);
+    }
+
+    /** @param evolution {@code null} if the run was created before these values were stored */
+    private static Evolution readEvolution(JsonObject evolution) {
+        return evolution == null ? Evolution.BEFORE_STORED
+                : new Evolution(InitialConnections.valueOf(evolution.get("startingConnections").getAsString()),
+                        evolution.get("addNode").getAsDouble(), evolution.get("addConnection").getAsDouble());
     }
 
     private static Rules readRules(JsonObject rules, Path file) throws IOException {

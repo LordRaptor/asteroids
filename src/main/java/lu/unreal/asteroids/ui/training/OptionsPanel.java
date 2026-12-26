@@ -34,6 +34,7 @@ import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.neat.InitialConnections;
 
 /** What a training rarely needs: limits, the load on the computer, a test of its players, and where it is stored. */
 @SuppressWarnings("serial") // never serialized
@@ -308,7 +309,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nStarted: ").append(TIME.format(settings.created().atZone(ZoneId.systemDefault())))
                 .append("\nSeed: ").append(settings.seed())
                 .append("\nPlayers per generation: ").append(Look.number(settings.population()))
-                .append("\nGames per player: ").append(settings.gamesPerPlayer());
+                .append("\nGames per player: ").append(settings.gamesPerPlayer())
+                .append("\nConnections of the first networks: ")
+                .append(settings.evolution().startingConnections() == InitialConnections.ALL ? "all" : "none")
+                .append("\nProbability of a new node: ").append(settings.evolution().addNode())
+                .append("\nProbability of a new connection: ").append(settings.evolution().addConnection());
         if (record != null) {
             text.append("\n\nGeneration ").append(Look.number(record.generation()))
                     .append("\nTest score: ").append(Look.number(record.testScore()))

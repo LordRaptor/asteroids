@@ -4,14 +4,17 @@ import java.util.List;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
-import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 import lu.unreal.omnius.species.SpeciationSettings;
 import lu.unreal.omnius.training.Trainer;
 import lu.unreal.omnius.training.TrainerSettings;
 
-/** How new runs evolve. A saved run keeps the settings it was started with. */
+/**
+ * How new runs evolve. A saved run keeps the settings it was started with, except if its first generation was never
+ * saved or the state of its trainer was lost. So a value that changes here must move to {@link Evolution}, which is
+ * stored with the run.
+ */
 final class NeatDefaults {
     private NeatDefaults() {
     }
@@ -20,7 +23,9 @@ final class NeatDefaults {
         Settings settings = Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
                 .outputActivation(Activation.TANH)
                 .hiddenActivations(List.of(Activation.TANH, Activation.RELU))
-                .initialConnections(InitialConnections.ALL)
+                .initialConnections(run.evolution().startingConnections())
+                .addNodeProbability(run.evolution().addNode())
+                .addConnectionProbability(run.evolution().addConnection())
                 .removeConnectionProbability(0.02)
                 // With the larger defaults of Omnius, most children play much worse than their parents, and training
                 // stalls after about 35 generations. See docs/benchmarks/training.md.
