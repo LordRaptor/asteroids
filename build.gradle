@@ -53,3 +53,12 @@ tasks.named('test') {
     systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
     systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
 }
+
+// Records how seeded games turn out. Only needed after the rules have changed on purpose, with a new RULES_VERSION.
+tasks.register('updateGoldenGames', JavaExec) {
+    description = 'Records the seeded games that GoldenGamesTest compares with.'
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.asteroids.GoldenGames'
+    args 'src/test/resources/golden'
+}
