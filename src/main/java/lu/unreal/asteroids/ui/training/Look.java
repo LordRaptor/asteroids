@@ -78,16 +78,16 @@ final class Look {
         return area;
     }
 
-@SuppressWarnings("serial") // never serialized
-private static final class ReadOnlyText extends JTextArea {
-    /** Swing's text areas use up every typed character, even if they can't be edited. */
-    @Override
-    protected boolean processKeyBinding(KeyStroke key, KeyEvent e, int condition, boolean pressed) {
-        return e.getID() != KeyEvent.KEY_TYPED && super.processKeyBinding(key, e, condition, pressed);
+    @SuppressWarnings("serial") // never serialized
+    private static final class ReadOnlyText extends JTextArea {
+        /** Swing's text areas use up every typed character, even if they can't be edited. */
+        @Override
+        protected boolean processKeyBinding(KeyStroke key, KeyEvent e, int condition, boolean pressed) {
+            return e.getID() != KeyEvent.KEY_TYPED && super.processKeyBinding(key, e, condition, pressed);
+        }
     }
-}
 
-static JTextField input(String name, String text, int columns) {
+    static JTextField input(String name, String text, int columns) {
         JTextField input = new JTextField(text, columns);
         input.setName(name);
         input.setFont(font(Font.PLAIN, 15));
