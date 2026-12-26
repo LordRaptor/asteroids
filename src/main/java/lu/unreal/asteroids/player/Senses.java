@@ -25,6 +25,19 @@ public final class Senses {
 
     private static final int SECTORS = 8;
     private static final double SECTOR_ANGLE = 2 * Math.PI / SECTORS;
+    /** The direction in which each sector ends, clockwise. */
+    private static final double[] SECTOR_END_RIGHT = new double[SECTORS];
+    private static final double[] SECTOR_END_AHEAD = new double[SECTORS];
+    private static final double HALF_SECTOR_TANGENT = Math.sqrt(2) - 1;
+    /** Far above the rounding errors of sines, and far below any difference that matters. */
+    private static final double TOO_CLOSE_TO_CALL = 1e-9;
+
+    static {
+        for (int i = 0; i < SECTORS; i++) {
+            SECTOR_END_RIGHT[i] = StrictMath.sin((i + 0.5) * SECTOR_ANGLE);
+            SECTOR_END_AHEAD[i] = StrictMath.cos((i + 0.5) * SECTOR_ANGLE);
+        }
+    }
 
     // The position of the first input of each group. The sectors start at 0, with two inputs each.
     private static final int NEAREST_ASTEROID = 2 * SECTORS;
@@ -99,7 +112,7 @@ public final class Senses {
             }
             // Negative inside the asteroid's circle, so that the nearest one is still well defined.
             double distance = toCentre - asteroid.outerRadius();
-            readSectors(asteroid, toCentre, StrictMath.atan2(right, ahead), distance, closing, inputs);
+            readSectors(asteroid, toCentre, right, ahead, distance, closing, inputs);
             if (distance < nearest) {
                 nearest = distance;
                 inputs[NEAREST_ASTEROID] = right;
@@ -112,15 +125,26 @@ public final class Senses {
     }
 
     /** Enters an asteroid in every sector that its circle covers, as seen from the ship. */
-    private void readSectors(Asteroid asteroid, double toCentre, double bearing, double distance, double closing,
-                             double[] inputs) {
+    private void readSectors(Asteroid asteroid, double toCentre, double right, double ahead, double distance,
+                             double closing, double[] inputs) {
         int first = 0;
         int last = SECTORS - 1;
         if (distance > 0) {
-            double halfWidth = StrictMath.asin(asteroid.outerRadius() / toCentre);
-            // Sector 0 reaches half a sector to both sides of the nose.
-            first = (int) Math.floor((bearing - halfWidth) / SECTOR_ANGLE + 0.5);
-            last = (int) Math.floor((bearing + halfWidth) / SECTOR_ANGLE + 0.5);
+            // Of half the angle that the circle covers.
+            double sine = asteroid.outerRadius() / toCentre;
+            int centre = sectorOf(right, ahead);
+            int clockwise = sectorsBeyond(centre, right, ahead, sine);
+            int anticlockwise = sectorsBeyond(-centre, -right, ahead, sine);
+            if (clockwise >= 0 && anticlockwise >= 0) {
+                first = centre - anticlockwise;
+                last = centre + clockwise;
+            } else {
+                double bearing = StrictMath.atan2(right, ahead);
+                double halfWidth = StrictMath.asin(sine);
+                // Sector 0 reaches half a sector to both sides of the nose.
+                first = (int) Math.floor((bearing - halfWidth) / SECTOR_ANGLE + 0.5);
+                last = (int) Math.floor((bearing + halfWidth) / SECTOR_ANGLE + 0.5);
+            }
         }
         for (int i = first; i <= last; i++) {
             int sector = Math.floorMod(i, SECTORS);
@@ -128,6 +152,37 @@ public final class Senses {
                 sectorDistances[sector] = distance;
                 inputs[2 * sector] = near(distance);
                 inputs[2 * sector + 1] = closing;
+            }
+        }
+    }
+
+    /** Returns the sector of a direction, from -4 to 4: clockwise from the nose, negative to the left. */
+    private static int sectorOf(double right, double ahead) {
+        if (Math.abs(right) <= HALF_SECTOR_TANGENT * Math.abs(ahead)) {
+            return ahead > 0 ? 0 : 4;
+        }
+        int sideways = Math.abs(ahead) <= HALF_SECTOR_TANGENT * Math.abs(right) ? 2 : ahead > 0 ? 1 : 3;
+        return right > 0 ? sideways : -sideways;
+    }
+
+    /**
+     * Counts the sectors that a circle covers clockwise from the one its centre is in. This gives the same as
+     * comparing angles, but needs no slow inverse functions.
+     *
+     * @param sine the sine of half the angle that the circle covers
+     * @return the number of sectors, or -1 if rounding errors could decide it
+     */
+    private static int sectorsBeyond(int centre, double right, double ahead, double sine) {
+        for (int count = 0; ; count++) {
+            int sector = Math.floorMod(centre + count, SECTORS);
+            // Sine and cosine of the angle from the centre to the end of the sector.
+            double across = ahead * SECTOR_END_RIGHT[sector] - right * SECTOR_END_AHEAD[sector];
+            double along = ahead * SECTOR_END_AHEAD[sector] + right * SECTOR_END_RIGHT[sector];
+            if (Math.abs(across - sine) < TOO_CLOSE_TO_CALL) {
+                return -1;
+            }
+            if (along < 0 || across > sine) {
+                return count;
             }
         }
     }

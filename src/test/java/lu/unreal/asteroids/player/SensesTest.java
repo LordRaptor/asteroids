@@ -147,6 +147,36 @@ class SensesTest {
     }
 
     @Test
+    void coveredSectorsMatchTheAngles() {
+        SeededRandom random = new SeededRandom(8);
+        for (int i = 0; i < 200_000; i++) {
+            AsteroidSize size = AsteroidSize.values()[random.nextInt(5)];
+            // Some are exactly on the border between two sectors.
+            double angle = i % 4 == 0 ? random.nextInt(16) * Math.PI / 8 : random.nextDouble() * 2 * Math.PI;
+            Vector way = new Vector(0, random.nextDouble() * 440).rotated(angle);
+            Asteroid asteroid = Worlds.resting(size, 640 + way.x(), 450 + way.y());
+            double x = asteroid.x() - 640;
+            double y = asteroid.y() - 450;
+            double distance = Math.sqrt(x * x + y * y);
+            if (distance <= asteroid.outerRadius()) {
+                continue;
+            }
+            double bearing = StrictMath.atan2(-x / distance, y / distance);
+            double halfWidth = StrictMath.asin(asteroid.outerRadius() / distance);
+            int first = (int) Math.floor((bearing - halfWidth) / (Math.PI / 4) + 0.5);
+            int last = (int) Math.floor((bearing + halfWidth) / (Math.PI / 4) + 0.5);
+            boolean[] expected = new boolean[8];
+            for (int sector = first; sector <= last; sector++) {
+                expected[Math.floorMod(sector, 8)] = true;
+            }
+            double[] inputs = read(Worlds.with(0, Worlds.ship(640, 450), asteroid));
+            for (int sector = 0; sector < 8; sector++) {
+                assertEquals(expected[sector], inputs[2 * sector] > 0, "sector " + sector + " at " + way);
+            }
+        }
+    }
+
+    @Test
     void sectorShowsTheNearestAsteroid() {
         Asteroid near = Worlds.moving(AsteroidSize.TINY, 640, 550, 0, -30);
         Asteroid far = Worlds.moving(AsteroidSize.TINY, 640, 750, 0, 60);
