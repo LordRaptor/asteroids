@@ -1,0 +1,28 @@
+name: Commit messages
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commits:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check every commit in the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'
+          subjects=$(git log --no-merges --format=%s "$BASE..$HEAD")
+          if bad=$(grep -vE "$pattern" <<< "$subjects"); then
+            echo "These commits do not follow Conventional Commits:"
+            echo "$bad"
+            exit 1
+          fi
