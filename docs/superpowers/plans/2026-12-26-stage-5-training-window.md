@@ -24,7 +24,7 @@ Names come from the stage 2 and stage 4 plans.
 
 - A run with no finished generation yet: every part shows an empty state instead of failing (Tasks 1 to 4).
 - Thousands of generations: chart and table stay quick (Tasks 2, 3).
-- The window is closed during a generation or a save: it closes within 2 seconds and the run can continue (Task 4).
+- The window is closed during a generation or a save: it closes within 2 seconds, or 6 if it has to say that generations are lost, and the run can continue (Task 4).
 - A run that is damaged or open elsewhere: a message, then back to the list (Task 4).
 - Generations finish faster than replays: the newest is shown next, older ones are skipped without a queue (Task 1).
 
@@ -106,7 +106,7 @@ public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice 
 - **Continue training:** name, generation and date, newest first; a note if there are none. Opening shows the run paused; Start continues it. Changed rules show the warning first. It stays above the status line. Another balance than in `balance.json` is only mentioned there, because the run keeps its own.
 - **Screen:** replay on the left; network above chart or history on the right, switched with tabs. Below: "Training: gen 57, 312 of 750 games", Start or Pause, Older, Newer, Latest, Menu. While pausing, the text says "Pausing after this generation", and the button "Keep training" takes the pause back. A failed save shows a red line until saving works again.
 - Selecting a point in the chart selects the row in the history, and the other way round.
-- Menu and closing the window close the service in the background, showing "Saving...". Menu waits until the run is closed, so that it can be opened again. Closing the window gives up waiting after 2 seconds and exits; the run stays valid because saves are replaced in one move.
+- Menu and closing the window close the service in the background, showing "Saving...". Menu waits until the run is closed, so that it can be opened again. Closing the window gives up waiting after 2 seconds. If generations are lost, it says so for 4 seconds, unless the window is closed again. The run stays valid because saves are replaced in one move.
 - `Training` is what the screen needs from a run, so that tests can replace the final `TrainingService`.
 - Runs whose settings can't be read are named below the list, because `RunFolder.list` leaves them out.
 - The history of a damaged run can have gaps. Generations are found by their number, and damage found while opening is shown.
@@ -117,6 +117,14 @@ public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice 
 - [x] **Step 3:** Implement.
 - [x] **Step 4:** `./gradlew build` passes.
 - [x] **Step 5:** Commit `feat: watch players evolve in the training window`.
+
+### Task 6: Changes after the review
+
+- [x] Tests for the wiring that the review found untested; `Screens` holds what `GameWindow` did, so that they need no display.
+- [x] Replay speed: `ReplayPanel` asks `StepClock.dueSteps(now, speed)` for more steps per tick, at most 5 times the speed. A tick stops after 8 ms and drops the other steps.
+- [x] `OptionsPanel` with limits (`TrainingLimit`), threads, a test of a player (`Evaluation`) and the details of the run.
+- [x] `Session` with the folder of the runs and the number of threads, which outlive a screen.
+- [x] Names of runs are unique: the form proposes a free one and rejects one that is taken.
 
 ### Task 5: Check it as the owner would
 
