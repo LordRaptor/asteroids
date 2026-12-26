@@ -9,6 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew test --tests '*WorldTest'      # Run one test class
 ./gradlew run                            # Run the game, 1280x900 inside the frame
 ./gradlew run --args=1024x768            # Run with another window size
+./gradlew jmh -PjmhInclude=GameBenchmark  # Measure speed on one thread, about a minute
+./gradlew updateGoldenGames              # Record seeded games again, after raising RULES_VERSION
 ```
 
 Java 25, with all compiler warnings treated as errors. The zip in `build/distributions` contains start scripts. Tests use JUnit Jupiter and run without a display.
@@ -26,6 +28,8 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 **World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
 
 **Balance:** tune fire rates, damage, drop chances, speeds, asteroids and levels in `src/main/resources/balance.json`. It is loaded once into an immutable `Rules`, which every world gets; `new World(seed, extraShips)` uses these standard rules. `Rules` checks every value and names the key if one is wrong. Drop shares are relative to each other, and ammunition must be a multiple of the shots in a volley. Tests never check the numbers in the file: they use `Worlds.RULES` or `Worlds.rulesWith("ship.thrust = 90")`, so changing the balance breaks none. A new key makes rules that were stored earlier unreadable.
+
+**Speed:** changes that only make the game faster must not change any seeded game. `GoldenGamesTest` compares 45 games bit by bit with `src/test/resources/golden`, which has balance values of its own. Results and rejected ideas are in `docs/benchmarks/game.md`.
 
 **Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
 
