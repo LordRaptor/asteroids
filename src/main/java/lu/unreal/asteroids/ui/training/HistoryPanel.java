@@ -67,14 +67,15 @@ public final class HistoryPanel extends JPanel {
         table.getActionMap().put("watch", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (selected >= 0) {
-                    onWatch.accept(model.record(selected));
+                int row = table.getSelectedRow();
+                if (row >= 0) {
+                    onWatch.accept(model.record(table.convertRowIndexToModel(row)));
                 }
             }
         });
     }
 
-    /** Replaces all generations. They start with generation 0. */
+    /** Replaces all generations. They are in the order of their numbers. */
     public void setHistory(List<GenerationRecord> history) {
         adjusting = true;
         model.setHistory(history);
@@ -104,10 +105,11 @@ public final class HistoryPanel extends JPanel {
     public void select(int generation) {
         adjusting = true;
         selected = generation;
-        if (generation < 0 || generation >= model.getRowCount()) {
+        int modelRow = model.row(generation);
+        if (modelRow < 0) {
             table.clearSelection();
         } else {
-            int row = table.convertRowIndexToView(generation);
+            int row = table.convertRowIndexToView(modelRow);
             table.setRowSelectionInterval(row, row);
             Rectangle cell = table.getCellRect(row, 0, true);
             table.scrollRectToVisible(new Rectangle(0, cell.y, 1, cell.height));
@@ -136,7 +138,7 @@ public final class HistoryPanel extends JPanel {
     private void selectionChanged() {
         int row = table.getSelectedRow();
         if (!adjusting && row >= 0) {
-            int generation = table.convertRowIndexToModel(row);
+            int generation = model.record(table.convertRowIndexToModel(row)).generation();
             if (generation != selected) {
                 selected = generation;
                 onSelect.accept(generation);

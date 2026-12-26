@@ -21,7 +21,7 @@ public final class ReplayChoice {
     /**
      * Creates a choice that follows the training.
      *
-     * @param history the generations so far, starting with generation 0
+     * @param history the generations so far, in their order
      */
     public ReplayChoice(long runSeed, List<GenerationRecord> history) {
         this.runSeed = runSeed;
@@ -56,24 +56,24 @@ public final class ReplayChoice {
     }
 
     public boolean hasOlder() {
-        return current != null && current.record().generation() > 0;
+        return current != null && position() > 0;
     }
 
     public boolean hasNewer() {
-        return current != null && current.record().generation() < records.size() - 1;
+        return current != null && position() < records.size() - 1;
     }
 
     /** Chooses the generation before the shown one, if there is one. */
     public void older() {
         if (hasOlder()) {
-            watch(records.get(current.record().generation() - 1));
+            watch(records.get(position() - 1));
         }
     }
 
     /** Chooses the generation after the shown one, if there is one. */
     public void newer() {
         if (hasNewer()) {
-            watch(records.get(current.record().generation() + 1));
+            watch(records.get(position() + 1));
         }
     }
 
@@ -85,6 +85,10 @@ public final class ReplayChoice {
     /** Chooses a player. */
     public void watch(GenerationRecord record) {
         current = new Replay(record, Seeds.test(0), true);
+    }
+
+    private int position() {
+        return Generations.position(records, current.record().generation());
     }
 
     private void follow() {

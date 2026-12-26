@@ -17,6 +17,12 @@ interface Training {
     /** Whether the rules of the game have changed since the run was started. */
     boolean rulesChanged();
 
+    /** What was wrong with the files of the run, in sentences for the user. */
+    List<String> warnings();
+
+    /** The number of the next generation, before the training starts. The history can be shorter if a part of it is lost. */
+    int nextGeneration();
+
     /** Whether a normal game uses other balance values than the run, which keeps its own. */
     boolean balanceChanged();
 
@@ -36,6 +42,7 @@ interface Training {
     /** Trains an open run in the background, at first paused. */
     static Training of(TrainingRun run, TrainingListener listener) {
         List<GenerationRecord> history = run.history();
+        int next = run.nextGeneration();
         TrainingService service = new TrainingService(run, listener);
         return new Training() {
             @Override
@@ -56,6 +63,16 @@ interface Training {
             @Override
             public boolean balanceChanged() {
                 return run.balanceChanged();
+            }
+
+            @Override
+            public List<String> warnings() {
+                return run.warnings();
+            }
+
+            @Override
+            public int nextGeneration() {
+                return next;
             }
 
             @Override

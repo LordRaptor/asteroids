@@ -20,6 +20,9 @@ final class FakeTraining implements Training {
     int finishedGames;
     boolean rulesChanged;
     boolean balanceChanged;
+    List<String> warnings = List.of();
+    /** Only needed if the history has gaps. */
+    int nextGeneration = -1;
     List<GenerationRecord> history = List.of();
     private TrainingListener listener;
 
@@ -57,6 +60,16 @@ final class FakeTraining implements Training {
     @Override
     public boolean balanceChanged() {
         return balanceChanged;
+    }
+
+    @Override
+    public List<String> warnings() {
+        return warnings;
+    }
+
+    @Override
+    public int nextGeneration() {
+        return nextGeneration < 0 ? history.size() : nextGeneration;
     }
 
     @Override

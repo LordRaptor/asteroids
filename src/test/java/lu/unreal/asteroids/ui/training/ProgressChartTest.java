@@ -97,6 +97,24 @@ class ProgressChartTest {
     }
 
     @Test
+    void gapsKeepTheirPlace() throws Exception {
+        onSwingThread(() -> {
+            ProgressChart chart = new ProgressChart();
+            chart.setHistory(List.of(record(3), record(4), record(9)));
+            chart.add(record(10));
+            Records.paint(chart, 500, 300);
+            assertEquals(6 * (chart.xOf(4) - chart.xOf(3)), chart.xOf(10) - chart.xOf(4), 1e-6);
+            assertEquals(10, chart.champion());
+            click(chart, chart.xOf(6));
+            assertEquals(4, chart.selected());
+            click(chart, chart.xOf(8));
+            assertEquals(9, chart.selected());
+            chart.moveSelection(-1);
+            assertEquals(4, chart.selected());
+        });
+    }
+
+    @Test
     void championIsTheEarliestBest() throws Exception {
         onSwingThread(() -> {
             ProgressChart chart = new ProgressChart();

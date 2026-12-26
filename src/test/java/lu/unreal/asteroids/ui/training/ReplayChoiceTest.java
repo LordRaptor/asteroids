@@ -117,4 +117,18 @@ class ReplayChoiceTest {
     private int shown() {
         return choice.current().orElseThrow().record().generation();
     }
+
+    @Test
+    void stepsOverGaps() {
+        ReplayChoice damaged = new ReplayChoice(RUN_SEED, List.of(record(3), record(4), record(9)));
+        damaged.older();
+        assertEquals(4, damaged.current().orElseThrow().record().generation());
+        damaged.older();
+        assertFalse(damaged.hasOlder());
+        damaged.generationFinished(record(10));
+        damaged.newer();
+        damaged.newer();
+        assertEquals(9, damaged.current().orElseThrow().record().generation());
+        assertTrue(damaged.hasNewer());
+    }
 }

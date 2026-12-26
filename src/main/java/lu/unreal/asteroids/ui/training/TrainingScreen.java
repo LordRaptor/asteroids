@@ -55,6 +55,7 @@ public final class TrainingScreen extends JPanel {
 
     private final JTextArea rules = notice("rules", Look.WARNING);
     private final JTextArea balance = notice("balance", Look.MUTED);
+    private final JTextArea damage = notice("damage", Look.WARNING);
     private final JTextArea problem = notice("problem", Look.ERROR);
     private final JLabel status = Look.label(" ", Font.PLAIN, 14, Look.TEXT);
     private final ProgressLine progressLine = new ProgressLine();
@@ -66,6 +67,8 @@ public final class TrainingScreen extends JPanel {
     private final Timer timer = new Timer(TIMER_MILLIS, _ -> update());
 
     private int selected = -1;
+    /** The number of the generation that is trained next or now. */
+    private int nextGeneration;
     private IOException saveFailure;
     private Throwable failure;
     private Throwable closeFailure;
@@ -88,6 +91,7 @@ public final class TrainingScreen extends JPanel {
         this.toMenu = toMenu;
         training = connection.apply(new Messages());
         records = new ArrayList<>(training.history());
+        nextGeneration = training.nextGeneration();
         choice = new ReplayChoice(training.settings().seed(), records);
         network.setBackground(Look.BACKGROUND);
         network.setForeground(Look.TEXT);
@@ -102,6 +106,7 @@ public final class TrainingScreen extends JPanel {
         add(content());
         add(footer(), BorderLayout.SOUTH);
         showCard(CHART);
+        show(damage, String.join("\n", training.warnings()));
         if (training.rulesChanged()) {
             show(rules, "The rules of the game have changed since this run was started. You can go on, but replays of"
                     + " its players can differ from the games they were trained in.");
@@ -174,7 +179,7 @@ public final class TrainingScreen extends JPanel {
         left.add(latest);
         buttons.add(left, BorderLayout.WEST);
         buttons.add(menu, BorderLayout.EAST);
-        for (JComponent part : List.of(progressLine, rules, balance, problem, statusRow, buttons)) {
+        for (JComponent part : List.of(progressLine, damage, rules, balance, problem, statusRow, buttons)) {
             footer.add(part);
         }
         return footer;
@@ -211,6 +216,7 @@ public final class TrainingScreen extends JPanel {
         public void generationFinished(GenerationRecord record, Optional<IOException> failed) {
             EventQueue.invokeLater(() -> {
                 records.add(record);
+                nextGeneration = record.generation() + 1;
                 chart.add(record);
                 history.add(record);
                 choice.generationFinished(record);
@@ -266,9 +272,7 @@ public final class TrainingScreen extends JPanel {
     }
 
     private void watchSelected() {
-        if (selected >= 0) {
-            watch(records.get(selected));
-        }
+        Generations.find(records, selected).ifPresent(this::watch);
     }
 
     private void showChoice() {
@@ -349,9 +353,11 @@ public final class TrainingScreen extends JPanel {
                 && (state == TrainingService.State.RUNNING || state == TrainingService.State.PAUSING);
         status.setText(statusText(state, finished, games));
         progressLine.show(busy ? (double) finished / games : 0);
-        replay.setEmptyMessage(busy ? "The first generation is playing its training games. Its best player appears"
-                + " here as soon as they are finished."
-                : closing ? "" : "No generation is finished yet. Press Start to train the first one.");
+        replay.setEmptyMessage(closing ? ""
+                : nextGeneration > 0 ? "The earlier players are lost. The best player of the next generation appears here."
+                : busy ? "The first generation is playing its training games. Its best player appears here as soon as"
+                + " they are finished."
+                : "No generation is finished yet. Press Start to train the first one.");
 
         startOrPause.setText(switch (state) {
             case RUNNING -> "Pause";
@@ -376,7 +382,7 @@ public final class TrainingScreen extends JPanel {
         if (whenClosed != null) {
             return "Saving\u2026 This can take some seconds if another program uses the files.";
         }
-        String generation = "generation " + Look.number(records.size());
+        String generation = "generation " + Look.number(nextGeneration);
         String playing = finished < games
                 ? generation + ", " + Look.number(finished) + " of " + Look.number(games) + " games"
                 : generation + ", testing the best player and saving";
@@ -384,8 +390,8 @@ public final class TrainingScreen extends JPanel {
             case RUNNING -> "Training: " + playing;
             case PAUSING -> "Pausing after this generation: " + playing;
             case FAILED -> "Stopped in " + generation + ".";
-            default -> records.isEmpty() ? "Paused before the first generation."
-                    : "Paused after generation " + Look.number(records.size() - 1) + ".";
+            default -> nextGeneration == 0 ? "Paused before the first generation."
+                    : "Paused after generation " + Look.number(nextGeneration - 1) + ".";
         };
     }
 

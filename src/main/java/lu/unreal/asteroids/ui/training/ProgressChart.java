@@ -39,10 +39,13 @@ public final class ProgressChart extends JComponent {
     private static final BasicStroke THIN = new BasicStroke(1);
     private static final BasicStroke LINE = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
+    /** The numbers of the generations. A damaged history can have gaps. */
+    private int[] numbers = new int[64];
     private double[] testScores = new double[64];
     private double[] averages = new double[64];
     private int count;
     private double highest;
+    // These are positions in the arrays.
     private int champion = NONE;
     private int selected = NONE;
     private int pointed = NONE;
@@ -103,7 +106,7 @@ public final class ProgressChart extends JComponent {
         });
     }
 
-    /** Replaces all generations. They start with generation 0. */
+    /** Replaces all generations. They are in the order of their numbers. */
     public void setHistory(List<GenerationRecord> history) {
         count = 0;
         highest = 0;
@@ -117,9 +120,11 @@ public final class ProgressChart extends JComponent {
     /** Adds the next generation. */
     public void add(GenerationRecord record) {
         if (count == testScores.length) {
+            numbers = Arrays.copyOf(numbers, 2 * count);
             testScores = Arrays.copyOf(testScores, 2 * count);
             averages = Arrays.copyOf(averages, 2 * count);
         }
+        numbers[count] = record.generation();
         testScores[count] = record.testScore();
         averages[count] = record.averageFitness();
         highest = Math.max(highest, Math.max(record.testScore(), record.averageFitness()));
@@ -132,7 +137,7 @@ public final class ProgressChart extends JComponent {
 
     /** Marks a generation, without telling the listener. */
     public void setSelected(int generation) {
-        selected = generation;
+        selected = Math.max(NONE, Arrays.binarySearch(numbers, 0, count, generation));
         repaint();
     }
 
@@ -142,11 +147,11 @@ public final class ProgressChart extends JComponent {
     }
 
     int selected() {
-        return selected;
+        return selected == NONE ? NONE : numbers[selected];
     }
 
     int champion() {
-        return champion;
+        return champion == NONE ? NONE : numbers[champion];
     }
 
     void moveSelection(int by) {
@@ -155,20 +160,26 @@ public final class ProgressChart extends JComponent {
         }
     }
 
-    private void choose(int generation) {
-        setSelected(generation);
-        onSelect.accept(generation);
+    private void choose(int position) {
+        selected = position;
+        repaint();
+        onSelect.accept(numbers[position]);
     }
 
-    private void point(int generation) {
-        if (generation != pointed) {
-            pointed = generation;
+    private void point(int position) {
+        if (position != pointed) {
+            pointed = position;
             repaint();
         }
     }
 
+    /** Returns the position of the generation that is nearest to a place on the screen. */
     private int nearest(int x) {
-        return Math.clamp(Math.round(generations(valueAxisWidth()).value(x)), 0, count - 1);
+        double generation = generations(valueAxisWidth()).value(x);
+        int found = Arrays.binarySearch(numbers, 0, count, (int) Math.floor(generation));
+        int before = Math.clamp(found >= 0 ? found : -found - 2, 0, count - 1);
+        int after = Math.min(before + 1, count - 1);
+        return numbers[after] - generation < generation - numbers[before] ? after : before;
     }
 
     double xOf(int generation) {
@@ -189,7 +200,7 @@ public final class ProgressChart extends JComponent {
     }
 
     private ChartScale generations(int left) {
-        return new ChartScale(Math.max(1, count - 1), left, Math.max(left + 1, getWidth() - RIGHT));
+        return new ChartScale(count == 0 ? 1 : Math.max(1, numbers[count - 1]), left, Math.max(left + 1, getWidth() - RIGHT));
     }
 
     private int valueAxisWidth() {
@@ -261,7 +272,7 @@ public final class ProgressChart extends JComponent {
             g.setColor(Look.MUTED);
             g.drawString(text, (float) x.start() - 8 - metrics.stringWidth(text), (float) at + 4);
         }
-        int widest = metrics.stringWidth(Look.number(count)) + 24;
+        int widest = metrics.stringWidth(Look.number(x.highest())) + 24;
         double generations = Math.max(1, ChartScale.step(x.highest(), (int) (x.end() - x.start()) / widest));
         for (int i = 0; i * generations <= x.highest(); i++) {
             paintCentered(g, Look.number(i * generations), x.position(i * generations), y.start() + 16);
@@ -278,40 +289,49 @@ public final class ProgressChart extends JComponent {
         int columns = (int) (x.end() - x.start()) + 1;
         Path2D line = new Path2D.Double();
         g.setColor(color);
-        if (count <= columns) {
+        if (x.highest() < columns) {
             for (int i = 0; i < count; i++) {
-                extend(line, x.position(i), y.position(series[i]));
+                // A line across a gap would show values that nobody knows.
+                extend(line, x.position(numbers[i]), y.position(series[i]), i > 0 && numbers[i] > numbers[i - 1] + 1);
             }
         } else {
             Composite before = g.getComposite();
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.3f));
-            for (int column = 0, i = 0; column < columns; column++) {
+            boolean gap = false;
+            for (int i = 0; i < count; ) {
+                int column = column(numbers[i], columns);
                 double low = Double.POSITIVE_INFINITY;
                 double high = Double.NEGATIVE_INFINITY;
                 double sum = 0;
                 int first = i;
-                for (; i < count && (long) i * columns / count == column; i++) {
+                for (; i < count && column(numbers[i], columns) == column; i++) {
                     low = Math.min(low, series[i]);
                     high = Math.max(high, series[i]);
                     sum += series[i];
                 }
                 double top = y.position(high);
                 g.fillRect((int) x.start() + column, (int) top, 1, Math.max(1, (int) y.position(low) - (int) top));
-                extend(line, x.start() + column + 0.5, y.position(sum / (i - first)));
+                extend(line, x.start() + column + 0.5, y.position(sum / (i - first)), gap);
+                gap = i < count && numbers[i] > numbers[i - 1] + 1;
             }
             g.setComposite(before);
         }
         g.setStroke(LINE);
         g.draw(line);
-        if (count == 1 || (x.end() - x.start()) / (count - 1) >= 14) {
+        if ((x.end() - x.start()) / x.highest() >= 14) {
             for (int i = 0; i < count; i++) {
-                paintDot(g, color, x.position(i), y.position(series[i]));
+                paintDot(g, color, x.position(numbers[i]), y.position(series[i]));
             }
         }
     }
 
-    private static void extend(Path2D line, double x, double y) {
-        if (line.getCurrentPoint() == null) {
+    /** Returns the column of pixels for a generation, if there are more generations than columns. */
+    private int column(int generation, int columns) {
+        return (int) ((long) generation * columns / (numbers[count - 1] + 1L));
+    }
+
+    private static void extend(Path2D line, double x, double y, boolean gap) {
+        if (gap || line.getCurrentPoint() == null) {
             line.moveTo(x, y);
         } else {
             line.lineTo(x, y);
@@ -327,7 +347,7 @@ public final class ProgressChart extends JComponent {
     }
 
     private void paintChampion(Graphics2D g, ChartScale x, ChartScale y) {
-        double centerX = x.position(champion);
+        double centerX = x.position(numbers[champion]);
         double centerY = y.position(testScores[champion]);
         paintStar(g, centerX, centerY, 8);
         String text = Look.number(testScores[champion]);
@@ -342,7 +362,7 @@ public final class ProgressChart extends JComponent {
         for (int i = 0; i < 10; i++) {
             double reach = i % 2 == 0 ? radius : radius * 0.45;
             double angle = Math.PI * i / 5;
-            extend(star, x + reach * Math.sin(angle), y - reach * Math.cos(angle));
+            extend(star, x + reach * Math.sin(angle), y - reach * Math.cos(angle), false);
         }
         star.closePath();
         g.setColor(Look.BACKGROUND);
@@ -356,13 +376,13 @@ public final class ProgressChart extends JComponent {
         if (selected < 0 || selected >= count) {
             return;
         }
-        double at = x.position(selected);
+        double at = x.position(numbers[selected]);
         g.setColor(isFocusOwner() ? Look.TEXT : Look.MUTED);
         g.setStroke(THIN);
         g.draw(new Line2D.Double(at, TOP, at, y.start()));
         paintDot(g, Look.AVERAGE_FITNESS, at, y.position(averages[selected]));
         paintDot(g, Look.TEST_SCORE, at, y.position(testScores[selected]));
-        String text = Look.number(selected);
+        String text = Look.number(numbers[selected]);
         int width = g.getFontMetrics().stringWidth(text) + 12;
         double left = Math.clamp(at - width / 2.0, 0, Math.max(0, getWidth() - width));
         g.setColor(Look.TEXT);
@@ -375,12 +395,12 @@ public final class ProgressChart extends JComponent {
         if (pointed < 0 || pointed >= count) {
             return;
         }
-        double at = x.position(pointed);
+        double at = x.position(numbers[pointed]);
         g.setColor(Look.MUTED);
         g.setStroke(THIN);
         g.draw(new Line2D.Double(at, TOP, at, y.start()));
         FontMetrics metrics = g.getFontMetrics();
-        String title = "Generation " + Look.number(pointed) + (pointed == champion ? ", best so far" : "");
+        String title = "Generation " + Look.number(numbers[pointed]) + (pointed == champion ? ", best so far" : "");
         String test = Look.number(testScores[pointed]);
         String average = Look.number(averages[pointed]);
         int numbers = Math.max(metrics.stringWidth(test), metrics.stringWidth(average));

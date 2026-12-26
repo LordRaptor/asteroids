@@ -12,6 +12,7 @@ import java.awt.Container;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
@@ -88,6 +89,33 @@ class TrainingScreenTest {
         assertEquals("Start", text("startOrPause"));
         click("startOrPause");
         assertEquals("", notice("problem"));
+    }
+
+    @Test
+    void damagedHistoryIsExplainedAndUsable() throws Exception {
+        training.history = List.of(record(3), record(9));
+        training.nextGeneration = 12;
+        training.warnings = List.of("Some players are lost.");
+        create(false);
+        assertEquals("Paused after generation 11.", status());
+        assertTrue(notice("damage").contains("Some players are lost."));
+        click("< Older");
+        onSwingThread(() -> {
+            assertEquals(3, part(ProgressChart.class).selected());
+            assertEquals("Watch generation 3", button("Watch").getText());
+        });
+        click("Watch");
+        click("startOrPause");
+        training.finish(record(12), null);
+        assertTrue(status().startsWith("Training: generation 13"));
+    }
+
+    @Test
+    void lostHistoryIsNotCalledANewRun() throws Exception {
+        training.nextGeneration = 12;
+        create(false);
+        assertEquals("Paused after generation 11.", status());
+        onSwingThread(() -> assertTrue(part(ReplayPanel.class).message().contains("next generation")));
     }
 
     @Test

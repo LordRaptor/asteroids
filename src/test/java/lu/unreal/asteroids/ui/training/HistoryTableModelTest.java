@@ -126,6 +126,23 @@ class HistoryTableModelTest {
     }
 
     @Test
+    void gapsDoNotShiftTheSelection() throws Exception {
+        onSwingThread(() -> {
+            HistoryPanel panel = panel(record(3), record(9));
+            panel.add(record(10));
+            assertEquals(List.of(10, 9, 3), generations(panel));
+            panel.select(9);
+            assertEquals(1, panel.table().getSelectedRow());
+            List<Integer> selected = new ArrayList<>();
+            panel.onSelect(selected::add);
+            panel.table().setRowSelectionInterval(2, 2);
+            assertEquals(List.of(3), selected);
+            panel.select(5);
+            assertEquals(-1, panel.table().getSelectedRow());
+        });
+    }
+
+    @Test
     void thousandsOfGenerationsAreQuick() throws Exception {
         onSwingThread(() -> {
             HistoryPanel panel = new HistoryPanel();

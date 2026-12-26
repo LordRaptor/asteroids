@@ -20,13 +20,14 @@ final class HistoryTableModel extends AbstractTableModel {
     private static final List<String> NAMES = List.of("Gen", "Test score", "Avg fitness", "Network", "");
 
     private final List<GenerationRecord> records = new ArrayList<>();
+    /** The row of the best player so far, or -1. */
     private int champion = -1;
 
-    /** Replaces all generations. They start with generation 0. */
+    /** Replaces all generations. They are in the order of their numbers. */
     void setHistory(List<GenerationRecord> history) {
         records.clear();
         records.addAll(history);
-        champion = GenerationRecord.champion(history).map(GenerationRecord::generation).orElse(-1);
+        champion = GenerationRecord.champion(history).map(best -> row(best.generation())).orElse(-1);
         fireTableDataChanged();
     }
 
@@ -42,6 +43,11 @@ final class HistoryTableModel extends AbstractTableModel {
         if (champion != before && before >= 0) {
             fireTableRowsUpdated(before, before);
         }
+    }
+
+    /** Returns the row of a generation, or a negative number if it is missing. */
+    int row(int generation) {
+        return Generations.position(records, generation);
     }
 
     GenerationRecord record(int row) {
