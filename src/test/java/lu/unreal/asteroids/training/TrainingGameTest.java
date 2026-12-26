@@ -11,6 +11,7 @@ import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
 import lu.unreal.asteroids.world.Controls;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 
 class TrainingGameTest {
@@ -20,7 +21,7 @@ class TrainingGameTest {
     void idlePlayerEndsAtTheLimitWithoutHits() {
         int full = 0;
         for (long seed = 0; seed < 20; seed++) {
-            TrainingGame game = new TrainingGame(seed, IDLE);
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, IDLE);
             finish(game);
             assertTrue(game.world().steps() <= TrainingGame.MAX_STEPS_WITHOUT_HIT);
             if (!game.world().gameOver()) {
@@ -35,7 +36,7 @@ class TrainingGameTest {
     void hittingResetsTheLimit() {
         int longer = 0;
         for (long seed = 0; seed < 20; seed++) {
-            TrainingGame game = new TrainingGame(seed, new SpinAndFirePlayer(), 100_000, 200);
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), 100_000, 200);
             finish(game);
             World world = game.world();
             if (!world.gameOver()) {
@@ -48,7 +49,7 @@ class TrainingGameTest {
 
     @Test
     void neverLongerThanTheLimit() {
-        TrainingGame game = new TrainingGame(1, IDLE, 30, 1_200);
+        TrainingGame game = new TrainingGame(1, Worlds.RULES, IDLE, 30, 1_200);
         finish(game);
         assertEquals(30, game.world().steps());
         assertFalse(game.world().gameOver());
@@ -59,7 +60,7 @@ class TrainingGameTest {
 
     @Test
     void thePlayerHasOneShip() {
-        assertEquals(0, new TrainingGame(1, IDLE).world().extraShips());
+        assertEquals(0, new TrainingGame(1, Worlds.RULES, IDLE).world().extraShips());
     }
 
     @Test
@@ -69,19 +70,19 @@ class TrainingGameTest {
 
     @Test
     void resultDescribesTheGame() {
-        TrainingGame game = new TrainingGame(3, new SpinAndFirePlayer());
+        TrainingGame game = new TrainingGame(3, Worlds.RULES, new SpinAndFirePlayer());
         finish(game);
         World world = game.world();
         assertTrue(world.shotsHit() > 0);
         GameResult expected = new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit());
         assertEquals(expected, game.result());
-        assertEquals(expected, TrainingGame.play(3, new SpinAndFirePlayer(), () -> false));
+        assertEquals(expected, TrainingGame.play(3, Worlds.RULES, new SpinAndFirePlayer(), () -> false));
     }
 
     @Test
     void resetsThePlayer() {
         AtomicInteger resets = new AtomicInteger();
-        new TrainingGame(1, new Player() {
+        new TrainingGame(1, Worlds.RULES, new Player() {
             @Override
             public Controls decide(World world) {
                 return Controls.IDLE;
@@ -102,10 +103,10 @@ class TrainingGameTest {
             decisions.incrementAndGet();
             return Controls.IDLE;
         };
-        assertThrows(CancellationException.class, () -> TrainingGame.play(1, counting, () -> true));
+        assertThrows(CancellationException.class, () -> TrainingGame.play(1, Worlds.RULES, counting, () -> true));
         assertEquals(0, decisions.get());
         assertThrows(CancellationException.class,
-                () -> TrainingGame.play(1, counting, () -> decisions.get() > 0));
+                () -> TrainingGame.play(1, Worlds.RULES, counting, () -> decisions.get() > 0));
         assertTrue(decisions.get() <= 600);
     }
 

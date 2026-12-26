@@ -10,6 +10,23 @@ import org.junit.jupiter.api.Test;
 
 class SeedsTest {
     @Test
+    void evaluationGamesAreNeverPlayedBefore() {
+        Set<Long> seeds = new HashSet<>();
+        for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
+            assertTrue(seeds.add(Seeds.evaluation(game)));
+        }
+        for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+            assertTrue(seeds.add(Seeds.test(game)));
+        }
+        for (int generation = 0; generation < 1000; generation++) {
+            for (int game = 0; game < 5; game++) {
+                assertTrue(seeds.add(Seeds.training(1, generation, game)));
+            }
+        }
+        assertTrue(Seeds.EVALUATION_GAMES >= 50);
+    }
+
+    @Test
     void generationsAndGamesGetDifferentSeeds() {
         Set<Long> seeds = new HashSet<>();
         for (int game = 0; game < Seeds.TEST_GAMES; game++) {

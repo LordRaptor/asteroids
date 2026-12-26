@@ -16,7 +16,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import lu.unreal.asteroids.Asteroids;
+import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -36,7 +39,7 @@ class TrainCommandTest {
         assertEquals(1, RunFolder.list(root).size());
         try (RunFolder run = RunFolder.open(root.resolve("a_b"))) {
             assertEquals(4, run.history().size());
-            assertEquals(new RunSettings("a/b", 7, 10, 1, World.RULES_VERSION, run.settings().created()),
+            assertEquals(new RunSettings("a/b", 7, 10, 1, World.RULES_VERSION, Rules.standard(), run.settings().created()),
                     run.settings());
         }
     }
@@ -83,7 +86,12 @@ class TrainCommandTest {
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
             champion = GenerationRecord.champion(run.history()).orElseThrow();
         }
-        assertTrue(out.contains(String.format(Locale.ROOT, "%.1f", champion.testScore())), out);
+        double points = 0;
+        for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
+            points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES, new BrainPlayer(champion.best()),
+                    () -> false).score();
+        }
+        assertTrue(out.contains(String.format(Locale.ROOT, "%.1f", points / Seeds.EVALUATION_GAMES)), out);
         assertEquals(1, run("--evaluate", "other", "--runs-dir", root.toString()));
         assertTrue(err.contains("no run named"), err);
     }
@@ -152,7 +160,7 @@ class TrainCommandTest {
     }
 
     private static RunSettings settings(String name, long seed) {
-        return new RunSettings(name, seed, 10, 1, World.RULES_VERSION, Instant.now());
+        return new RunSettings(name, seed, 10, 1, World.RULES_VERSION, Worlds.RULES, Instant.now());
     }
 
     private void assertUsage(String... args) {

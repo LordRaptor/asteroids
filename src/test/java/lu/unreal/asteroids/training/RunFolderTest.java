@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
@@ -28,7 +29,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RunFolderTest {
     private static final RunSettings SETTINGS =
-            new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Instant.parse("2026-12-26T10:15:30.123456789Z"));
+            new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
+                    Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
     private Path root;
@@ -342,12 +344,26 @@ class RunFolderTest {
     }
 
     @Test
+    void rulesOfAnotherVersionAreReported() throws IOException {
+        Path folder = createWith(1);
+        Path file = folder.resolve("run.json");
+        String good = Files.readString(file);
+        String older = good.replaceFirst("\"thrust\": *123.456,?", "");
+        assertFalse(older.equals(good));
+        Files.writeString(file, older);
+        assertOpenFailsWithoutChanges(folder, "ship.thrust", "another version of the game");
+        // It must not disappear from the list.
+        assertEquals("first try", RunFolder.list(root).getFirst().name());
+    }
+
+    @Test
     void listsRunsNewestFirst() throws IOException {
         assertEquals(List.of(), RunFolder.list(root.resolve("missing")));
         Path older = createWith(2);
         createTrainer();
         saved.clear();
-        try (RunFolder run = RunFolder.create(root, new RunSettings("second", 1, 4, 3, 7, Instant.EPOCH))) {
+        RunSettings second = new RunSettings("second", 1, 4, 3, 7, Worlds.RULES, Instant.EPOCH);
+        try (RunFolder run = RunFolder.create(root, second)) {
             assertEquals(List.of(), run.history());
         }
         Files.createDirectory(root.resolve("no run"));
@@ -415,7 +431,7 @@ class RunFolderTest {
 
     private String folderFor(String name) throws IOException {
         List<Path> before = folders();
-        RunFolder.create(root, new RunSettings(name, 1, 4, 3, 7, Instant.EPOCH)).close();
+        RunFolder.create(root, new RunSettings(name, 1, 4, 3, 7, Worlds.RULES, Instant.EPOCH)).close();
         List<Path> after = new ArrayList<>(folders());
         after.removeAll(before);
         assertEquals(1, after.size());

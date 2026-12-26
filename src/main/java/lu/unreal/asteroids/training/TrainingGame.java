@@ -3,6 +3,7 @@ package lu.unreal.asteroids.training;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.player.Player;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
 /**
@@ -23,13 +24,13 @@ public final class TrainingGame {
     private final int maxStepsWithoutHit;
 
     /** Starts a game and resets the player. */
-    public TrainingGame(long seed, Player player) {
-        this(seed, player, MAX_STEPS, MAX_STEPS_WITHOUT_HIT);
+    public TrainingGame(long seed, Rules rules, Player player) {
+        this(seed, rules, player, MAX_STEPS, MAX_STEPS_WITHOUT_HIT);
     }
 
     /** Starts a game with other limits, for tests. */
-    TrainingGame(long seed, Player player, int maxSteps, int maxStepsWithoutHit) {
-        world = new World(seed, 0);
+    TrainingGame(long seed, Rules rules, Player player, int maxSteps, int maxStepsWithoutHit) {
+        world = new World(seed, 0, rules);
         this.player = player;
         this.maxSteps = maxSteps;
         this.maxStepsWithoutHit = maxStepsWithoutHit;
@@ -42,8 +43,8 @@ public final class TrainingGame {
      * @param cancelled asked before the game and every 10 seconds of game time
      * @throws CancellationException if the game was cancelled
      */
-    public static GameResult play(long seed, Player player, BooleanSupplier cancelled) {
-        return new TrainingGame(seed, player).play(cancelled);
+    public static GameResult play(long seed, Rules rules, Player player, BooleanSupplier cancelled) {
+        return new TrainingGame(seed, rules, player).play(cancelled);
     }
 
     GameResult play(BooleanSupplier cancelled) {

@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.Trainer;
 
@@ -121,23 +122,33 @@ public final class RunFolder implements AutoCloseable {
     }
 
     private static RunSummary summary(Path folder, FileOperations files) throws IOException {
-        RunSettings settings = readSettings(folder, files);
+        // Without the rules, so that a run whose rules can no longer be read is still in the list.
+        Path file = folder.resolve(SETTINGS);
+        String name;
+        Instant created;
+        try {
+            JsonObject json = parse(readSettingsFile(file, files));
+            name = json.get("name").getAsString();
+            created = Instant.parse(json.get("created").getAsString());
+        } catch (RuntimeException e) {
+            throw new IOException(file + " is damaged: " + e.getMessage(), e);
+        }
         byte[] history = readIfThere(folder.resolve(HISTORY), files);
         int generations = 0;
         for (byte b : history == null ? new byte[0] : history) {
             generations += b == '\n' ? 1 : 0;
         }
-        Instant[] lastSaved = {settings.created()};
-        for (String name : List.of(BACKUP, TRAINER)) {
+        Instant[] lastSaved = {created};
+        for (String trainer : List.of(BACKUP, TRAINER)) {
             retry(files, () -> {
                 try {
-                    lastSaved[0] = Files.getLastModifiedTime(folder.resolve(name)).toInstant();
+                    lastSaved[0] = Files.getLastModifiedTime(folder.resolve(trainer)).toInstant();
                 } catch (NoSuchFileException e) {
                     // Nothing was saved yet.
                 }
             });
         }
-        return new RunSummary(folder, settings.name(), generations, lastSaved[0]);
+        return new RunSummary(folder, name, generations, lastSaved[0]);
     }
 
     /** Creates a run in a new folder, whose name is made from the name of the run. */
@@ -158,6 +169,7 @@ public final class RunFolder implements AutoCloseable {
             json.addProperty("gamesPerPlayer", settings.gamesPerPlayer());
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
+            json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
             Path temporary = folder.resolve(SETTINGS + TEMPORARY);
             retry(files, () -> files.write(temporary, content));
@@ -241,12 +253,17 @@ public final class RunFolder implements AutoCloseable {
         }
     }
 
-    private static RunSettings readSettings(Path folder, FileOperations files) throws IOException {
-        Path file = folder.resolve(SETTINGS);
+    private static byte[] readSettingsFile(Path file, FileOperations files) throws IOException {
         byte[] content = readIfThere(file, files);
         if (content == null) {
             throw new NoSuchFileException(file.toString(), null, "this folder is not a training run");
         }
+        return content;
+    }
+
+    private static RunSettings readSettings(Path folder, FileOperations files) throws IOException {
+        Path file = folder.resolve(SETTINGS);
+        byte[] content = readSettingsFile(file, files);
         int format;
         try {
             JsonObject json = parse(content);
@@ -254,12 +271,25 @@ public final class RunFolder implements AutoCloseable {
             if (format == FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
-                        json.get("rulesVersion").getAsInt(), Instant.parse(json.get("created").getAsString()));
+                        json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
+                        Instant.parse(json.get("created").getAsString()));
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
         throw new IOException(file + " was written by a newer version of the game: format " + format);
+    }
+
+    private static Rules readRules(JsonObject rules, Path file) throws IOException {
+        if (rules == null) {
+            throw new IOException(file + " has no rules. It was written by another version of the game");
+        }
+        try {
+            return Rules.fromJson(rules.toString());
+        } catch (IllegalArgumentException e) {
+            throw new IOException("This version of the game can't read the rules in " + file + ". The run was started "
+                    + "with another version of the game and can only be continued there: " + e.getMessage(), e);
+        }
     }
 
     /**

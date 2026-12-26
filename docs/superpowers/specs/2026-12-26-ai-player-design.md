@@ -223,7 +223,8 @@ that later work does not undo the gains. Speed changes must not change the outco
   threads, and identical results after save and continue.
 - A simple scripted player that spins and holds fire is the yardstick. With default settings and
   at most one hour of training on the owner's machine, an evolved player must reach at least 1.5 times its average score
-  on the test seeds. The measured result is reported either way. **(call)** If evolution settles on spinning and firing, fitness gets an accuracy term.
+  in 100 games that neither training nor the choice of the best player has used. The 10 test games would flatter it,
+  because they choose it. The measured result is reported either way. **(call)** If evolution settles on spinning and firing, fitness gets an accuracy term.
 - The owner can play a full game and watch a run improve.
 
 ## Left to the builder
