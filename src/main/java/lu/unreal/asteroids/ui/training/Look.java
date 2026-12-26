@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.KeyEvent;
 import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.InputMap;
@@ -63,9 +64,9 @@ final class Look {
         return label;
     }
 
-    /** Text of several lines that wraps and can be copied. */
+    /** Text of several lines that wraps. If it can have the focus, typed keys still reach the rest of the window. */
     static JTextArea paragraph(Color color) {
-        JTextArea area = new JTextArea();
+        JTextArea area = new ReadOnlyText();
         area.setEditable(false);
         area.setFocusable(false);
         area.setOpaque(false);
@@ -75,6 +76,15 @@ final class Look {
         area.setForeground(color);
         area.setBorder(null);
         return area;
+    }
+
+    @SuppressWarnings("serial") // never serialized
+    private static final class ReadOnlyText extends JTextArea {
+        /** Swing's text areas use up every typed character, even if they can't be edited. */
+        @Override
+        protected boolean processKeyBinding(KeyStroke key, KeyEvent e, int condition, boolean pressed) {
+            return e.getID() != KeyEvent.KEY_TYPED && super.processKeyBinding(key, e, condition, pressed);
+        }
     }
 
     static JTextField input(String name, String text, int columns) {
