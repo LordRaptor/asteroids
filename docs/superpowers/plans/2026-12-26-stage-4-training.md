@@ -73,7 +73,7 @@ public final class Seeds {
 
 ### Task 2: Run folder
 
-**Files:** Create `training/RunSettings.java`, `training/GenerationRecord.java`, `training/RunFolder.java`, `training/RunSummary.java`, `training/RunLockedException.java`. Test: `RunFolderTest`. Add `com.google.code.gson:gson:2.15.0`.
+**Files:** Create `training/RunSettings.java`, `training/GenerationRecord.java`, `training/RunFolder.java`, `training/RunSummary.java`, `training/RunLockedException.java`, `training/RunVersionException.java`. Test: `RunFolderTest`. Add `com.google.code.gson:gson:2.15.0`.
 
 **Produces:**
 
