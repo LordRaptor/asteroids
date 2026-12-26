@@ -200,6 +200,7 @@ public final class World {
 
 - A shot's path in the step is tested relative to the asteroid's movement. It hits the asteroid it reaches first and is used up. The parts of an asteroid that breaks can be hit from the next step on.
 - Destroying an asteroid adds its points, rolls a pickup at its place, then splits it.
+- The ship is tested where it is after its move, and along its path in the step relative to the asteroid's movement. The path is left out if the shield was still up when the step began.
 - Losing a ship: if extra ships are left, one fewer and a new `Ship` at (640, 450); otherwise the game is over. A new level also places a new ship and removes shots and pickups.
 - Pickup roll from stream `derived(seed, 2)`: below 0.10 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.15 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
 - All tests of position use `Field.delta`, so everything works across edges.
@@ -212,6 +213,7 @@ public final class World {
   - `shotHitsAcrossTheEdge`, `shipCollidesAcrossTheCorner`, `pickupIsTakenAcrossTheEdge`.
   - `fastShotDoesNotSkipTinyAsteroid`: a shot at 1,100 units/s towards a TINY one hits it for 20 different starting offsets.
   - `shipTouchedBetweenItsCornersIsLost`: a TINY asteroid overlapping only a hull edge.
+  - `FastShipTest`: at 800 units/s the ship cannot skip a TINY asteroid, at rest, coming towards it, or across the edge.
   - `shieldBlocksCollisions`, `shieldPickupRestartsShield`, `fourShipsInTotal`.
 - [ ] **Step 2:** `./gradlew test --tests '*WorldTest' --tests '*WorldDeterminismTest'` fails.
 - [ ] **Step 3:** Implement.

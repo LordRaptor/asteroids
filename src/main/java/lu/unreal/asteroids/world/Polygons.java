@@ -58,6 +58,27 @@ final class Polygons {
         return contains(axs, ays, bxs[0], bys[0]) || contains(bxs, bys, axs[0], ays[0]);
     }
 
+    /**
+     * Returns whether a polygon met another one on its way to where it is now. When two polygons first meet, a corner
+     * of one of them reaches an edge of the other, so it is enough to follow the corners.
+     *
+     * @param pathX the way that polygon a has moved, as seen from polygon b
+     */
+    static boolean touchOnPath(double[] axs, double[] ays, double[] bxs, double[] bys, double pathX, double pathY) {
+        for (int i = 0; i < axs.length; i++) {
+            if (!Double.isNaN(firstHit(bxs, bys, axs[i] - pathX, ays[i] - pathY, axs[i], ays[i]))) {
+                return true;
+            }
+        }
+        // Seen from polygon a, the corners of polygon b move the opposite way.
+        for (int i = 0; i < bxs.length; i++) {
+            if (!Double.isNaN(firstHit(axs, ays, bxs[i] + pathX, bys[i] + pathY, bxs[i], bys[i]))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean edgesMeet(double ax, double ay, double bx, double by,
                                      double cx, double cy, double dx, double dy) {
         // Overlapping bounds make the test below right for edges on one line too.

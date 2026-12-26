@@ -97,8 +97,9 @@ public final class World {
         }
         stepShots();
         stepPickups();
+        boolean wasShielded = ship.shielded();
         ship.step(controls);
-        if (!ship.shielded() && shipTouchesAsteroid()) {
+        if (!ship.shielded() && shipTouchesAsteroid(!wasShielded)) {
             loseShip();
             if (gameOver) {
                 return;
@@ -196,25 +197,47 @@ public final class World {
         }
     }
 
-    private boolean shipTouchesAsteroid() {
+    /**
+     * Tests the ship's outline against all asteroids.
+     *
+     * @param wholeStep whether to test the way that the ship and the asteroids took in this step too, not only where
+     *        they are now
+     */
+    private boolean shipTouchesAsteroid(boolean wholeStep) {
         double sin = StrictMath.sin(ship.angle());
         double cos = StrictMath.cos(ship.angle());
         for (Asteroid asteroid : asteroids) {
             double x = Field.deltaX(asteroid.x(), ship.x());
             double y = Field.deltaY(asteroid.y(), ship.y());
+            // The ship's path as seen from the asteroid. It comes from the velocities, not from an earlier position,
+            // so it cannot lead from a lost ship to the new one.
+            double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
+            double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
             double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
-            if (x * x + y * y > reach * reach) {
+            if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
                 continue;
             }
             for (int i = 0; i < hullX.length; i++) {
                 hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
                 hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
             }
-            if (Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())) {
+            if (Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
+                    || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
+                            pathX, pathY)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Returns how close a straight path that ends at (x, y) comes to (0, 0), squared. */
+    private static double squaredDistanceToPath(double x, double y, double pathX, double pathY) {
+        double squaredLength = pathX * pathX + pathY * pathY;
+        double back = squaredLength == 0 ? 0
+                : Math.max(0, Math.min(1, (x * pathX + y * pathY) / squaredLength));
+        double closestX = x - back * pathX;
+        double closestY = y - back * pathY;
+        return closestX * closestX + closestY * closestY;
     }
 
     private void loseShip() {
