@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.LongSupplier;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
@@ -42,8 +43,11 @@ public final class TrainCommand {
     private final Map<String, String> options;
     private final PrintStream out;
     private final PrintStream err;
+    /** The time in nanoseconds. */
+    private final LongSupplier clock;
 
-    private TrainCommand(Map<String, String> options, PrintStream out, PrintStream err) {
+    private TrainCommand(Map<String, String> options, PrintStream out, PrintStream err, LongSupplier clock) {
+        this.clock = clock;
         this.options = options;
         this.out = out;
         this.err = err;
@@ -55,9 +59,13 @@ public final class TrainCommand {
      * @return the exit code: 0 for success, 1 for a failure, 2 for wrong arguments
      */
     public static int run(String[] args, PrintStream out, PrintStream err) {
+        return run(args, out, err, System::nanoTime);
+    }
+
+    static int run(String[] args, PrintStream out, PrintStream err, LongSupplier clock) {
         try {
             Map<String, String> options = parse(args);
-            TrainCommand command = new TrainCommand(options, out, err);
+            TrainCommand command = new TrainCommand(options, out, err, clock);
             return options.containsKey("--train") ? command.train() : command.evaluate();
         } catch (UsageException e) {
             err.println(e.getMessage());
@@ -175,7 +183,7 @@ public final class TrainCommand {
                 err.println("This run was started with other settings, which can't be changed: " + describe(saved));
                 return WRONG_ARGUMENTS;
             }
-            out.println("Continuing after " + run.history().size() + " generations: " + run.folder());
+            out.println("Continuing after " + run.nextGeneration() + " generations: " + run.folder());
         } else {
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
@@ -185,6 +193,7 @@ public final class TrainCommand {
             out.println("New run: " + run.folder());
         }
         out.println(describe(run.settings()) + ", " + threads + " threads");
+        run.warnings().forEach(warning -> err.println("Warning: " + warning));
         warnAboutRules(run.rulesChanged());
         if (run.balanceChanged()) {
             out.println("This run keeps the balance values it was started with. They differ from balance.json.");
@@ -200,7 +209,12 @@ public final class TrainCommand {
         Thread stopper = new Thread(() -> {
             // Ctrl+C. The process ends as soon as this thread does.
             service.close();
-            out.println("Stopped. The run can be continued: " + run.history().size() + " generations are finished.");
+            if (printer.saveFailure == null) {
+                out.println("Stopped. The run can be continued: " + run.nextGeneration()
+                        + " generations are finished.");
+            } else {
+                err.println(describe(printer.saveFailure));
+            }
             out.flush();
         }, "stop-training");
         Runtime.getRuntime().addShutdownHook(stopper);
@@ -216,6 +230,10 @@ public final class TrainCommand {
         } catch (IllegalStateException e) {
             return DONE; // Ctrl+C was pressed, so the process is about to end.
         }
+        if (printer.saveFailure != null) {
+            err.println(describe(printer.saveFailure));
+            return FAILED;
+        }
         if (printer.failure != null) {
             err.println("Training failed: " + printer.failure);
             return FAILED;
@@ -230,8 +248,10 @@ public final class TrainCommand {
         final CountDownLatch done = new CountDownLatch(1);
         volatile TrainingService service;
         volatile Throwable failure;
+        /** Why the last generations could not be saved, known once the service is closed. */
+        volatile Throwable saveFailure;
         private final Optional<Duration> time;
-        private final long start = System.nanoTime();
+        private final long start = clock.getAsLong();
         private long generationsLeft;
         private long generationStart = start;
 
@@ -242,7 +262,7 @@ public final class TrainCommand {
 
         @Override
         public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
-            long now = System.nanoTime();
+            long now = clock.getAsLong();
             generationsLeft--;
             if (generationsLeft == 0 || time.isPresent() && now - start >= time.get().toNanos()) {
                 service.pause();
@@ -256,7 +276,9 @@ public final class TrainCommand {
 
         @Override
         public void stateChanged(TrainingService.State state, Throwable failure) {
-            if (failure != null) {
+            if (state == TrainingService.State.CLOSED) {
+                saveFailure = failure;
+            } else if (failure != null) {
                 this.failure = failure;
             }
             if (state != TrainingService.State.RUNNING) {
@@ -275,6 +297,7 @@ public final class TrainCommand {
         try (RunFolder run = RunFolder.open(folder)) {
             champion = GenerationRecord.champion(run.history());
             settings = run.settings();
+            run.warnings().forEach(warning -> err.println("Warning: " + warning));
         }
         if (champion.isEmpty()) {
             err.println("This run has no finished generation yet: " + folder);
@@ -313,6 +336,11 @@ public final class TrainCommand {
             err.println("Warning: the rules of the game have changed since this run was started. Its players can now "
                     + "play differently than their scores say.");
         }
+    }
+
+    private static String describe(Throwable saveFailure) {
+        return "Stopped. The last generations could not be saved, and will be trained again when the run continues: "
+                + saveFailure;
     }
 
     private static String describe(RunSettings settings) {

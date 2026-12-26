@@ -77,6 +77,60 @@ class TrainingRunTest {
     }
 
     @Test
+    void oneCancelledGameStopsTheOthers() throws IOException {
+        try (TrainingRun run = create("run", 2)) {
+            AtomicInteger questions = new AtomicInteger();
+            assertThrows(CancellationException.class,
+                    () -> run.trainGeneration(() -> questions.incrementAndGet() == 1));
+            assertTrue(questions.get() < 10, "asked " + questions.get() + " times");
+        }
+    }
+
+    @Test
+    void interruptingCancels() throws IOException {
+        try (TrainingRun run = create("run", 2)) {
+            Thread.currentThread().interrupt();
+            assertThrows(CancellationException.class, () -> run.trainGeneration(NEVER));
+            assertTrue(Thread.interrupted());
+            train(run, 1);
+        }
+    }
+
+    @Test
+    void closingEndsTheThreads() throws Exception {
+        String name = "threads of this test";
+        try (TrainingRun run = create(name, 3)) {
+            train(run, 1);
+            assertEquals(3, threadsOf(name));
+        }
+        for (int i = 0; i < 500 && threadsOf(name) > 0; i++) {
+            Thread.sleep(10);
+        }
+        assertEquals(0, threadsOf(name));
+    }
+
+    private static long threadsOf(String run) {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().contains(run)).count();
+    }
+
+    @Test
+    void lostHistoryDoesNotChangeTheResults() throws IOException {
+        List<GenerationRecord> expected = trainWithoutStopping("whole", 4);
+        try (TrainingRun run = create("parts", 4)) {
+            train(run, 3);
+        }
+        Files.delete(root.resolve("parts").resolve("history.jsonl"));
+        try (TrainingRun run = open("parts", 4)) {
+            assertEquals(3, run.nextGeneration());
+            assertEquals(1, run.warnings().size());
+            train(run, 2);
+            assertEquals(expected.subList(3, 5), run.history());
+        }
+        assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    @Test
     void championIsChosenByTestScore() throws IOException {
         List<GenerationRecord> history = trainWithoutStopping("run", 4);
         GenerationRecord any = history.getFirst();

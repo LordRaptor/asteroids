@@ -11,6 +11,8 @@ class TestFiles extends FileOperations {
     volatile int failures;
     /** How many operations work before that. */
     volatile int successesBeforeFailures;
+    /** The name of a file that can never be written. */
+    volatile String unwritable;
     /** The name of a file that can never be read. */
     volatile String unreadable;
     final List<Long> waits = new ArrayList<>();
@@ -34,6 +36,9 @@ class TestFiles extends FileOperations {
     @Override
     void write(Path file, byte[] content) throws IOException {
         check();
+        if (file.getFileName().toString().equals(unwritable)) {
+            throw new IOException("the disk is full");
+        }
         super.write(file, content);
     }
 

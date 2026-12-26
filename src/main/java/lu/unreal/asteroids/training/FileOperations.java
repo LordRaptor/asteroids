@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -12,6 +13,15 @@ import java.nio.file.StandardOpenOption;
 class FileOperations {
     byte[] read(Path file) throws IOException {
         return Files.readAllBytes(file);
+    }
+
+    /** Returns the length of a file, or 0 if it does not exist. */
+    long size(Path file) throws IOException {
+        try {
+            return Files.size(file);
+        } catch (NoSuchFileException e) {
+            return 0;
+        }
     }
 
     /** Creates or overwrites a file, and returns once the content is on the disk. */
@@ -25,10 +35,6 @@ class FileOperations {
     /** Replaces everything from a position on, and returns once the content is on the disk. */
     void writeFrom(Path file, long position, byte[] content) throws IOException {
         try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-            if (channel.size() < position) {
-                throw new IOException(file + " has become shorter: expected at least " + position + " bytes, found "
-                        + channel.size());
-            }
             channel.truncate(position);
             channel.position(position);
             writeAll(channel, content);

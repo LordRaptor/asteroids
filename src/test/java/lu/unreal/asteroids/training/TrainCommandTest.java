@@ -15,12 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import lu.unreal.asteroids.Asteroids;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 class TrainCommandTest {
@@ -155,6 +158,54 @@ class TrainCommandTest {
         assertEquals(1, RunFolder.list(root.resolve("runs")).getFirst().generations());
     }
 
+    @Test
+    @Timeout(60)
+    void stopsWhenTheTimeIsOver() throws IOException {
+        AtomicLong seconds = new AtomicLong();
+        create("run", 7);
+        // The clock is read at the start and after each generation, and is 25 seconds later every time.
+        assertEquals(0, run(() -> seconds.addAndGet(25) * 1_000_000_000L,
+                "--train", "run", "--minutes", "1", "--runs-dir", root.toString()), err);
+        assertEquals(3, RunFolder.list(root).getFirst().generations());
+    }
+
+    @Test
+    void stoppingFromOutsideSavesTheRun() throws Exception {
+        create("run", 7);
+        String output = exitWhileTraining();
+        assertTrue(output.contains("The run can be continued"), output);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertTrue(run.nextGeneration() >= 1);
+            assertEquals(List.of(), run.warnings());
+        }
+    }
+
+    @Test
+    void stoppingSaysWhenNothingCouldBeSaved() throws Exception {
+        create("run", 7);
+        // A folder with the name of the file makes every attempt to save fail.
+        Path obstacle = Files.createDirectory(root.resolve("run").resolve("trainer.json.tmp"));
+        String output = exitWhileTraining();
+        assertFalse(output.contains("The run can be continued"), output);
+        assertTrue(output.contains("could not be saved"), output);
+        Files.delete(obstacle);
+        assertEquals(0, train("run", "--generations", "1"), err);
+    }
+
+    private String exitWhileTraining() throws Exception {
+        Path log = root.resolve("output.txt");
+        Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), ExitWhileTraining.class.getName(), root.toString(),
+                root.resolve("run").toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            assertTrue(process.waitFor(60, TimeUnit.SECONDS));
+        } finally {
+            process.destroyForcibly();
+        }
+        assertEquals(3, process.exitValue());
+        return Files.readString(log);
+    }
+
     private void create(String name, long seed) throws IOException {
         RunFolder.create(root, settings(name, seed)).close();
     }
@@ -177,10 +228,14 @@ class TrainCommandTest {
     }
 
     private int run(String... args) {
+        return run(System::nanoTime, args);
+    }
+
+    private int run(LongSupplier clock, String... args) {
         ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
         ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
         int code = TrainCommand.run(args, new PrintStream(outBytes, true, StandardCharsets.UTF_8),
-                new PrintStream(errBytes, true, StandardCharsets.UTF_8));
+                new PrintStream(errBytes, true, StandardCharsets.UTF_8), clock);
         out = outBytes.toString(StandardCharsets.UTF_8);
         err = errBytes.toString(StandardCharsets.UTF_8);
         return code;

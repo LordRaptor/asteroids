@@ -10,12 +10,31 @@ import java.util.concurrent.atomic.AtomicInteger;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
 import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 
 class TrainingGameTest {
     private static final Player IDLE = world -> Controls.IDLE;
+
+    @Test
+    void gamesLastAtMostThreeMinutes() {
+        // The ship cannot be lost, and there is always something to hit.
+        Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600", "asteroids.large.hitPoints = 1000000");
+        TrainingGame game = new TrainingGame(1, rules, new SpinAndFirePlayer());
+        finish(game);
+        assertFalse(game.world().gameOver());
+        assertEquals(180, game.world().seconds(), 1e-6);
+    }
+
+    @Test
+    void gamesEndTwentySecondsAfterTheLastHit() {
+        Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600");
+        TrainingGame game = new TrainingGame(1, rules, IDLE);
+        finish(game);
+        assertEquals(20, game.world().seconds(), 1e-6);
+    }
 
     @Test
     void idlePlayerEndsAtTheLimitWithoutHits() {
