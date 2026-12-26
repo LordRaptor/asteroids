@@ -8,6 +8,7 @@ import java.awt.image.BufferedImage;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.omnius.genome.Activation;
@@ -81,6 +82,13 @@ final class Records {
             case Exception e -> throw e;
             case Error e -> throw e;
             default -> throw new AssertionError(failure[0]);
+        }
+    }
+
+    /** Waits, away from Swing's thread. The time limit is that of the test. */
+    static void await(Callable<Boolean> condition) throws Exception {
+        while (!condition.call()) {
+            Thread.sleep(5);
         }
     }
 

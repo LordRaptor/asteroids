@@ -63,6 +63,8 @@ public final class ReplayPanel extends JPanel {
         this.choice = choice;
         this.rules = rules;
         this.networkView = networkView;
+        title.setName("title");
+        subtitle.setName("subtitle");
         networkView.setInputLabels(Senses.INPUT_LABELS);
         networkView.setOutputLabels(Senses.OUTPUT_LABELS);
         setBackground(Color.BLACK);

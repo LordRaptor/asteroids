@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.ui.training;
 
+import static lu.unreal.asteroids.ui.training.Records.find;
 import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
 import static lu.unreal.asteroids.ui.training.Records.record;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import javax.swing.JLabel;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.training.GameResult;
 import lu.unreal.asteroids.training.GenerationRecord;
@@ -69,6 +71,20 @@ class ReplayPanelTest {
             tick(panel, 10);
             assertNotEquals(first, panel.game().orElseThrow());
             assertEquals(2, choice.current().orElseThrow().record().generation());
+        });
+    }
+
+    @Test
+    void captionTellsLiveAndTestGamesApart() throws Exception {
+        onSwingThread(() -> {
+            ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
+            ReplayPanel panel = new ReplayPanel(choice, RULES, new GenomeView());
+            assertEquals("Generation 1", find(panel, JLabel.class, "title").getText());
+            assertTrue(find(panel, JLabel.class, "subtitle").getText().startsWith("Live"));
+            choice.older();
+            panel.choiceChanged();
+            assertEquals("Generation 0", find(panel, JLabel.class, "title").getText());
+            assertTrue(find(panel, JLabel.class, "subtitle").getText().startsWith("Test game"));
         });
     }
 
