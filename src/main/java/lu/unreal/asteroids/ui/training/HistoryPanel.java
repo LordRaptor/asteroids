@@ -34,6 +34,8 @@ public final class HistoryPanel extends JPanel {
     private Consumer<GenerationRecord> onWatch = _ -> { };
     /** The selected generation, or -1. */
     private int selected = -1;
+    /** Where a single or double click began, or {@code null} if that was below the list. */
+    private GenerationRecord clicked;
     /** Whether the selection changes without the user. */
     private boolean adjusting;
 
@@ -56,10 +58,21 @@ public final class HistoryPanel extends JPanel {
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                int row = table.rowAtPoint(e.getPoint());
+                if (e.getButton() != MouseEvent.BUTTON1) {
+                    return;
+                }
+                if (e.getClickCount() == 1) {
+                    int row = table.rowAtPoint(e.getPoint());
+                    clicked = row < 0 ? null : model.record(table.convertRowIndexToModel(row));
+                } else if (clicked != null) {
+                    // A new generation can have moved the rows since the first click, and Swing has already selected
+                    // the one that is there now.
+                    int row = table.convertRowIndexToView(model.row(clicked.generation()));
+                    table.setRowSelectionInterval(row, row);
+                }
                 int clicks = table.columnAtPoint(e.getPoint()) == HistoryTableModel.WATCH ? 1 : 2;
-                if (row >= 0 && e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == clicks) {
-                    onWatch.accept(model.record(table.convertRowIndexToModel(row)));
+                if (clicked != null && e.getClickCount() == clicks) {
+                    onWatch.accept(clicked);
                 }
             }
         });
@@ -80,6 +93,7 @@ public final class HistoryPanel extends JPanel {
         adjusting = true;
         model.setHistory(history);
         selected = -1;
+        clicked = null;
         adjusting = false;
     }
 

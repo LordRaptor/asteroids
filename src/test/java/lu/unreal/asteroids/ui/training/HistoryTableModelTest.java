@@ -127,6 +127,24 @@ class HistoryTableModelTest {
     }
 
     @Test
+    void generationDuringADoubleClickDoesNotChangeWhatIsWatched() throws Exception {
+        onSwingThread(() -> {
+            for (int column : new int[] {HistoryTableModel.TEST_SCORE, HistoryTableModel.WATCH}) {
+                HistoryPanel panel = panel(record(0), record(1), record(2));
+                List<Integer> watched = new ArrayList<>();
+                panel.onWatch(record -> watched.add(record.generation()));
+                Records.paint(panel, 440, 300);
+                click(panel.table(), 1, column, 1);
+                panel.add(record(3));
+                click(panel.table(), 1, column, 2);
+                assertEquals(List.of(1), watched);
+                assertEquals(1, panel.selected());
+                assertEquals(2, panel.table().getSelectedRow());
+            }
+        });
+    }
+
+    @Test
     void gapsDoNotShiftTheSelection() throws Exception {
         onSwingThread(() -> {
             HistoryPanel panel = panel(record(3), record(9));
