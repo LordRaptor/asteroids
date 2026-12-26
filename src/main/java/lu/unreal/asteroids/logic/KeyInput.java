@@ -8,7 +8,7 @@ import java.util.Map;
 import lu.unreal.asteroids.engine.RenderWindow;
 import lu.unreal.asteroids.objects.game.BasicShip.Rotation;
 
-public class KeyInput implements KeyListener {
+public final class KeyInput implements KeyListener {
   private final GameLoop loop;
   private final RenderWindow frame;
 

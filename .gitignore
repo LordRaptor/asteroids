@@ -1,4 +1,14 @@
+# Gradle
+.gradle/
+build/
+
+# Node (release tooling only)
+node_modules/
+
+# Maven output of older checkouts
 target/
+
+# IDEs and tools
 *.iml
 .idea/
 /.env

@@ -1,0 +1,55 @@
+plugins {
+    id 'application'
+}
+
+group = 'lu.unreal'
+
+repositories {
+    mavenCentral()
+    // A local omnius checkout replaces the published release, see settings.gradle.
+    if (!providers.gradleProperty('localOmnius').orNull) {
+        maven {
+            url = 'https://maven.pkg.github.com/LordRaptor/omnius'
+            content {
+                includeGroup 'lu.unreal'
+            }
+            credentials {
+                username = 'LordRaptor'
+                password = providers.environmentVariable('PACKAGES_TOKEN')
+                        .orElse(providers.gradleProperty('packagesToken'))
+                        .getOrElse('')
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation "lu.unreal:omnius-core:$omniusVersion"
+    implementation "lu.unreal:omnius-viewer:$omniusVersion"
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+application {
+    mainClass = 'lu.unreal.asteroids.Asteroids'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    // Test classes run side by side, one thread per core; the tests within a class run one after another.
+    systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+    systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
+    systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
+}

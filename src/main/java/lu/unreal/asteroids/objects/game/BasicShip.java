@@ -12,7 +12,7 @@ import lu.unreal.asteroids.objects.interfaces.Projectile;
 import lu.unreal.asteroids.objects.interfaces.Ship;
 import lu.unreal.asteroids.objects.interfaces.Weapon;
 
-public class BasicShip extends AbstractGameObject implements Ship {
+public final class BasicShip extends AbstractGameObject implements Ship {
   public enum Rotation {
     LEFT, RIGHT, NONE;
   }

@@ -16,16 +16,16 @@ import javax.swing.JFrame;
 import lu.unreal.asteroids.engine.comparator.RenderObjectComparator;
 import lu.unreal.asteroids.engine.interfaces.RenderObject;
 
-public class RenderWindow extends JFrame {
+public final class RenderWindow extends JFrame {
 
   private static final long serialVersionUID = -1384578365529999713L;
 
   private static final RenderObjectComparator comparator = new RenderObjectComparator();
 
-  private final List<RenderObject> renderObjects;
+  private final transient List<RenderObject> renderObjects;
   private volatile boolean renderObjectsDirty;
 
-  private volatile BufferedImage[] buffers;
+  private transient volatile BufferedImage[] buffers;
   private volatile int bufferIndex;
   boolean debug;
   double frameTime;

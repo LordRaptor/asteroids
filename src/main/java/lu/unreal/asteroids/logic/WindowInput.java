@@ -5,7 +5,7 @@ import java.awt.event.WindowListener;
 
 import lu.unreal.asteroids.engine.RenderWindow;
 
-public class WindowInput implements WindowListener {
+public final class WindowInput implements WindowListener {
   private final GameLoop loop;
   private final RenderWindow frame;
 
