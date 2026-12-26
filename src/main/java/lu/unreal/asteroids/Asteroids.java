@@ -1,36 +1,31 @@
 package lu.unreal.asteroids;
 
-import lu.unreal.asteroids.engine.RenderWindow;
-import lu.unreal.asteroids.logic.GameLoop;
-import lu.unreal.asteroids.logic.KeyInput;
-import lu.unreal.asteroids.logic.WindowInput;
+import java.awt.EventQueue;
+import lu.unreal.asteroids.ui.GameWindow;
 
-public class Asteroids {
-  RenderWindow frame;
-  GameLoop loop;
-
-  public Asteroids(int width, int height) {
-
-    frame = new RenderWindow(2, false, width, height);
-    frame.setShowFPS(true);
-    loop = new GameLoop(frame);
-    new KeyInput(loop, frame);
-    new WindowInput(loop, frame);
-
-    loop.start();
-
-  }
-
-  public static void main(String[] args) {
-    if (args.length == 1 && args[0].matches("\\d+x\\d+")) {
-      String[] parts = args[0].split("x");
-      int width = Integer.parseInt(parts[0]);
-      int height = Integer.parseInt(parts[1]);
-      new Asteroids(width, height);
-    } else {
-      new Asteroids(1280, 900);
+/** Starts the game. */
+public final class Asteroids {
+    private Asteroids() {
     }
 
-  }
+    /**
+     * Opens the window with the start menu.
+     *
+     * @param args optionally the size of the window, such as {@code 1024x768}
+     */
+    public static void main(String[] args) {
+        if (args.length == 1 && args[0].matches("\\d{1,5}x\\d{1,5}")) {
+            String[] parts = args[0].split("x");
+            open(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+        } else {
+            if (args.length > 0) {
+                System.err.println("Usage: asteroids [WIDTHxHEIGHT]. Using the default size.");
+            }
+            open(1280, 900);
+        }
+    }
 
+    private static void open(int width, int height) {
+        EventQueue.invokeLater(() -> new GameWindow(width, height).setVisible(true));
+    }
 }
