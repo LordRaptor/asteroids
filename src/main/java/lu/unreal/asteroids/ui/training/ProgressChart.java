@@ -17,6 +17,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -28,7 +29,8 @@ import lu.unreal.asteroids.training.GenerationRecord;
 /**
  * Shows the test score and the average fitness of every generation. Pointing at it shows the values of a generation,
  * and a click or the Left and Right keys select one. With more generations than pixels, a line shows the average of
- * each column of pixels, and a pale band its lowest to highest value.
+ * each column of pixels, and a pale band its lowest to highest value. A generation between two gaps in the history is a
+ * dot.
  */
 @SuppressWarnings("serial") // never serialized
 public final class ProgressChart extends JComponent {
@@ -186,6 +188,10 @@ public final class ProgressChart extends JComponent {
         return generations(valueAxisWidth()).position(generation);
     }
 
+    double yOf(double value) {
+        return values().position(value);
+    }
+
     // Painting
 
     private ChartScale values() {
@@ -287,12 +293,12 @@ public final class ProgressChart extends JComponent {
 
     private void paintSeries(Graphics2D g, double[] series, Color color, ChartScale x, ChartScale y) {
         int columns = (int) (x.end() - x.start()) + 1;
-        Path2D line = new Path2D.Double();
+        Line line = new Line();
         g.setColor(color);
         if (x.highest() < columns) {
             for (int i = 0; i < count; i++) {
                 // A line across a gap would show values that nobody knows.
-                extend(line, x.position(numbers[i]), y.position(series[i]), i > 0 && numbers[i] > numbers[i - 1] + 1);
+                line.add(x.position(numbers[i]), y.position(series[i]), i > 0 && numbers[i] > numbers[i - 1] + 1);
             }
         } else {
             Composite before = g.getComposite();
@@ -311,13 +317,12 @@ public final class ProgressChart extends JComponent {
                 }
                 double top = y.position(high);
                 g.fillRect((int) x.start() + column, (int) top, 1, Math.max(1, (int) y.position(low) - (int) top));
-                extend(line, x.start() + column + 0.5, y.position(sum / (i - first)), gap);
+                line.add(x.start() + column + 0.5, y.position(sum / (i - first)), gap);
                 gap = i < count && numbers[i] > numbers[i - 1] + 1;
             }
             g.setComposite(before);
         }
-        g.setStroke(LINE);
-        g.draw(line);
+        line.paint(g);
         if ((x.end() - x.start()) / x.highest() >= 14) {
             for (int i = 0; i < count; i++) {
                 paintDot(g, color, x.position(numbers[i]), y.position(series[i]));
@@ -330,11 +335,38 @@ public final class ProgressChart extends JComponent {
         return (int) ((long) generation * columns / (numbers[count - 1] + 1L));
     }
 
-    private static void extend(Path2D line, double x, double y, boolean gap) {
-        if (gap || line.getCurrentPoint() == null) {
-            line.moveTo(x, y);
-        } else {
-            line.lineTo(x, y);
+    /** A line with gaps. A point between two gaps becomes a dot, because it has no line to be seen by. */
+    private static final class Line {
+        private final Path2D path = new Path2D.Double();
+        private final Path2D dots = new Path2D.Double(Path2D.WIND_NON_ZERO);
+        /** The number of points since the last gap. */
+        private int points;
+
+        void add(double x, double y, boolean gap) {
+            if (gap) {
+                endPart();
+            }
+            if (points == 0) {
+                path.moveTo(x, y);
+            } else {
+                path.lineTo(x, y);
+            }
+            points++;
+        }
+
+        private void endPart() {
+            if (points == 1) {
+                Point2D alone = path.getCurrentPoint();
+                dots.append(new Ellipse2D.Double(alone.getX() - 3, alone.getY() - 3, 6, 6), false);
+            }
+            points = 0;
+        }
+
+        void paint(Graphics2D g) {
+            endPart();
+            g.setStroke(LINE);
+            g.draw(path);
+            g.fill(dots);
         }
     }
 
@@ -362,7 +394,13 @@ public final class ProgressChart extends JComponent {
         for (int i = 0; i < 10; i++) {
             double reach = i % 2 == 0 ? radius : radius * 0.45;
             double angle = Math.PI * i / 5;
-            extend(star, x + reach * Math.sin(angle), y - reach * Math.cos(angle), false);
+            double cornerX = x + reach * Math.sin(angle);
+            double cornerY = y - reach * Math.cos(angle);
+            if (i == 0) {
+                star.moveTo(cornerX, cornerY);
+            } else {
+                star.lineTo(cornerX, cornerY);
+            }
         }
         star.closePath();
         g.setColor(Look.BACKGROUND);

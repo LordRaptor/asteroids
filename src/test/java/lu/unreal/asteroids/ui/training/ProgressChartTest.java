@@ -4,12 +4,18 @@ import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
 import static lu.unreal.asteroids.ui.training.Records.record;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
+import lu.unreal.asteroids.training.GenerationRecord;
 import org.junit.jupiter.api.Test;
 
 class ProgressChartTest {
@@ -139,6 +145,102 @@ class ProgressChartTest {
             }
             assertTrue(best < 100_000_000, best / 1e6 + " ms");
         });
+    }
+
+    @Test
+    void linesShowTheirOwnValues() throws Exception {
+        onSwingThread(() -> {
+            ProgressChart chart = new ProgressChart();
+            List<GenerationRecord> history = new ArrayList<>();
+            for (int i = 0; i < 100; i++) {
+                history.add(record(i, 900, 300));
+            }
+            chart.setHistory(history);
+            BufferedImage image = Records.paint(chart, 500, 300);
+            int x = (int) chart.xOf(50);
+            assertEquals(Look.TEST_SCORE.getRGB(), image.getRGB(x, (int) chart.yOf(900)));
+            assertEquals(Look.AVERAGE_FITNESS.getRGB(), image.getRGB(x, (int) chart.yOf(300)));
+        });
+    }
+
+    @Test
+    void columnsOfSeveralGenerationsShowTheirAverage() throws Exception {
+        onSwingThread(() -> {
+            ProgressChart chart = new ProgressChart();
+            List<GenerationRecord> history = new ArrayList<>();
+            for (int i = 0; i < 100_000; i++) {
+                history.add(record(i, i % 2 * 1000, 0));
+            }
+            chart.setHistory(history);
+            BufferedImage image = Records.paint(chart, 500, 300);
+            int x = (int) chart.xOf(50_000);
+            // The columns differ a little in their number of generations, so the line is not quite straight.
+            int y = (int) chart.yOf(500);
+            assertTrue(IntStream.rangeClosed(y - 2, y + 2).anyMatch(at -> image.getRGB(x, at) == Look.TEST_SCORE.getRGB()));
+            for (int value : new int[] {200, 800}) {
+                int band = image.getRGB(x, (int) chart.yOf(value));
+                assertNotEquals(Look.TEST_SCORE.getRGB(), band, "line at " + value);
+                assertNotEquals(Look.BACKGROUND.getRGB(), band, "no band at " + value);
+            }
+        });
+    }
+
+    @Test
+    void nothingIsDrawnAcrossAGap() throws Exception {
+        onSwingThread(() -> {
+            for (int generations : new int[] {200, 20_000}) {
+                ProgressChart chart = chartWithout(generations, generations / 4, generations / 2);
+                BufferedImage image = Records.paint(chart, 500, 300);
+                int y = (int) chart.yOf(500);
+                assertEquals(Look.TEST_SCORE.getRGB(), image.getRGB((int) chart.xOf(generations / 8), y));
+                assertEquals(Look.TEST_SCORE.getRGB(), image.getRGB((int) chart.xOf(generations * 3 / 4), y));
+                for (int x = (int) chart.xOf(generations / 4) + 4; x < (int) chart.xOf(generations / 2) - 4; x++) {
+                    assertFalse(isBlue(image.getRGB(x, y)), generations + " generations, x = " + x);
+                }
+            }
+        });
+    }
+
+    @Test
+    void generationBetweenTwoGapsIsADot() throws Exception {
+        onSwingThread(() -> {
+            for (int generations : new int[] {200, 20_000}) {
+                ProgressChart chart = new ProgressChart();
+                List<GenerationRecord> history = new ArrayList<>();
+                for (int i = 0; i < generations; i++) {
+                    // One in the middle and the newest one stand alone.
+                    if (i < generations / 4 || i == generations / 2 || i == generations - 1) {
+                        history.add(record(i, i == 0 ? 1000 : 500, 250));
+                    }
+                }
+                chart.setHistory(history);
+                BufferedImage image = Records.paint(chart, 500, 300);
+                for (int alone : new int[] {generations / 2, generations - 1}) {
+                    int x = (int) chart.xOf(alone);
+                    assertEquals(Look.TEST_SCORE.getRGB(), image.getRGB(x, (int) chart.yOf(500)), "generation " + alone);
+                    assertEquals(Look.AVERAGE_FITNESS.getRGB(), image.getRGB(x, (int) chart.yOf(250)),
+                            "generation " + alone);
+                }
+            }
+        });
+    }
+
+    /** All test scores are 500, except for the highest one. */
+    private static ProgressChart chartWithout(int generations, int from, int to) {
+        ProgressChart chart = new ProgressChart();
+        List<GenerationRecord> history = new ArrayList<>();
+        for (int i = 0; i < generations; i++) {
+            if (i < from || i >= to) {
+                history.add(record(i, i == 0 ? 1000 : 500, 0));
+            }
+        }
+        chart.setHistory(history);
+        return chart;
+    }
+
+    private static boolean isBlue(int rgb) {
+        Color color = new Color(rgb);
+        return color.getBlue() > color.getRed() + 40;
     }
 
     private static int[] pixels(ProgressChart chart) {
