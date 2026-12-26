@@ -102,7 +102,7 @@ public final class RunListPanel extends Form {
         }
         if (!listing.unreadable.isEmpty()) {
             say("Not in the list, because the settings can't be read: " + String.join(", ", listing.unreadable)
-                    + ". The files are damaged, in use, or from a newer version of the game.", true);
+                    + ". The files are damaged, in use, or from another version of the game.", true);
         } else if (listing.runs.isEmpty()) {
             say("There are no saved trainings yet. Go back and choose \u201cNew training\u201d to start one.", false);
         } else {

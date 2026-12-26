@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -87,8 +88,8 @@ class FastShipTest {
 
     /** An unshielded ship at the given place that flies down at full speed and points sideways. */
     private static Ship fastShip(double x, double y) {
-        Ship trial = fly(new Ship(x, y));
-        Ship ship = fly(new Ship(x - Field.deltaX(x, trial.x()), y - Field.deltaY(y, trial.y())));
+        Ship trial = fly(new Ship(RULES, x, y));
+        Ship ship = fly(new Ship(RULES, x - Field.deltaX(x, trial.x()), y - Field.deltaY(y, trial.y())));
         assertEquals(x, ship.x(), 1e-6);
         assertEquals(y, ship.y(), 1e-6);
         assertEquals(800, ship.velocityY(), 1e-6);

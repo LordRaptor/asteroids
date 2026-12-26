@@ -16,6 +16,7 @@ import javax.swing.JTextArea;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -78,7 +79,7 @@ class RunListPanelTest {
     }
 
     private TrainingRun create(String name) throws IOException {
-        return TrainingRun.create(root, new RunSettings(name, 1, 4, 1, World.RULES_VERSION, Instant.now()), 2);
+        return TrainingRun.create(root, new RunSettings(name, 1, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
     }
 
     private void show(Path folder) throws Exception {

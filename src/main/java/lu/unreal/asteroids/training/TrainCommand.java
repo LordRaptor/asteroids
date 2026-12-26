@@ -18,6 +18,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
 /** Trains and evaluates players from the command line, without a window. */
@@ -180,11 +181,14 @@ public final class TrainCommand {
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
                     games.orElse((long) RunSettings.DEFAULT_GAMES_PER_PLAYER).intValue(),
-                    World.RULES_VERSION, Instant.now()), threads);
+                    World.RULES_VERSION, Rules.standard(), Instant.now()), threads);
             out.println("New run: " + run.folder());
         }
         out.println(describe(run.settings()) + ", " + threads + " threads");
         warnAboutRules(run.rulesChanged());
+        if (run.balanceChanged()) {
+            out.println("This run keeps the balance values it was started with. They differ from balance.json.");
+        }
         return train(run, generations, time);
     }
 
@@ -277,9 +281,9 @@ public final class TrainCommand {
             return FAILED;
         }
         warnAboutRules(settings.rulesVersion() != World.RULES_VERSION);
-        Evaluation evolved = Evaluation.of(new BrainPlayer(champion.get().best()));
-        Evaluation scripted = Evaluation.of(new SpinAndFirePlayer());
-        out.println("Average of " + Seeds.TEST_GAMES + " test games");
+        Evaluation evolved = Evaluation.of(settings.rules(), new BrainPlayer(champion.get().best()));
+        Evaluation scripted = Evaluation.of(settings.rules(), new SpinAndFirePlayer());
+        out.println("Average of " + Seeds.EVALUATION_GAMES + " games that training has never used");
         out.println(format("%-24s  %8s  %8s", "", "Score", "Hit rate"));
         out.println(format("%-24s  %8.1f  %7.1f%%", "Best, from generation " + champion.get().generation(),
                 evolved.score, 100 * evolved.hitRate));
@@ -290,17 +294,17 @@ public final class TrainCommand {
     }
 
     private record Evaluation(double score, double hitRate) {
-        static Evaluation of(Player player) {
+        static Evaluation of(Rules rules, Player player) {
             double score = 0;
             long fired = 0;
             long hit = 0;
-            for (int game = 0; game < Seeds.TEST_GAMES; game++) {
-                GameResult result = TrainingGame.play(Seeds.test(game), player, () -> false);
+            for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
+                GameResult result = TrainingGame.play(Seeds.evaluation(game), rules, player, () -> false);
                 score += result.score();
                 fired += result.shotsFired();
                 hit += result.shotsHit();
             }
-            return new Evaluation(score / Seeds.TEST_GAMES, fired == 0 ? 0 : (double) hit / fired);
+            return new Evaluation(score / Seeds.EVALUATION_GAMES, fired == 0 ? 0 : (double) hit / fired);
         }
     }
 

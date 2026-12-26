@@ -15,6 +15,7 @@ import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.training.NewTrainingPanel;
 import lu.unreal.asteroids.ui.training.RunListPanel;
 import lu.unreal.asteroids.ui.training.TrainingScreen;
+import lu.unreal.asteroids.world.Rules;
 
 /** The window of the game. It shows one screen at a time. Closing it ends the program. */
 @SuppressWarnings("serial") // never serialized
@@ -67,7 +68,7 @@ public final class GameWindow extends JFrame {
 
     /** Goes to the start menu. */
     public void showMenu() {
-        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu)),
+        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu, Rules.standard())),
                 () -> showScreen(new NewTrainingPanel(runs, run -> showTraining(run, true), this::showMenu)),
                 () -> showScreen(new RunListPanel(runs, run -> showTraining(run, false), this::showMenu)),
                 this::dispose));

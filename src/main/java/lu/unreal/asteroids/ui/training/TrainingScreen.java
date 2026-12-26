@@ -54,6 +54,7 @@ public final class TrainingScreen extends JPanel {
     private final JButton watch = Look.button("Watch", this::watchSelected);
 
     private final JTextArea rules = notice("rules", Look.WARNING);
+    private final JTextArea balance = notice("balance", Look.MUTED);
     private final JTextArea problem = notice("problem", Look.ERROR);
     private final JLabel status = Look.label(" ", Font.PLAIN, 14, Look.TEXT);
     private final ProgressLine progressLine = new ProgressLine();
@@ -90,7 +91,7 @@ public final class TrainingScreen extends JPanel {
         choice = new ReplayChoice(training.settings().seed(), records);
         network.setBackground(Look.BACKGROUND);
         network.setForeground(Look.TEXT);
-        replay = new ReplayPanel(choice, network);
+        replay = new ReplayPanel(choice, training.settings().rules(), network);
         chart.setHistory(records);
         history.setHistory(records);
         chart.onSelect(this::select);
@@ -104,6 +105,10 @@ public final class TrainingScreen extends JPanel {
         if (training.rulesChanged()) {
             show(rules, "The rules of the game have changed since this run was started. You can go on, but replays of"
                     + " its players can differ from the games they were trained in.");
+        }
+        if (training.balanceChanged()) {
+            show(balance, "This run keeps the balance values it was started with. A normal game now uses others, from"
+                    + " balance.json.");
         }
         if (start) {
             training.start();
@@ -169,7 +174,7 @@ public final class TrainingScreen extends JPanel {
         left.add(latest);
         buttons.add(left, BorderLayout.WEST);
         buttons.add(menu, BorderLayout.EAST);
-        for (JComponent part : List.of(progressLine, rules, problem, statusRow, buttons)) {
+        for (JComponent part : List.of(progressLine, rules, balance, problem, statusRow, buttons)) {
             footer.add(part);
         }
         return footer;

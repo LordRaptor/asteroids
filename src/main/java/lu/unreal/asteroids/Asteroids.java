@@ -4,6 +4,7 @@ import java.awt.EventQueue;
 import java.util.Arrays;
 import lu.unreal.asteroids.training.TrainCommand;
 import lu.unreal.asteroids.ui.GameWindow;
+import lu.unreal.asteroids.world.Rules;
 
 /** Starts the game, or training without a window. */
 public final class Asteroids {
@@ -17,6 +18,13 @@ public final class Asteroids {
      *        folder with the training runs after {@code --runs-dir}
      */
     public static void main(String[] args) {
+        try {
+            Rules.standard();
+        } catch (ExceptionInInitializerError e) {
+            // A wrong balance value must be noticed here, not when a game starts.
+            System.err.println(e.getCause().getMessage());
+            System.exit(1);
+        }
         WindowOptions options = WindowOptions.parse(args).orElse(null);
         if (options != null) {
             EventQueue.invokeLater(() -> new GameWindow(options.width(), options.height(), options.runs())

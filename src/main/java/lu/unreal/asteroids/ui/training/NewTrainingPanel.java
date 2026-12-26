@@ -19,6 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
 /** Asks for the settings of a new run and creates it. */
@@ -121,7 +122,7 @@ public final class NewTrainingPanel extends Form {
 
     private static RunSettings settings(String name, long seed, long population, long games) {
         return new RunSettings(name, seed, Math.clamp(population, Integer.MIN_VALUE, Integer.MAX_VALUE),
-                Math.clamp(games, Integer.MIN_VALUE, Integer.MAX_VALUE), World.RULES_VERSION, Instant.now());
+                Math.clamp(games, Integer.MIN_VALUE, Integer.MAX_VALUE), World.RULES_VERSION, Rules.standard(), Instant.now());
     }
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */

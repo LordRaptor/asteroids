@@ -21,6 +21,7 @@ import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,6 +97,10 @@ class TrainingScreenTest {
         training.rulesChanged = true;
         create(false);
         assertTrue(notice("rules").contains("rules"));
+        assertEquals("", notice("balance"));
+        training.balanceChanged = true;
+        create(false);
+        assertTrue(notice("balance").contains("balance.json"));
     }
 
     @Test
@@ -154,7 +159,7 @@ class TrainingScreenTest {
     @Test
     void closingDuringAGenerationReturnsQuickly(@TempDir Path root) throws Exception {
         TrainingRun run = TrainingRun.create(root,
-                new RunSettings("run", 42, 500, 20, World.RULES_VERSION, Instant.now()), 4);
+                new RunSettings("run", 42, 500, 20, World.RULES_VERSION, Worlds.RULES, Instant.now()), 4);
         onSwingThread(() -> screen = new TrainingScreen(run, true, menus::incrementAndGet));
         await(() -> {
             update();
@@ -171,7 +176,7 @@ class TrainingScreenTest {
     @Test
     void trainingDoesNotWaitForTheScreen(@TempDir Path root) throws Exception {
         TrainingRun run = TrainingRun.create(root,
-                new RunSettings("run", 42, 4, 1, World.RULES_VERSION, Instant.now()), 2);
+                new RunSettings("run", 42, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
         onSwingThread(() -> {
             screen = new TrainingScreen(run, true, menus::incrementAndGet);
             await(() -> run.history().size() >= 3);

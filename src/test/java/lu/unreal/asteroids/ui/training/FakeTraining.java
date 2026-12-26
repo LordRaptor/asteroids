@@ -10,6 +10,7 @@ import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 
 /** A training that only does what a test says. */
 final class FakeTraining implements Training {
@@ -18,6 +19,7 @@ final class FakeTraining implements Training {
     volatile State state = State.PAUSED;
     int finishedGames;
     boolean rulesChanged;
+    boolean balanceChanged;
     List<GenerationRecord> history = List.of();
     private TrainingListener listener;
 
@@ -39,7 +41,7 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings("fake", 42, 150, 5, World.RULES_VERSION, Instant.EPOCH);
+        return new RunSettings("fake", 42, 150, 5, World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
     }
 
     @Override
@@ -50,6 +52,11 @@ final class FakeTraining implements Training {
     @Override
     public boolean rulesChanged() {
         return rulesChanged;
+    }
+
+    @Override
+    public boolean balanceChanged() {
+        return balanceChanged;
     }
 
     @Override

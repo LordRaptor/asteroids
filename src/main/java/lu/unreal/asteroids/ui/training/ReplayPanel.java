@@ -19,6 +19,7 @@ import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.training.TrainingGame;
 import lu.unreal.asteroids.ui.StepClock;
 import lu.unreal.asteroids.ui.WorldPainter;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.viewer.GenomeView;
 
 /**
@@ -32,6 +33,7 @@ public final class ReplayPanel extends JPanel {
     private static final Color SHADE = new Color(0, 0, 0, 150);
 
     private final ReplayChoice choice;
+    private final Rules rules;
     private final GenomeView networkView;
     private final WorldPainter painter = new WorldPainter();
     private final StepClock clock = new StepClock();
@@ -53,11 +55,13 @@ public final class ReplayPanel extends JPanel {
     /**
      * Creates a panel that shows the current choice.
      *
+     * @param rules the rules of the run, which can differ from those of a normal game
      * @param networkView shows the network of the player
      */
-    public ReplayPanel(ReplayChoice choice, GenomeView networkView) {
+    public ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView) {
         super(new BorderLayout());
         this.choice = choice;
+        this.rules = rules;
         this.networkView = networkView;
         networkView.setInputLabels(Senses.INPUT_LABELS);
         networkView.setOutputLabels(Senses.OUTPUT_LABELS);
@@ -113,8 +117,8 @@ public final class ReplayPanel extends JPanel {
     }
 
     /** The only place where replays start, so that they all use the rules and limits of the training. */
-    private static TrainingGame newGame(Replay replay, BrainPlayer player) {
-        return new TrainingGame(replay.seed(), player);
+    private TrainingGame newGame(Replay replay, BrainPlayer player) {
+        return new TrainingGame(replay.seed(), rules, player);
     }
 
     /** The running game. */

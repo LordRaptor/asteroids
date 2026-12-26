@@ -8,6 +8,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import lu.unreal.asteroids.world.AsteroidSize;
+import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.Ship;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,36 @@ class WorldPainterTest {
     @Test
     void shipIsDrawnAtItsPlace() {
         assertEquals(Color.LIGHT_GRAY.getRGB(), paint(world, 1280, 900).getRGB(640, 450));
+    }
+
+    @Test
+    void shieldsLookDifferent() {
+        Ship starting = Worlds.ship(640, 450);
+        int full = coloured(starting);
+        Worlds.fly(starting, Controls.IDLE, 150);
+        int nearlyOver = coloured(starting);
+        assertTrue(nearlyOver > 0 && nearlyOver < full / 3, nearlyOver + " of " + full);
+
+        Ship holding = Worlds.unshieldedShip(640, 450);
+        assertEquals(0, coloured(holding));
+        Worlds.giveShield(holding);
+        assertTrue(coloured(holding) > 3 * full);
+        int held = coloured(holding);
+        Worlds.fly(holding, Controls.IDLE, 1000);
+        assertEquals(held, coloured(holding));
+    }
+
+    /** Counts the bluish pixels around the ship, which only shields have. */
+    private static int coloured(Ship ship) {
+        BufferedImage image = paint(Worlds.with(0, ship), 1280, 900);
+        int count = 0;
+        for (int x = 615; x < 665; x++) {
+            for (int y = 425; y < 475; y++) {
+                Color color = new Color(image.getRGB(x, y));
+                count += color.getBlue() > color.getRed() + 10 ? 1 : 0;
+            }
+        }
+        return count;
     }
 
     private static BufferedImage paint(World world, int width, int height) {

@@ -17,6 +17,9 @@ interface Training {
     /** Whether the rules of the game have changed since the run was started. */
     boolean rulesChanged();
 
+    /** Whether a normal game uses other balance values than the run, which keeps its own. */
+    boolean balanceChanged();
+
     void start();
 
     void pause();
@@ -48,6 +51,11 @@ interface Training {
             @Override
             public boolean rulesChanged() {
                 return run.rulesChanged();
+            }
+
+            @Override
+            public boolean balanceChanged() {
+                return run.balanceChanged();
             }
 
             @Override

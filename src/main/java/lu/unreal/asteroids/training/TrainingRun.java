@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToDoubleFunction;
 import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.GenerationReport;
@@ -107,7 +108,18 @@ public final class TrainingRun implements AutoCloseable {
         return folder.folder();
     }
 
-    /** Whether the run was started with other rules, so that replays of old players can differ from their games. */
+    /**
+     * Whether the balance in {@code balance.json} is another one than that of this run. The run keeps its own, so
+     * this is no problem, but its players learn another game than the one that is played from the menu.
+     */
+    public boolean balanceChanged() {
+        return !settings().rules().equals(Rules.standard());
+    }
+
+    /**
+     * Whether the run was started by a version of the game that plays differently, so that replays of old players can
+     * differ from their games.
+     */
     public boolean rulesChanged() {
         return settings().rulesVersion() != World.RULES_VERSION;
     }
@@ -211,7 +223,8 @@ public final class TrainingRun implements AutoCloseable {
         for (Game game : games) {
             futures.add(pool.submit(() -> {
                 try {
-                    GameResult result = new TrainingGame(game.seed, new BrainPlayer(game.genome), maxSteps,
+                    GameResult result = new TrainingGame(game.seed, settings().rules(),
+                            new BrainPlayer(game.genome), maxSteps,
                             TrainingGame.MAX_STEPS_WITHOUT_HIT).play(stopped);
                     finished.incrementAndGet();
                     return result;

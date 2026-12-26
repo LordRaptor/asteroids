@@ -20,7 +20,7 @@ final class Problems {
                     + " them back, then try again.\n" + details(failure);
             case FileSystemException _ -> start + "Its files can't be read right now. Another program may be using"
                     + " them. Wait a moment, then try again.\n" + details(failure);
-            default -> start + "Its files are damaged, or a newer version of the game wrote them. Nothing was changed."
+            default -> start + "Its files are damaged, or another version of the game wrote them. Nothing was changed."
                     + " You can put back a copy of its folder if you have one, or start a new training.\n"
                     + details(failure);
         };

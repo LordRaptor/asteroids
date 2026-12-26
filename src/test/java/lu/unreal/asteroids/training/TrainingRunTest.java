@@ -15,7 +15,9 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -90,22 +92,37 @@ class TrainingRunTest {
 
     @Test
     void scoresAreTheAveragesOfTheGamesOfTheBest() throws IOException {
-        RunSettings settings = new RunSettings("full", 11, 10, 2, World.RULES_VERSION, Instant.now());
+        // Rules that differ from the standard ones, to see that the run uses its own.
+        Rules rules = Worlds.rulesWith("asteroids.large.points = 7777", "weapons.basic.cooldownSeconds = 0.1");
+        RunSettings settings = new RunSettings("full", 11, 10, 2, World.RULES_VERSION, rules, Instant.now());
         try (TrainingRun run = TrainingRun.create(root, settings, 4)) {
             run.trainGeneration(NEVER);
+        }
+        try (TrainingRun run = TrainingRun.open(root.resolve("full"), 4)) {
+            assertEquals(rules, run.settings().rules());
+            assertTrue(run.balanceChanged());
+            assertFalse(run.rulesChanged());
             GenerationRecord record = run.trainGeneration(NEVER);
             BrainPlayer player = new BrainPlayer(record.best());
-            GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), player, NEVER);
-            GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), player, NEVER);
+            GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), rules, player, NEVER);
+            GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), rules, player, NEVER);
             assertEquals((first.fitness() + second.fitness()) / 2, record.bestFitness());
             assertTrue(record.averageFitness() <= record.bestFitness());
             double points = 0;
             for (int game = 0; game < Seeds.TEST_GAMES; game++) {
-                points += TrainingGame.play(Seeds.test(game), player, NEVER).score();
+                points += TrainingGame.play(Seeds.test(game), rules, player, NEVER).score();
             }
             assertEquals(points / Seeds.TEST_GAMES, record.testScore());
             // A replay repeats the first training game.
-            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), new BrainPlayer(record.best()), NEVER));
+            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), rules, new BrainPlayer(record.best()), NEVER));
+        }
+    }
+
+    @Test
+    void standardBalanceIsNoChange() throws IOException {
+        RunSettings settings = new RunSettings("run", 1, 10, 2, World.RULES_VERSION, Rules.standard(), Instant.now());
+        try (TrainingRun run = TrainingRun.create(root, settings, 1)) {
+            assertFalse(run.balanceChanged());
         }
     }
 
@@ -173,7 +190,7 @@ class TrainingRunTest {
     }
 
     private static RunSettings settings(String name) {
-        return new RunSettings(name, 42, 20, 2, World.RULES_VERSION, Instant.now());
+        return new RunSettings(name, 42, 20, 2, World.RULES_VERSION, Worlds.RULES, Instant.now());
     }
 
     private String trainerOf(String name) throws IOException {

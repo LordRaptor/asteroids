@@ -14,6 +14,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
@@ -192,7 +193,7 @@ class TrainingServiceTest {
     }
 
     private static RunSettings settings(int population, int games) {
-        return new RunSettings("run", 42, population, games, World.RULES_VERSION, Instant.now());
+        return new RunSettings("run", 42, population, games, World.RULES_VERSION, Worlds.RULES, Instant.now());
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

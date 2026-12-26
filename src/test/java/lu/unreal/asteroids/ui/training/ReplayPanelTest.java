@@ -12,6 +12,8 @@ import lu.unreal.asteroids.training.GameResult;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingGame;
+import lu.unreal.asteroids.world.Rules;
+import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
@@ -20,6 +22,8 @@ import org.junit.jupiter.api.Test;
 
 /** Plays without a window: the tests give the time. */
 class ReplayPanelTest {
+    /** Not the standard ones, because a replay must use those of its run. */
+    private static final Rules RULES = Worlds.rulesWith("ship.thrust = 90");
     private static final long TICK = 20_000_000;
 
     private long now;
@@ -27,7 +31,7 @@ class ReplayPanelTest {
     @Test
     void panelPaintsWithoutAnyGeneration() throws Exception {
         onSwingThread(() -> {
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(1, List.of()), new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(1, List.of()), RULES, new GenomeView());
             tick(panel, 5);
             Records.paint(panel, 700, 500);
             Records.paint(panel, 1, 1);
@@ -39,9 +43,9 @@ class ReplayPanelTest {
     void repeatsTheTrainingGameExactly() throws Exception {
         onSwingThread(() -> {
             GenerationRecord record = record(12);
-            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), new BrainPlayer(record.best()),
+            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best()),
                     () -> false);
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(0), record)), new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(0), record)), RULES, new GenomeView());
             TrainingGame game = panel.game().orElseThrow();
             tickUntilFinished(panel);
             assertEquals(original, game.result());
@@ -52,7 +56,7 @@ class ReplayPanelTest {
     void newestFollowsAfterAShortBreak() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(42, List.of(record(0)));
-            ReplayPanel panel = new ReplayPanel(choice, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(choice, RULES, new GenomeView());
             TrainingGame first = panel.game().orElseThrow();
             tick(panel, 5);
             choice.generationFinished(record(1));
@@ -72,7 +76,7 @@ class ReplayPanelTest {
     void steppingSwitchesAtOnce() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
-            ReplayPanel panel = new ReplayPanel(choice, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(choice, RULES, new GenomeView());
             tick(panel, 5);
             choice.older();
             panel.choiceChanged();
@@ -86,7 +90,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             var genome = Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), 1).newGenome();
             ReplayPanel panel = new ReplayPanel(
-                    new ReplayChoice(1, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), new GenomeView());
+                    new ReplayChoice(1, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), RULES, new GenomeView());
             assertTrue(panel.game().isEmpty());
             assertTrue(panel.message().contains("another version"));
             tick(panel, 5);
@@ -98,7 +102,7 @@ class ReplayPanelTest {
     void timerRunsOnlyWhileThePanelIsShown() throws Exception {
         ReplayPanel[] panel = new ReplayPanel[1];
         onSwingThread(() -> {
-            panel[0] = new ReplayPanel(new ReplayChoice(42, List.of(record(0))), new GenomeView());
+            panel[0] = new ReplayPanel(new ReplayChoice(42, List.of(record(0))), RULES, new GenomeView());
             panel[0].addNotify();
         });
         long end = System.nanoTime() + 5_000_000_000L;
