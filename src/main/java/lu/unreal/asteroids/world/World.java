@@ -1,0 +1,331 @@
+package lu.unreal.asteroids.world;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Objects;
+import lu.unreal.omnius.neat.SeededRandom;
+
+/**
+ * One game. It has no clock of its own: every call of {@link #step} advances it by {@link #STEP_SECONDS}. The same
+ * seed and controls always give the same game. Not thread-safe, but any number of worlds can run side by side.
+ */
+public final class World {
+    /** The version of the rules. Raise it whenever a seeded game can turn out differently than before. */
+    public static final int RULES_VERSION = 1;
+    /** The game time that passes in one step. */
+    public static final double STEP_SECONDS = 1.0 / 60;
+    /** The ships in reserve in a normal game, which makes 4 in total. */
+    public static final int NORMAL_EXTRA_SHIPS = 3;
+
+    // Stream 1 belongs to Level.
+    private static final long PICKUP_STREAM = 2;
+    private static final long SPLIT_STREAM = 3;
+
+    private static final double PICKUP_DISTANCE = 25;
+    private static final double WEAPON_CHANCE = 0.10;
+    private static final double SHIELD_CHANCE = 0.05;
+
+    private final long seed;
+    private final SeededRandom pickupRandom;
+    private final SeededRandom splitRandom;
+    private final List<Asteroid> asteroids;
+    private final List<Shot> shots;
+    private final List<Pickup> pickups;
+    private final List<Asteroid> asteroidsView;
+    private final List<Shot> shotsView;
+    private final List<Pickup> pickupsView;
+    /** Parts of asteroids that broke in this step. Later shots of the same step pass them. */
+    private final List<Asteroid> newParts = new ArrayList<>();
+    private final double[] hullX = new double[Ship.HULL_X.length];
+    private final double[] hullY = new double[Ship.HULL_Y.length];
+
+    private Ship ship;
+    private Controls lastControls = Controls.IDLE;
+    private boolean gameOver;
+    private int extraShips;
+    private int level = 1;
+    private int score;
+    private long steps;
+    private long shotsFired;
+    private long shotsHit;
+    private long lastHitStep;
+
+    /**
+     * Starts a game with level 1.
+     *
+     * @param seed decides everything that is random
+     * @param extraShips how many ships can be lost before the last one
+     */
+    public World(long seed, int extraShips) {
+        this(seed, extraShips, newShip(), Level.create(seed, 1), List.of(), List.of());
+    }
+
+    /** Starts a game with chosen objects, for tests. */
+    World(long seed, int extraShips, Ship ship, List<Asteroid> asteroids, List<Shot> shots, List<Pickup> pickups) {
+        if (extraShips < 0) {
+            throw new IllegalArgumentException("extraShips must not be negative: " + extraShips);
+        }
+        this.seed = seed;
+        this.extraShips = extraShips;
+        this.ship = ship;
+        this.asteroids = new ArrayList<>(asteroids);
+        this.shots = new ArrayList<>(shots);
+        this.pickups = new ArrayList<>(pickups);
+        asteroidsView = Collections.unmodifiableList(this.asteroids);
+        shotsView = Collections.unmodifiableList(this.shots);
+        pickupsView = Collections.unmodifiableList(this.pickups);
+        pickupRandom = SeededRandom.derived(seed, PICKUP_STREAM);
+        splitRandom = SeededRandom.derived(seed, SPLIT_STREAM);
+    }
+
+    private static Ship newShip() {
+        return new Ship(Level.START_X, Level.START_Y);
+    }
+
+    /** Advances the game by one step. Does nothing once the game is over. */
+    public void step(Controls controls) {
+        Objects.requireNonNull(controls, "controls");
+        if (gameOver) {
+            return;
+        }
+        steps++;
+        lastControls = controls;
+        for (Asteroid asteroid : asteroids) {
+            asteroid.step();
+        }
+        stepShots();
+        stepPickups();
+        boolean wasShielded = ship.shielded();
+        ship.step(controls);
+        if (!ship.shielded() && shipTouchesAsteroid(!wasShielded)) {
+            loseShip();
+            if (gameOver) {
+                return;
+            }
+        }
+        if (controls.fire()) {
+            int before = shots.size();
+            ship.fire(shots);
+            shotsFired += shots.size() - before;
+        }
+        if (asteroids.isEmpty()) {
+            startNextLevel();
+        }
+    }
+
+    private void stepShots() {
+        for (Iterator<Shot> iterator = shots.iterator(); iterator.hasNext(); ) {
+            Shot shot = iterator.next();
+            shot.step();
+            Asteroid target = firstHit(shot);
+            if (target != null) {
+                hit(target, shot.damage());
+            }
+            if (target != null || shot.expired()) {
+                iterator.remove();
+            }
+        }
+        asteroids.addAll(newParts);
+        newParts.clear();
+    }
+
+    /** Returns the asteroid that the shot reached first during this step, or {@code null}. */
+    private Asteroid firstHit(Shot shot) {
+        Asteroid first = null;
+        double firstTime = Double.POSITIVE_INFINITY;
+        for (Asteroid asteroid : asteroids) {
+            // The path as seen from the asteroid, which has moved too.
+            double pathX = (shot.velocityX() - asteroid.velocityX()) * STEP_SECONDS;
+            double pathY = (shot.velocityY() - asteroid.velocityY()) * STEP_SECONDS;
+            double startX = Field.deltaX(asteroid.x() - asteroid.velocityX() * STEP_SECONDS, shot.previousX());
+            double startY = Field.deltaY(asteroid.y() - asteroid.velocityY() * STEP_SECONDS, shot.previousY());
+            double reach = asteroid.outerRadius() + Math.abs(pathX) + Math.abs(pathY);
+            if (startX * startX + startY * startY > reach * reach) {
+                continue;
+            }
+            double time = Polygons.firstHit(asteroid.outlineX(), asteroid.outlineY(),
+                    startX, startY, startX + pathX, startY + pathY);
+            if (time < firstTime) { // false for NaN
+                firstTime = time;
+                first = asteroid;
+            }
+        }
+        return first;
+    }
+
+    private void hit(Asteroid asteroid, int damage) {
+        shotsHit++;
+        lastHitStep = steps;
+        if (asteroid.damage(damage)) {
+            score += asteroid.size().points();
+            asteroids.remove(asteroid);
+            dropPickup(asteroid.x(), asteroid.y());
+            asteroid.split(splitRandom, newParts);
+        }
+    }
+
+    private void dropPickup(double x, double y) {
+        double roll = pickupRandom.nextDouble();
+        if (roll < WEAPON_CHANCE) {
+            double kind = pickupRandom.nextDouble();
+            PickupType type = kind < 0.40 ? PickupType.DOUBLE : kind < 0.75 ? PickupType.GATLING : PickupType.SPREAD;
+            addPickup(type, x, y, 15, 1);
+        } else if (roll < WEAPON_CHANCE + SHIELD_CHANCE) {
+            addPickup(PickupType.SHIELD, x, y, 30, 1.5);
+        }
+    }
+
+    private void addPickup(PickupType type, double x, double y, double maxSpeed, double maxSpin) {
+        double velocityX = Asteroid.between(pickupRandom, -maxSpeed, maxSpeed);
+        double velocityY = Asteroid.between(pickupRandom, -maxSpeed, maxSpeed);
+        double spin = Asteroid.between(pickupRandom, -maxSpin, maxSpin);
+        pickups.add(new Pickup(type, x, y, velocityX, velocityY, spin));
+    }
+
+    private void stepPickups() {
+        for (Iterator<Pickup> iterator = pickups.iterator(); iterator.hasNext(); ) {
+            Pickup pickup = iterator.next();
+            pickup.step();
+            double x = Field.deltaX(ship.x(), pickup.x());
+            double y = Field.deltaY(ship.y(), pickup.y());
+            if (x * x + y * y < PICKUP_DISTANCE * PICKUP_DISTANCE) {
+                pickup.type().giveTo(ship);
+                iterator.remove();
+            }
+        }
+    }
+
+    /**
+     * Tests the ship's outline against all asteroids.
+     *
+     * @param wholeStep whether to test the way that the ship and the asteroids took in this step too, not only where
+     *        they are now
+     */
+    private boolean shipTouchesAsteroid(boolean wholeStep) {
+        double sin = StrictMath.sin(ship.angle());
+        double cos = StrictMath.cos(ship.angle());
+        for (Asteroid asteroid : asteroids) {
+            double x = Field.deltaX(asteroid.x(), ship.x());
+            double y = Field.deltaY(asteroid.y(), ship.y());
+            // The ship's path as seen from the asteroid. It comes from the velocities, not from an earlier position,
+            // so it cannot lead from a lost ship to the new one.
+            double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
+            double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
+            double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
+            if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
+                continue;
+            }
+            for (int i = 0; i < hullX.length; i++) {
+                hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
+                hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
+            }
+            if (Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
+                    || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
+                            pathX, pathY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Returns how close a straight path that ends at (x, y) comes to (0, 0), squared. */
+    private static double squaredDistanceToPath(double x, double y, double pathX, double pathY) {
+        double squaredLength = pathX * pathX + pathY * pathY;
+        double back = squaredLength == 0 ? 0
+                : Math.max(0, Math.min(1, (x * pathX + y * pathY) / squaredLength));
+        double closestX = x - back * pathX;
+        double closestY = y - back * pathY;
+        return closestX * closestX + closestY * closestY;
+    }
+
+    private void loseShip() {
+        if (extraShips == 0) {
+            gameOver = true;
+        } else {
+            extraShips--;
+            ship = newShip();
+        }
+    }
+
+    private void startNextLevel() {
+        level++;
+        shots.clear();
+        pickups.clear();
+        asteroids.addAll(Level.create(seed, level));
+        ship = newShip();
+    }
+
+    public boolean gameOver() {
+        return gameOver;
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    /** The steps played so far. */
+    public long steps() {
+        return steps;
+    }
+
+    /** The game time played so far. */
+    public double seconds() {
+        return steps * STEP_SECONDS;
+    }
+
+    /** The current level, starting with 1. */
+    public int level() {
+        return level;
+    }
+
+    public int score() {
+        return score;
+    }
+
+    /** The ships in reserve, not counting the current one. */
+    public int extraShips() {
+        return extraShips;
+    }
+
+    /** The number of single shots fired. */
+    public long shotsFired() {
+        return shotsFired;
+    }
+
+    /** The number of shots that hit an asteroid. */
+    public long shotsHit() {
+        return shotsHit;
+    }
+
+    /** The value of {@link #steps()} after the step with the last hit, or 0 before the first hit. */
+    public long lastHitStep() {
+        return lastHitStep;
+    }
+
+    /** The current ship, never {@code null}. After game over it is the lost ship as it was at the end. */
+    public Ship ship() {
+        return ship;
+    }
+
+    /** The controls of the last step. */
+    public Controls lastControls() {
+        return lastControls;
+    }
+
+    /** The asteroids, as an unmodifiable view that follows the game. */
+    public List<Asteroid> asteroids() {
+        return asteroidsView;
+    }
+
+    /** The shots in flight, as an unmodifiable view that follows the game. */
+    public List<Shot> shots() {
+        return shotsView;
+    }
+
+    /** The pickups, as an unmodifiable view that follows the game. */
+    public List<Pickup> pickups() {
+        return pickupsView;
+    }
+}

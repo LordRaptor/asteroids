@@ -37,7 +37,7 @@ This plan also fixes the names that stages 3 to 5 use.
 - Both turn keys pressed, one released: the ship turns towards the one still held (Task 6).
 - A key is held while the window loses focus: it must not stay pressed after returning (Task 6).
 - An object sits exactly on, or crosses, a corner of the playfield: collisions work on all four sides (Tasks 1, 4).
-- The last asteroid and the last ship die in the same step: the game is over and no new level starts (Task 4).
+- A shot destroys the last asteroid in the step in which it would touch the last ship: shots go first, so the ship survives and the next level starts (Task 4).
 - The computer stalls for seconds: the game continues where it was instead of jumping ahead (Task 6).
 
 ## Order
@@ -198,8 +198,9 @@ public final class World {
 
 **Order of a step:** asteroids move; shots move and hit; pickups move and are taken (distance below 25); the ship moves and is tested against all asteroids; the ship fires; if no asteroids are left and the game is not over, the next level starts.
 
-- A shot's path in the step is tested relative to the asteroid's movement. It hits the asteroid it reaches first and is used up.
+- A shot's path in the step is tested relative to the asteroid's movement. It hits the asteroid it reaches first and is used up. The parts of an asteroid that breaks can be hit from the next step on.
 - Destroying an asteroid adds its points, rolls a pickup at its place, then splits it.
+- The ship is tested where it is after its move, and along its path in the step relative to the asteroid's movement. The path is left out if the shield was still up when the step began.
 - Losing a ship: if extra ships are left, one fewer and a new `Ship` at (640, 450); otherwise the game is over. A new level also places a new ship and removes shots and pickups.
 - Pickup roll from stream `derived(seed, 2)`: below 0.10 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.15 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
 - All tests of position use `Field.delta`, so everything works across edges.
@@ -208,10 +209,11 @@ public final class World {
   - `sameSeedAndControlsGiveTheSameGame`: two worlds with pseudo-random controls for 10,000 steps have equal scores, positions and levels at every 100th step; also when run on two threads at once.
   - `levelLayoutDoesNotDependOnThePlayer`: level 2 of seed 7 is equal after two different ways of clearing level 1.
   - `gameOverIsFinal`: after game over with shots in flight and one asteroid about to be hit, 600 more steps change neither score, level nor steps.
-  - `lastAsteroidAndLastShipTogetherEndTheGame`: `gameOver()` and `level() == 1`.
+  - `lastAsteroidDestroyedBeforeItTouchesTheLastShip`: `gameOver()` is false and `level() == 2`. Both cannot be lost in one step, because shots go first and a crash does not destroy the asteroid.
   - `shotHitsAcrossTheEdge`, `shipCollidesAcrossTheCorner`, `pickupIsTakenAcrossTheEdge`.
   - `fastShotDoesNotSkipTinyAsteroid`: a shot at 1,100 units/s towards a TINY one hits it for 20 different starting offsets.
   - `shipTouchedBetweenItsCornersIsLost`: a TINY asteroid overlapping only a hull edge.
+  - `FastShipTest`: at 800 units/s the ship cannot skip a TINY asteroid, at rest, coming towards it, or across the edge.
   - `shieldBlocksCollisions`, `shieldPickupRestartsShield`, `fourShipsInTotal`.
 - [ ] **Step 2:** `./gradlew test --tests '*WorldTest' --tests '*WorldDeterminismTest'` fails.
 - [ ] **Step 3:** Implement.
@@ -228,7 +230,7 @@ public final class World {
 public final class Senses {
     public static final int INPUTS = 28, OUTPUTS = 3;
     public static final List<String> INPUT_LABELS, OUTPUT_LABELS; // outputs: "turn", "thrust", "fire"
-    public void read(World world, double[] inputs);               // fills all 28, allocates nothing
+    public void read(World world, double[] inputs);               // fills all 28, creates no objects (StrictMath.sin and cos do inside the JDK)
 }
 public final class SpinAndFirePlayer implements Player {}         // always Controls.of(RIGHT, false, true)
 public final class BrainPlayer implements Player { public BrainPlayer(Genome genome); public Brain brain(); }
@@ -239,7 +241,7 @@ public final class BrainPlayer implements Player { public BrainPlayer(Genome gen
 | Index | Input |
 |---|---|
 | 0-15 | For 8 sectors of 45°, the first centred on the nose, then clockwise as seen by turning right: `near(d)` of the nearest asteroid, and its closing speed `clamp(v / 300)`, positive when approaching. An asteroid counts in every sector it covers. Empty sector: 0, 0 |
-| 16-20 | Nearest asteroid overall: sine and cosine of its bearing (right is positive), `near(d)`, sideways speed relative to the ship `clamp(v / 300)`, `size.radius() / 75` |
+| 16-20 | Nearest asteroid overall: sine and cosine of its bearing (right is positive), `near(d)`, speed relative to the ship across the line of sight `clamp(v / 300)` (positive: its bearing moves clockwise), `size.radius() / 75` |
 | 21-22 | Own speed forwards and to the right, `clamp(v / 400)` |
 | 23 | Shield seconds left / 3 |
 | 24 | 1 if the weapon is ready, otherwise 0 |
@@ -248,7 +250,7 @@ public final class BrainPlayer implements Player { public BrainPlayer(Genome gen
 **Outputs** (TANH): turn below -0.3 is left, above 0.3 right; thrust and fire are on above 0. `BrainPlayer.reset()` resets the brain. Its constructor rejects genomes with other input or output counts.
 
 - [ ] **Step 1: Write the failing tests**
-  - `turningShipAndFieldTogetherChangesNothing`: rotating everything by 90° about the ship leaves the 28 inputs equal within 1e-9.
+  - `turningShipAndFieldTogetherChangesNothing`: turning the ship by whole steps and everything else by the same angle about it leaves the 28 inputs equal within 1e-9.
   - `seesAcrossTheEdge`: ship at x 1270 heading right, asteroid at x 30: sector 0 sees it.
   - `asteroidOnTheRightHasPositiveSine`; `approachingAsteroidHasPositiveClosingSpeed`.
   - `allInputsAreWithinOne`: 50 random games of 3,600 steps, every value finite and in -1..1.
