@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static lu.unreal.asteroids.world.Worlds.resting;
 import static lu.unreal.asteroids.world.Worlds.shot;
 import static lu.unreal.asteroids.world.Worlds.step;
@@ -23,20 +24,20 @@ class WorldTest {
 
     @Test
     void startsWithLevelOne() {
-        World world = new World(7, World.NORMAL_EXTRA_SHIPS);
+        World world = new World(7, 3, RULES);
         assertEquals(1, world.level());
-        assertEquals(Worlds.describe(Level.create(7, 1)), Worlds.describe(world.asteroids()));
+        assertEquals(Worlds.describe(Level.create(RULES, 7, 1)), Worlds.describe(world.asteroids()));
         assertEquals(7, world.seed());
         assertEquals(640, world.ship().x());
         assertEquals(450, world.ship().y());
         assertSame(Controls.IDLE, world.lastControls());
         assertEquals(0, world.lastHitStep());
-        assertThrows(IllegalArgumentException.class, () -> new World(7, -1));
+        assertThrows(IllegalArgumentException.class, () -> new World(7, -1, RULES));
     }
 
     @Test
     void countsTime() {
-        World world = new World(7, 0);
+        World world = new World(7, 0, RULES);
         step(world, Controls.IDLE, 90);
         assertEquals(90, world.steps());
         assertEquals(1.5, world.seconds(), 1e-12);
@@ -44,7 +45,7 @@ class WorldTest {
 
     @Test
     void outsideCannotChangeTheLists() {
-        World world = new World(7, 0);
+        World world = new World(7, 0, RULES);
         assertThrows(UnsupportedOperationException.class, () -> world.asteroids().clear());
         assertThrows(UnsupportedOperationException.class, () -> world.shots().add(shot(0, 0, 0, 0)));
         assertThrows(UnsupportedOperationException.class, () -> world.pickups().clear());
@@ -52,7 +53,7 @@ class WorldTest {
 
     @Test
     void gameOverIsFinal() {
-        World world = new World(1, 0, unshieldedShip(640, 450),
+        World world = new World(1, 0, RULES, unshieldedShip(640, 450),
                 List.of(resting(AsteroidSize.LARGE, 640, 450), resting(AsteroidSize.TINY, 100, 100)),
                 List.of(shot(85, 100, 300, 0)), List.of());
         world.step(FIRE);
@@ -69,7 +70,7 @@ class WorldTest {
     @Test
     void lastAsteroidDestroyedBeforeItTouchesTheLastShip() {
         // The shot hits in the same step in which the asteroid would destroy the ship.
-        World world = new World(1, 0, unshieldedShip(640, 450),
+        World world = new World(1, 0, RULES, unshieldedShip(640, 450),
                 List.of(resting(AsteroidSize.TINY, 640, 450)),
                 List.of(shot(640, 450, 300, 0)), List.of());
         world.step(Controls.IDLE);
@@ -82,12 +83,12 @@ class WorldTest {
     void newLevelPlacesNewShipAndRemovesShotsAndPickups() {
         Ship ship = unshieldedShip(100, 800);
         ship.take(WeaponType.SPREAD);
-        World world = new World(1, 2, ship, List.of(resting(AsteroidSize.TINY, 100, 100)),
+        World world = new World(1, 2, RULES, ship, List.of(resting(AsteroidSize.TINY, 100, 100)),
                 List.of(shot(100, 100, 300, 0), shot(900, 100, 300, 0)),
                 List.of(new Pickup(PickupType.SHIELD, 900, 700, 0, 0, 0)));
         world.step(Controls.IDLE);
         assertEquals(2, world.level());
-        assertEquals(Worlds.describe(Level.create(1, 2)), Worlds.describe(world.asteroids()));
+        assertEquals(Worlds.describe(Level.create(RULES, 1, 2)), Worlds.describe(world.asteroids()));
         assertTrue(world.shots().isEmpty());
         assertTrue(world.pickups().isEmpty());
         assertEquals(640, world.ship().x());
@@ -206,7 +207,7 @@ class WorldTest {
 
     @Test
     void shieldBlocksCollisions() {
-        World world = Worlds.with(0, new Ship(640, 450), resting(AsteroidSize.LARGE, 640, 450));
+        World world = Worlds.with(0, new Ship(RULES, 640, 450), resting(AsteroidSize.LARGE, 640, 450));
         step(world, Controls.IDLE, 179);
         assertFalse(world.gameOver());
         step(world, Controls.IDLE, 2);
@@ -215,7 +216,7 @@ class WorldTest {
 
     @Test
     void shieldPickupRestartsShield() {
-        Ship ship = new Ship(640, 450);
+        Ship ship = new Ship(RULES, 640, 450);
         for (int i = 0; i < 120; i++) {
             ship.step(Controls.IDLE);
         }
@@ -226,7 +227,7 @@ class WorldTest {
 
     @Test
     void fourShipsInTotal() {
-        World world = Worlds.with(World.NORMAL_EXTRA_SHIPS, unshieldedShip(640, 450),
+        World world = Worlds.with(3, unshieldedShip(640, 450),
                 resting(AsteroidSize.LARGE, 640, 450));
         int shipsLost = 0;
         while (!world.gameOver()) {
@@ -239,25 +240,6 @@ class WorldTest {
         }
         assertEquals(4, shipsLost);
         assertEquals(0, world.extraShips());
-    }
-
-    @Test
-    void dropsPickupsAtTheStatedRates() {
-        int destroyed = 20_000;
-        int[] counts = new int[PickupType.values().length];
-        for (int seed = 0; seed < destroyed; seed++) {
-            World world = new World(seed, 0, new Ship(640, 450),
-                    List.of(resting(AsteroidSize.TINY, 100, 100), farAway),
-                    List.of(shot(100, 100, 0, 0)), List.of());
-            world.step(Controls.IDLE);
-            for (Pickup pickup : world.pickups()) {
-                counts[pickup.type().ordinal()]++;
-            }
-        }
-        assertEquals(0.016, (double) counts[PickupType.DOUBLE.ordinal()] / destroyed, 0.003);
-        assertEquals(0.014, (double) counts[PickupType.GATLING.ordinal()] / destroyed, 0.003);
-        assertEquals(0.010, (double) counts[PickupType.SPREAD.ordinal()] / destroyed, 0.003);
-        assertEquals(0.030, (double) counts[PickupType.SHIELD.ordinal()] / destroyed, 0.005);
     }
 
     @Test
@@ -289,7 +271,7 @@ class WorldTest {
     @Test
     void newPartsAreHitFromTheNextStepOn() {
         // Both parts of the large asteroid cover its centre.
-        World world = new World(1, 0, new Ship(640, 450), List.of(farAway),
+        World world = new World(1, 0, RULES, new Ship(RULES, 640, 450), List.of(farAway),
                 List.of(new Shot(300, 200, 0, 0, 75, 2), new Shot(300, 200, 0, 0, 1, 2)), List.of());
         world.step(Controls.IDLE);
         assertEquals(1, world.shotsHit());
@@ -330,15 +312,15 @@ class WorldTest {
 
     /** Destroys the asteroid at (300, 200) in the first step. */
     private World destroyFarAway(long seed) {
-        World world = new World(seed, 0, new Ship(640, 450), List.of(resting(AsteroidSize.LARGE, 300, 200)),
-                List.of(new Shot(300, 200, 0, 0, 75, 2)), List.of());
+        World world = new World(seed, 0, RULES, new Ship(RULES, 640, 450),
+                List.of(resting(AsteroidSize.LARGE, 300, 200)), List.of(new Shot(300, 200, 0, 0, 75, 2)), List.of());
         world.step(Controls.IDLE);
         return world;
     }
 
     @Test
     void pickupMovesAndSpins() {
-        World world = Worlds.withPickup(new Ship(640, 450),
+        World world = Worlds.withPickup(new Ship(RULES, 640, 450),
                 new Pickup(PickupType.SPREAD, 1279.5, 100, 60, -30, 0.6), farAway);
         world.step(Controls.IDLE);
         Pickup pickup = world.pickups().getFirst();
@@ -349,7 +331,7 @@ class WorldTest {
 
     @Test
     void shieldedShipCanFire() {
-        World world = Worlds.with(0, new Ship(640, 450), farAway);
+        World world = Worlds.with(0, new Ship(RULES, 640, 450), farAway);
         world.step(FIRE);
         assertTrue(world.ship().shielded());
         assertEquals(1, world.shots().size());

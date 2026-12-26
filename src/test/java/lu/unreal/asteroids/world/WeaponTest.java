@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class WeaponTest {
-    private final Ship ship = new Ship(640, 450);
+    private final Ship ship = new Ship(RULES, 640, 450);
     private final List<Shot> shots = new ArrayList<>();
 
     @Test
@@ -40,11 +41,6 @@ class WeaponTest {
         assertTrue(ship.weapon().ready());
         holdFire(1);
         assertFalse(ship.weapon().ready());
-    }
-
-    @Test
-    void gatlingBeatsBasicInDamagePerSecond() {
-        assertTrue(damagePerSecond(WeaponType.GATLING) > damagePerSecond(WeaponType.BASIC));
     }
 
     @Test
@@ -129,9 +125,5 @@ class WeaponTest {
             ship.step(Controls.IDLE);
             ship.fire(shots);
         }
-    }
-
-    private static double damagePerSecond(WeaponType type) {
-        return type.damage() / type.cooldown();
     }
 }

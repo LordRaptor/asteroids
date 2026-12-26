@@ -10,6 +10,7 @@ public final class Asteroid {
     private static final double SPLIT_DISTANCE = 10;
     private static final double SPLIT_SPEED = 65;
 
+    private final Rules rules;
     private final AsteroidSize size;
     private final double velocityX;
     private final double velocityY;
@@ -28,13 +29,14 @@ public final class Asteroid {
     private int hp;
 
     /** Creates an asteroid whose outline is drawn from the given random numbers. */
-    Asteroid(AsteroidSize size, double x, double y, double velocityX, double velocityY, double spin,
-             SeededRandom random) {
+    Asteroid(Rules rules, AsteroidSize size, double x, double y, double velocityX, double velocityY,
+             double spin, SeededRandom random) {
+        this.rules = rules;
         this.size = size;
         this.velocityX = velocityX;
         this.velocityY = velocityY;
         this.spin = spin;
-        this.hp = size.hp();
+        this.hp = rules.asteroid(size).hp();
         moveTo(x, y);
 
         int corners = MIN_CORNERS + random.nextInt(MAX_CORNERS - MIN_CORNERS + 1);
@@ -83,8 +85,9 @@ public final class Asteroid {
     private Asteroid part(Vector direction, SeededRandom random) {
         double push = random.nextDouble() * SPLIT_SPEED;
         double partSpin = between(random, -1, 1);
-        return new Asteroid(size.smaller(), x + direction.x() * SPLIT_DISTANCE, y + direction.y() * SPLIT_DISTANCE,
-                velocityX + direction.x() * push, velocityY + direction.y() * push, partSpin, random);
+        return new Asteroid(rules, size.smaller(), x + direction.x() * SPLIT_DISTANCE,
+                y + direction.y() * SPLIT_DISTANCE, velocityX + direction.x() * push,
+                velocityY + direction.y() * push, partSpin, random);
     }
 
     /** Draws a number between two limits. */
@@ -119,6 +122,11 @@ public final class Asteroid {
 
     public AsteroidSize size() {
         return size;
+    }
+
+    /** The score for destroying it. */
+    int points() {
+        return rules.asteroid(size).points();
     }
 
     public int corners() {

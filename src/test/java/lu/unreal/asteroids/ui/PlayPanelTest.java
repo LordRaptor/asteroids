@@ -21,6 +21,7 @@ import javax.swing.JFrame;
 import lu.unreal.asteroids.world.Controls;
 import lu.unreal.asteroids.world.Turn;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 
 /** Plays without a window: the tests give the time and the keys. */
@@ -32,7 +33,7 @@ class PlayPanelTest {
     @Test
     void pausedGameStandsStillAndDoesNotCatchUp() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { });
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
             tick(panel, 10);
             long steps = panel.world().steps();
             assertTrue(steps > 0);
@@ -53,7 +54,7 @@ class PlayPanelTest {
     @Test
     void lostFocusPausesAndReleasesTheKeys() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { });
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
             panel.pressed(KeyEvent.VK_LEFT);
             tick(panel, 5);
             assertEquals(Turn.LEFT, panel.world().lastControls().turn());
@@ -69,7 +70,7 @@ class PlayPanelTest {
     void gameOverOffersAnotherGameAndTheMenu() throws Exception {
         onSwingThread(() -> {
             int[] menus = new int[1];
-            PlayPanel panel = new PlayPanel(() -> menus[0]++);
+            PlayPanel panel = new PlayPanel(() -> menus[0]++, Worlds.RULES);
             World first = panel.world();
             for (int i = 0; i < 1_000_000 && panel.running(); i++) {
                 tick(panel, 1);
@@ -89,7 +90,7 @@ class PlayPanelTest {
     @Test
     void escapeAlsoContinues() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { });
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
             panel.pressed(KeyEvent.VK_ESCAPE);
             panel.released(KeyEvent.VK_ESCAPE);
             assertFalse(panel.running());
@@ -133,7 +134,7 @@ class PlayPanelTest {
             JFrame window = new JFrame();
             window.setAutoRequestFocus(false);
             window.setExtendedState(Frame.ICONIFIED);
-            PlayPanel panel = new PlayPanel(() -> { });
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
             window.add(panel);
             int before = window.getWindowFocusListeners().length;
             window.addNotify();
@@ -155,7 +156,7 @@ class PlayPanelTest {
     private static PlayPanel shownPanel() throws Exception {
         PlayPanel[] panel = new PlayPanel[1];
         onSwingThread(() -> {
-            panel[0] = new PlayPanel(() -> { });
+            panel[0] = new PlayPanel(() -> { }, Worlds.RULES);
             panel[0].addNotify();
         });
         return panel[0];

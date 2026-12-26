@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,7 +19,7 @@ class LevelTest {
 
     @Test
     void createsTheStatedNumbers() {
-        List<Asteroid> asteroids = Level.create(5, 3);
+        List<Asteroid> asteroids = Level.create(RULES, 5, 3);
         assertEquals(6, asteroids.stream().filter(a -> a.size() == AsteroidSize.LARGE).count());
         assertEquals(1, asteroids.stream().filter(a -> a.size() == AsteroidSize.HUGE).count());
         assertEquals(7, asteroids.size());
@@ -26,20 +27,20 @@ class LevelTest {
 
     @Test
     void sameSeedAndLevelGiveTheSameAsteroids() {
-        assertEquals(Worlds.describe(Level.create(7, 4)), Worlds.describe(Level.create(7, 4)));
+        assertEquals(Worlds.describe(Level.create(RULES, 7, 4)), Worlds.describe(Level.create(RULES, 7, 4)));
     }
 
     @Test
     void otherLevelOrSeedDiffers() {
-        String first = Worlds.describe(Level.create(7, 9).subList(0, 4));
-        assertNotEquals(first, Worlds.describe(Level.create(7, 10).subList(0, 4)));
-        assertNotEquals(first, Worlds.describe(Level.create(8, 9).subList(0, 4)));
+        String first = Worlds.describe(Level.create(RULES, 7, 9).subList(0, 4));
+        assertNotEquals(first, Worlds.describe(Level.create(RULES, 7, 10).subList(0, 4)));
+        assertNotEquals(first, Worlds.describe(Level.create(RULES, 8, 9).subList(0, 4)));
     }
 
     @Test
     void nothingStartsNearTheShip() {
         for (int seed = 0; seed < 200; seed++) {
-            for (Asteroid asteroid : Level.create(seed, 9)) {
+            for (Asteroid asteroid : Level.create(RULES, seed, 9)) {
                 for (int i = 0; i < asteroid.corners(); i++) {
                     double x = Field.deltaX(640, asteroid.x() + asteroid.cornerX(i));
                     double y = Field.deltaY(450, asteroid.y() + asteroid.cornerY(i));
@@ -54,7 +55,7 @@ class LevelTest {
         int[] counts = new int[4];
         int all = 0;
         for (int seed = 0; seed < 200; seed++) {
-            for (Asteroid asteroid : Level.create(seed, 1)) {
+            for (Asteroid asteroid : Level.create(RULES, seed, 1)) {
                 assertTrue(Math.abs(asteroid.velocityX()) <= 55 && Math.abs(asteroid.velocityY()) <= 55);
                 counts[(asteroid.velocityX() > 0 ? 1 : 0) + (asteroid.velocityY() > 0 ? 2 : 0)]++;
                 all++;
@@ -66,9 +67,9 @@ class LevelTest {
     }
 
     private static void assertLevel(int level, int large, int huge, double speedFactor) {
-        assertEquals(large, Level.largeAsteroids(level));
-        assertEquals(huge, Level.hugeAsteroids(level));
-        assertEquals(speedFactor, Level.speedFactor(level), 1e-12);
+        assertEquals(large, Level.largeAsteroids(RULES, level));
+        assertEquals(huge, Level.hugeAsteroids(RULES, level));
+        assertEquals(speedFactor, Level.speedFactor(RULES, level), 1e-12);
     }
 
     @Test
@@ -83,7 +84,7 @@ class LevelTest {
     private static double fastest(int level, AsteroidSize size) {
         double fastest = 0;
         for (int seed = 0; seed < 500; seed++) {
-            for (Asteroid asteroid : Level.create(seed, level)) {
+            for (Asteroid asteroid : Level.create(RULES, seed, level)) {
                 if (asteroid.size() == size) {
                     fastest = Math.max(fastest, Math.abs(asteroid.velocityX()));
                     fastest = Math.max(fastest, Math.abs(asteroid.velocityY()));

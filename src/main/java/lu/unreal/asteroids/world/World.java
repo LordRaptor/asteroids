@@ -12,21 +12,22 @@ import lu.unreal.omnius.neat.SeededRandom;
  * seed and controls always give the same game. Not thread-safe, but any number of worlds can run side by side.
  */
 public final class World {
-    /** The version of the rules. Raise it whenever a seeded game can turn out differently than before. */
+    /**
+     * The version of the code that plays by the {@link Rules}. Raise it whenever a seeded game can turn out differently
+     * than before with the same rules. A new value in {@code balance.json} does not count: whoever wants to
+     * repeat a game later must store its rules.
+     */
     public static final int RULES_VERSION = 2;
     /** The game time that passes in one step. */
     public static final double STEP_SECONDS = 1.0 / 60;
-    /** The ships in reserve in a normal game, which makes 4 in total. */
-    public static final int NORMAL_EXTRA_SHIPS = 3;
 
     // Stream 1 belongs to Level.
     private static final long PICKUP_STREAM = 2;
     private static final long SPLIT_STREAM = 3;
 
     private static final double PICKUP_DISTANCE = 25;
-    private static final double WEAPON_CHANCE = 0.04;
-    private static final double SHIELD_CHANCE = 0.03;
 
+    private final Rules rules;
     private final long seed;
     private final SeededRandom pickupRandom;
     private final SeededRandom splitRandom;
@@ -52,21 +53,29 @@ public final class World {
     private long shotsHit;
     private long lastHitStep;
 
+    /** Starts a game with level 1 and the {@linkplain Rules#standard() standard rules}. */
+    public World(long seed, int extraShips) {
+        this(seed, extraShips, Rules.standard());
+    }
+
     /**
      * Starts a game with level 1.
      *
      * @param seed decides everything that is random
      * @param extraShips how many ships can be lost before the last one
+     * @param rules the balance of the game
      */
-    public World(long seed, int extraShips) {
-        this(seed, extraShips, newShip(), Level.create(seed, 1), List.of(), List.of());
+    public World(long seed, int extraShips, Rules rules) {
+        this(seed, extraShips, rules, newShip(rules), Level.create(rules, seed, 1), List.of(), List.of());
     }
 
     /** Starts a game with chosen objects, for tests. */
-    World(long seed, int extraShips, Ship ship, List<Asteroid> asteroids, List<Shot> shots, List<Pickup> pickups) {
+    World(long seed, int extraShips, Rules rules, Ship ship, List<Asteroid> asteroids, List<Shot> shots,
+          List<Pickup> pickups) {
         if (extraShips < 0) {
             throw new IllegalArgumentException("extraShips must not be negative: " + extraShips);
         }
+        this.rules = rules;
         this.seed = seed;
         this.extraShips = extraShips;
         this.ship = ship;
@@ -80,8 +89,8 @@ public final class World {
         splitRandom = SeededRandom.derived(seed, SPLIT_STREAM);
     }
 
-    private static Ship newShip() {
-        return new Ship(Level.START_X, Level.START_Y);
+    private static Ship newShip(Rules rules) {
+        return new Ship(rules, Level.START_X, Level.START_Y);
     }
 
     /** Advances the game by one step. Does nothing once the game is over. */
@@ -159,7 +168,7 @@ public final class World {
         shotsHit++;
         lastHitStep = steps;
         if (asteroid.damage(damage)) {
-            score += asteroid.size().points();
+            score += asteroid.points();
             asteroids.remove(asteroid);
             dropPickup(asteroid.x(), asteroid.y());
             asteroid.split(splitRandom, newParts);
@@ -168,11 +177,12 @@ public final class World {
 
     private void dropPickup(double x, double y) {
         double roll = pickupRandom.nextDouble();
-        if (roll < WEAPON_CHANCE) {
+        if (roll < rules.weaponChance) {
             double kind = pickupRandom.nextDouble();
-            PickupType type = kind < 0.40 ? PickupType.DOUBLE : kind < 0.75 ? PickupType.GATLING : PickupType.SPREAD;
+            PickupType type = kind < rules.doubleBelow ? PickupType.DOUBLE
+                    : kind < rules.gatlingBelow ? PickupType.GATLING : PickupType.SPREAD;
             addPickup(type, x, y, 15, 1);
-        } else if (roll < WEAPON_CHANCE + SHIELD_CHANCE) {
+        } else if (roll < rules.weaponChance + rules.shieldChance) {
             addPickup(PickupType.SHIELD, x, y, 30, 1.5);
         }
     }
@@ -245,7 +255,7 @@ public final class World {
             gameOver = true;
         } else {
             extraShips--;
-            ship = newShip();
+            ship = newShip(rules);
         }
     }
 
@@ -253,8 +263,8 @@ public final class World {
         level++;
         shots.clear();
         pickups.clear();
-        asteroids.addAll(Level.create(seed, level));
-        ship = newShip();
+        asteroids.addAll(Level.create(rules, seed, level));
+        ship = newShip(rules);
     }
 
     public boolean gameOver() {
