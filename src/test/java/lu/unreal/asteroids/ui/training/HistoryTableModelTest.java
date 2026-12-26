@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JTable;
@@ -157,11 +158,16 @@ class HistoryTableModelTest {
         });
     }
 
+    /** Selects the row as Swing does, which needs a display to handle a click itself, and tells the other listeners. */
     private static void click(JTable table, int row, int column, int count) {
+        table.setRowSelectionInterval(row, row);
         Rectangle cell = table.getCellRect(row, column, false);
-        for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED}) {
-            table.dispatchEvent(new MouseEvent(table, id, 0, MouseEvent.BUTTON1_DOWN_MASK, (int) cell.getCenterX(),
-                    (int) cell.getCenterY(), count, false, MouseEvent.BUTTON1));
+        MouseEvent press = new MouseEvent(table, MouseEvent.MOUSE_PRESSED, 0, MouseEvent.BUTTON1_DOWN_MASK,
+                (int) cell.getCenterX(), (int) cell.getCenterY(), count, false, MouseEvent.BUTTON1);
+        for (MouseListener listener : table.getMouseListeners()) {
+            if (!listener.getClass().getName().startsWith("javax.")) {
+                listener.mousePressed(press);
+            }
         }
     }
 
