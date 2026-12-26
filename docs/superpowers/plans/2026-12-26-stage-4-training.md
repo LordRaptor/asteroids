@@ -47,14 +47,16 @@ Tasks 1 and 2 in parallel, then 3, then 4, then 5. Tasks 1 and 2 may start while
 public record GameResult(int score, double seconds, long shotsFired, long shotsHit) { public double fitness(); } // score + seconds
 public final class TrainingGame {   // also used for replays, so both follow the same limits
     public static final int MAX_STEPS = 10_800, MAX_STEPS_WITHOUT_HIT = 1_200;
-    public TrainingGame(long seed, Player player);  // resets the player
+    public TrainingGame(long seed, Rules rules, Player player);  // resets the player
     public World world(); public boolean finished(); public void step(); public GameResult result();
-    public static GameResult play(long seed, Player player, BooleanSupplier cancelled); // checks every 600 steps; throws CancellationException
+    public static GameResult play(long seed, Rules rules, Player player, BooleanSupplier cancelled); // checks every 600 steps; throws CancellationException
 }
 public final class Seeds {
     public static long training(long runSeed, int generation, int game); // SeededRandom.derived(runSeed, generation, game).nextLong()
     public static long test(int game);                                   // SeededRandom.derived(0x7E57_5EEDL, game).nextLong(), game 0..9
     public static final int TEST_GAMES = 10;
+    public static long evaluation(int game);                             // SeededRandom.derived(0xE7A1_5EEDL, game).nextLong(), game 0..99
+    public static final int EVALUATION_GAMES = 100;
 }
 ```
 
@@ -76,11 +78,10 @@ public final class Seeds {
 **Produces:**
 
 ```java
-public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Instant created) {} // population 2..10_000, games 1..100
 public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore, int species) {
     public static Optional<GenerationRecord> champion(List<GenerationRecord> history);  // best test score, the earliest on a tie
 }
-public record RunSummary(Path folder, String name, int generations, Instant lastSaved) {}
+public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Rules rules, Instant created) {} // population 2..10_000, games 1..100
 public final class RunFolder implements AutoCloseable {
     public static Path defaultRoot();                       // ~/.asteroids/runs
     public static List<RunSummary> list(Path root);         // newest first; skips folders that are not runs
@@ -97,7 +98,7 @@ public final class RunFolder implements AutoCloseable {
 
 | File | Content |
 |---|---|
-| `run.json` | `format` 1 and the settings; seed as a string; written once |
+| `run.json` | `format` 1 and the settings; seed as a string; the rules from `Rules.toJson()`; written once |
 | `history.jsonl` | one generation per line, genome from `Genome.toJson()`; only ever appended |
 | `trainer.json`, `trainer.json.bak` | `Trainer.toJson()`, and the one before |
 | `run.lock` | held with a `FileLock` while the run is open |
@@ -132,6 +133,7 @@ public final class TrainingRun implements AutoCloseable {
     public static TrainingRun create(Path root, RunSettings settings, int threads);
     public static TrainingRun open(Path folder, int threads);
     public RunSettings settings(); public boolean rulesChanged();   // saved version differs from World.RULES_VERSION
+    public boolean balanceChanged();                                // stored rules differ from Rules.standard(); no error
     public List<GenerationRecord> history();                        // unmodifiable copy, safe from any thread
     public Optional<GenerationRecord> champion();                   // best test score, the earliest on a tie
     public GenerationRecord trainGeneration(BooleanSupplier cancelled); // CancellationException leaves the run unchanged
@@ -150,6 +152,8 @@ public final class TrainingService implements AutoCloseable {
 public interface TrainingListener { void generationFinished(GenerationRecord record, Optional<IOException> saveFailure); void stateChanged(TrainingService.State state, Throwable failure); }
 ```
 
+**Rules:** a new run stores `Rules.standard()`. All its training, test and replay games use the stored rules, also after `balance.json` changes. `World.RULES_VERSION` only stands for the behaviour of the code. Rules of a run that lack a key of the current code cannot be read; opening it then says so, and the run stays in the list.
+
 **Threads:** the service has one thread, "training", which alone uses the `Trainer`. Games run on a fixed pool of named daemon threads at below-normal priority. The service takes over the run, and `close()` closes it too. Listener calls come from the training thread; a window must pass them on with `invokeLater`. `PAUSING` is therefore not reported to listeners: `pause()` changes `state()` at once. An exception from a listener is logged and does not stop training.
 
 **A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Both happen inside the scorer, because `evolveTogether` moves the trainer on as soon as the scorer returns: cancelling during the test games must leave it unchanged too. Save, then return.
@@ -161,7 +165,7 @@ public interface TrainingListener { void generationFinished(GenerationRecord rec
   - `continuingEqualsNeverStopping`: 5 generations at once equal 2, close, open, 3 more.
   - `cancelledGenerationIsRepeatedTheSame`: cancel in generation 3, close, open; the result equals the uninterrupted run.
   - `championIsChosenByTestScore`: a record with lower fitness and higher test score wins.
-  - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), new BrainPlayer(record.best()), ...)` twice gives equal results.
+  - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), settings.rules(), new BrainPlayer(record.best()), ...)` twice gives equal results.
   - `rulesChangedIsReported`: `run.json` with another version.
   - Service: `pauseWaitsForTheGeneration`, `closeStopsQuickly` (below 2 s), `trainingGoesOnWhenSavingFails`, `failureIsReported`.
 - [x] **Step 2:** `./gradlew test --tests '*TrainingRunTest' --tests '*TrainingServiceTest'` fails.
@@ -179,7 +183,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
 - `--train` continues the run if it exists; giving a different seed, population or games for it is an error. Without `--generations` and `--minutes` it runs until Ctrl+C. It prints one line per generation: number, best and average fitness, test score, species, seconds. It never loads Swing classes.
-- `--evaluate` plays the champion and `SpinAndFirePlayer` on the 10 test seeds and prints both average scores, their ratio and both hit rates.
+- `--evaluate` plays the champion and `SpinAndFirePlayer` on 100 evaluation seeds, with the rules of the run. Nothing else uses these seeds: the 10 test games also choose the champion, so its score there is partly luck. It prints both average scores, their ratio and both hit rates.
 - Changed rules print the warning and go on. Wrong arguments print the usage and exit with 2.
 
 - [x] **Step 1: Write the failing tests:** `trainsThenContinues` (2 + 2 generations give 4 records), `rejectsOtherSettingsForAnExistingRun`, `unknownOptionShowsUsage`, `worksWithoutADisplay` (with `java.awt.headless=true`).
@@ -193,7 +197,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 **Files:** Modify `training/NeatDefaults.java` if needed. Create `docs/benchmarks/training.md`.
 
 - [ ] **Step 1:** Train one run with default settings for 5 minutes, then `--evaluate`. If the test score does not rise, find out why before a longer run: watch the senses and outputs of the champion, the number of species and the share of games that end by the 20-second limit.
-- [ ] **Step 2:** Train with the final defaults for one hour (`--minutes 60`). The champion must reach at least 1.5 times the average score of `SpinAndFirePlayer` on the test seeds. Record the result either way, with seed, commit and generations.
+- [ ] **Step 2:** Train with the final defaults for one hour (`--minutes 60`). The champion must reach at least 1.5 times the average score of `SpinAndFirePlayer` on the evaluation seeds (`--evaluate`). Record the result either way, with seed, commit and generations.
 - [ ] **Step 3:** If it misses, look at its hit rate and turning. If it spins and fires all the time, change the fitness to `score * (0.5 + 0.5 * shotsHit / max(1, shotsFired)) + seconds`, update its test and repeat Step 2. Make at most three one-hour attempts, then report to the coordinator.
 - [ ] **Step 4:** Do all of this in a runs folder of its own (`--runs-dir`), never in the owner's `~/.asteroids/runs`. Say in the report where the final run is, so the owner can watch it.
 - [ ] **Step 5:** Commit `docs: record training results`.

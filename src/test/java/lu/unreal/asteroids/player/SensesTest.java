@@ -40,7 +40,7 @@ class SensesTest {
 
     @Test
     void rejectsAnArrayOfTheWrongLength() {
-        World world = new World(1, 0);
+        World world = new World(1, 0, Worlds.RULES);
         assertThrows(IllegalArgumentException.class, () -> senses.read(world, new double[27]));
     }
 
@@ -199,7 +199,7 @@ class SensesTest {
 
     @Test
     void knowsShieldAndWeapon() {
-        World world = new World(1, 0);
+        World world = new World(1, 0, Worlds.RULES);
         double[] inputs = read(world);
         assertEquals(1, inputs[23], 1e-9);
         assertEquals(1, inputs[24]);
@@ -210,6 +210,16 @@ class SensesTest {
     }
 
     @Test
+    void heldShieldCountsAsAFullShield() {
+        Ship ship = Worlds.unshieldedShip(640, 450);
+        World world = Worlds.withPickup(ship, Worlds.pickup(PickupType.SHIELD, 640, 450),
+                Worlds.resting(AsteroidSize.TINY, 100, 100));
+        assertEquals(0, read(world)[23]);
+        Worlds.step(world, Controls.IDLE, 1000);
+        assertEquals(1, read(world)[23]);
+    }
+
+    @Test
     void findsTheNearestPickup() {
         double[] inputs = read(Worlds.withPickup(Worlds.ship(640, 450),
                 Worlds.pickup(PickupType.SHIELD, 440, 450)));
@@ -217,7 +227,7 @@ class SensesTest {
         assertEquals(0, inputs[PICKUP + 1], 1e-9);
         assertEquals(0.5, inputs[PICKUP + 2], 1e-9);
 
-        inputs = read(new World(1, 0));
+        inputs = read(new World(1, 0, Worlds.RULES));
         assertArrayEquals(new double[3], new double[] {inputs[25], inputs[26], inputs[27]});
     }
 
@@ -247,7 +257,7 @@ class SensesTest {
     void allInputsAreWithinOne() {
         double[] inputs = new double[Senses.INPUTS];
         for (int seed = 0; seed < 50; seed++) {
-            World world = new World(seed, 1000);
+            World world = new World(seed, 1000, Worlds.RULES);
             SeededRandom random = new SeededRandom(seed);
             for (int step = 0; step < 3600; step++) {
                 senses.read(world, inputs);
@@ -263,7 +273,7 @@ class SensesTest {
 
     @Test
     void readingCreatesNoObjectsOfItsOwn() {
-        World world = new World(1, 0);
+        World world = new World(1, 0, Worlds.RULES);
         double[] inputs = new double[Senses.INPUTS];
         ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         senses.read(world, inputs);

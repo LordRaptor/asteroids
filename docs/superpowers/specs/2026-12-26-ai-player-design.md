@@ -78,10 +78,28 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - Fire rates are measured in game time and do not depend on the step size.
 - A Gatling shot does 12 damage instead of 5. Until now the pickup did less damage per second than the basic
   weapon. **(call)**
-- Picking up a shield while shielded restarts its 3 seconds.
+- The basic weapon fires 4 shots per second instead of 6.7. The owner found the old rate too high after playing.
+- A destroyed asteroid drops a weapon in 4% of cases instead of 10%, and a shield in 3% instead of 5%. The owner always had a
+  pickup weapon with the old rates.
+- The shield of a pickup has no time limit. The owner found a temporary one useless. It lasts until the first impact, which
+  destroys the asteroid. The details are Claude's: **(call)**
+  - The asteroid leaves no parts and no pickup. The player gets its points, but it does not count as a shot that hit.
+  - All asteroids that touch the ship in the same step are destroyed, and the shield is used up once.
+  - The shield stays through a level change. A second one adds nothing.
+  - The 3-second shield of a new ship only blocks. It destroys nothing and does not use up the other shield.
+  - The held shield is a solid blue disc with a thick ring. The 3-second shield is a thin dashed ring that runs down like a
+    clock.
 - Releasing one turn key while holding the other turns the ship the other way.
 - Minimising and restoring the window can no longer start a second game thread. Drawing never sees a half-finished step.
-- Ship sizes, turn rate, thrust, lives, scores and drop chances otherwise keep their current values.
+- Ship sizes, turn rate, thrust, lives and scores otherwise keep their current values.
+
+### Balance
+
+- Values that someone would tune, such as fire rates, drop chances and speeds, are in `balance.json` and not in the code. The
+  owner asked for a config file in JSON. The numbers in this document are the starting values; the file is what counts.
+- Tests check what a value does, with values of their own. No test pins the balance.
+- A wrong or missing value stops the game at the start and names the key.
+- Shapes, the step length, the size of the playfield and the way things are calculated stay in the code.
 
 ### Start menu
 
@@ -162,8 +180,9 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
   backup, and a locked file is retried. If saving still fails, the window says so and training goes on.
 - Closing the window abandons the unfinished generation, which is repeated on continue.
 - A continued run gives the same results as one that was never interrupted, on the same machine, Java and game version.
-- Saves record a version number of the game rules. If the rules have changed, continuing is allowed after a warning that
-  old replays may differ.
+- A run stores the balance values it was created with and keeps using them, also for replays, when `balance.json` changes.
+- Saves also record a version number of the code that plays the game. If that has changed, continuing is allowed after a
+  warning that old replays may differ.
 
 ### Speed
 

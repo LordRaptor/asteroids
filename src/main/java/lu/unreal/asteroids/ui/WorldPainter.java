@@ -24,9 +24,14 @@ import lu.unreal.asteroids.world.World;
 
 /** Paints a world. The playfield is scaled to the given size but keeps its shape; the rest stays black. */
 public final class WorldPainter {
-    private static final Color SHIELD = new Color(125, 249, 255);
+    private static final Color START_SHIELD = new Color(200, 240, 255);
+    private static final Color HELD_SHIELD = new Color(100, 180, 255);
+    private static final Color HELD_SHIELD_INSIDE = new Color(100, 180, 255, 70);
     private static final Font STATUS_FONT = new Font(Font.DIALOG, Font.PLAIN, 12);
     private static final Stroke THIN = new BasicStroke(1);
+    private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
+            new float[] {3, 3}, 0);
+    private static final Stroke HELD_SHIELD_RING = new BasicStroke(2.5f);
     private static final Stroke PICKUP_RING = new BasicStroke(2);
     private static final Stroke PICKUP_ARC = new BasicStroke(2.5f);
     /** The same corners as the hull in the rules. */
@@ -113,10 +118,18 @@ public final class WorldPainter {
     }
 
     private static void paint(Graphics2D g, Ship ship, boolean thrust) {
+        if (ship.holdsShield()) {
+            g.setColor(HELD_SHIELD_INSIDE);
+            g.fill(circle(0, 0, 18));
+            g.setColor(HELD_SHIELD);
+            g.setStroke(HELD_SHIELD_RING);
+            g.draw(circle(0, 0, 18));
+        }
         if (ship.shielded()) {
-            g.setColor(SHIELD);
-            g.setStroke(THIN);
-            g.draw(circle(0, 0, 12.5));
+            // Runs down like a clock.
+            g.setColor(START_SHIELD);
+            g.setStroke(DASHED);
+            g.draw(new Arc2D.Double(-13, -13, 26, 26, 90, 360 * ship.shieldShareLeft(), Arc2D.OPEN));
         }
         g.rotate(ship.angle());
         g.setColor(Color.LIGHT_GRAY);
@@ -166,7 +179,7 @@ public final class WorldPainter {
             case DOUBLE -> new Color(0, 200, 255);
             case GATLING -> new Color(255, 60, 60);
             case SPREAD -> new Color(255, 160, 0);
-            case SHIELD -> new Color(100, 180, 255);
+            case SHIELD -> HELD_SHIELD;
         };
     }
 

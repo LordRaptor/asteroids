@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
 /** A game for a person at the keyboard. It runs on Swing's thread only, and only while the panel is in a window. */
@@ -23,6 +24,7 @@ final class PlayPanel extends JPanel {
     private static final Color SHADE = new Color(0, 0, 0, 160);
 
     private final Runnable toMenu;
+    private final Rules rules;
     private final WorldPainter painter = new WorldPainter();
     private final KeyboardPlayer player = new KeyboardPlayer();
     private final StepClock clock = new StepClock();
@@ -46,15 +48,16 @@ final class PlayPanel extends JPanel {
     /** The window around this panel, or {@code null}. */
     private Window window;
 
-    PlayPanel(Runnable toMenu) {
+    PlayPanel(Runnable toMenu, Rules rules) {
         super(new BorderLayout());
         this.toMenu = toMenu;
+        this.rules = rules;
         setFocusable(true);
         startGame();
     }
 
     private void startGame() {
-        world = new World(ThreadLocalRandom.current().nextLong(), World.NORMAL_EXTRA_SHIPS);
+        world = new World(ThreadLocalRandom.current().nextLong(), rules.extraShips(), rules);
         player.reset();
         resume();
     }

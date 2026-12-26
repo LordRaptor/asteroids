@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,7 +12,7 @@ class ShipTest {
     private static final Controls LEFT = Controls.of(Turn.LEFT, false, false);
     private static final Controls RIGHT = Controls.of(Turn.RIGHT, false, false);
 
-    private final Ship ship = new Ship(640, 450);
+    private final Ship ship = new Ship(RULES, 640, 450);
 
     @Test
     void startsAtRestWithShieldAndBasicWeapon() {
@@ -59,7 +60,7 @@ class ShipTest {
 
     @Test
     void crossesTheEdge() {
-        Ship nearEdge = new Ship(640, 899.99);
+        Ship nearEdge = new Ship(RULES, 640, 899.99);
         nearEdge.step(THRUST);
         assertTrue(nearEdge.y() < 1);
     }

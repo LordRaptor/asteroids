@@ -7,6 +7,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import lu.unreal.asteroids.world.Rules;
 
 /** The window of the game. It shows one screen at a time. Closing it ends the program. */
 @SuppressWarnings("serial") // never serialized
@@ -42,6 +43,6 @@ public final class GameWindow extends JFrame {
 
     /** Goes to the start menu. */
     public void showMenu() {
-        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu)), this::dispose));
+        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu, Rules.standard())), this::dispose));
     }
 }

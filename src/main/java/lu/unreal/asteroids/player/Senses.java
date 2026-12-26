@@ -11,7 +11,9 @@ import lu.unreal.asteroids.world.World;
 
 /**
  * Turns a world into the inputs of a network: only what a person could see, as seen from the ship. All inputs are
- * between -1 and 1. Nearness is 1 at the ship and falls towards 0 with the distance. Not thread-safe.
+ * between -1 and 1. Nearness is 1 at the ship and falls towards 0 with the distance. The shield input is 1 while the
+ * ship holds the shield of a pickup, otherwise the share that is left of the time of a new ship's shield. Not
+ * thread-safe.
  */
 public final class Senses {
     /** The number of inputs. */
@@ -70,7 +72,7 @@ public final class Senses {
         readAsteroids(world.asteroids(), ship, sin, cos, inputs);
         inputs[OWN_MOTION] = clamp((ship.velocityY() * cos - ship.velocityX() * sin) / OWN_SPEED);
         inputs[OWN_MOTION + 1] = clamp((-ship.velocityX() * cos - ship.velocityY() * sin) / OWN_SPEED);
-        inputs[SHIELD] = clamp(ship.shieldSecondsLeft() / SHIELD_SECONDS);
+        inputs[SHIELD] = ship.holdsShield() ? 1 : ship.shieldShareLeft();
         inputs[WEAPON] = ship.weapon().ready() ? 1 : 0;
         readPickups(world.pickups(), ship, sin, cos, inputs);
     }
