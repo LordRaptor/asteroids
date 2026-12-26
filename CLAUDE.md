@@ -23,7 +23,9 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu.
 
-**World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game; raise `World.RULES_VERSION` whenever that outcome changes. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
+**World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
+
+**Balance:** tune fire rates, damage, drop chances, speeds, asteroids and levels in `src/main/resources/balance.json`. It is loaded once into an immutable `Rules`, which every world gets; `new World(seed, extraShips)` uses these standard rules. `Rules` checks every value and names the key if one is wrong. Drop shares are relative to each other, and ammunition must be a multiple of the shots in a volley. Tests never check the numbers in the file: they use `Worlds.RULES` or `Worlds.rulesWith("ship.thrust = 90")`, so changing the balance breaks none. A new key makes rules that were stored earlier unreadable.
 
 **Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
 
@@ -33,6 +35,6 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 | Package | Purpose |
 |---|---|
-| `world/` | Rules and state: World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
+| `world/` | Rules and state: Rules, World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
 | `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
 | `ui/` | GameWindow, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
