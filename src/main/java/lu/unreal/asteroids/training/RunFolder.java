@@ -2,6 +2,7 @@ package lu.unreal.asteroids.training;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.stream.JsonReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -28,7 +29,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
-import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.training.Trainer;
 
 /**
@@ -61,7 +61,11 @@ public final class RunFolder implements AutoCloseable {
     private static final String LOCK = "run.lock";
     private static final String TEMPORARY = ".tmp";
 
-    private static final int FORMAT = 1;
+    /** Runs of format 2 start with a number of random connections, which earlier versions of the game don't know. */
+    private static final int NEWEST_FORMAT = 2;
+    /** Starting connections that are no number, because the number of all can change with the inputs. */
+    private static final String ALL = "ALL";
+    private static final String NONE = "NONE";
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -217,7 +221,9 @@ public final class RunFolder implements AutoCloseable {
         FileChannel lock = lock(folder, files);
         try {
             JsonObject json = new JsonObject();
-            json.addProperty("format", FORMAT);
+            int connections = settings.evolution().startingConnections();
+            String name = connections == Evolution.ALL_CONNECTIONS ? ALL : connections == 0 ? NONE : null;
+            json.addProperty("format", name == null ? NEWEST_FORMAT : 1);
             json.addProperty("name", settings.name());
             json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
             json.addProperty("population", settings.population());
@@ -225,7 +231,11 @@ public final class RunFolder implements AutoCloseable {
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
             JsonObject evolution = new JsonObject();
-            evolution.addProperty("startingConnections", settings.evolution().startingConnections().name());
+            if (name == null) {
+                evolution.addProperty("startingConnections", connections);
+            } else {
+                evolution.addProperty("startingConnections", name);
+            }
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
             json.add("evolution", evolution);
@@ -329,7 +339,7 @@ public final class RunFolder implements AutoCloseable {
         try {
             JsonObject json = parse(content);
             format = json.get("format").getAsInt();
-            if (format == FORMAT) {
+            if (format >= 1 && format <= NEWEST_FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
@@ -344,9 +354,17 @@ public final class RunFolder implements AutoCloseable {
 
     /** @param evolution {@code null} if the run was created before these values were stored */
     private static Evolution readEvolution(JsonObject evolution) {
-        return evolution == null ? Evolution.BEFORE_STORED
-                : new Evolution(InitialConnections.valueOf(evolution.get("startingConnections").getAsString()),
-                        evolution.get("addNode").getAsDouble(), evolution.get("addConnection").getAsDouble());
+        if (evolution == null) {
+            return Evolution.BEFORE_STORED;
+        }
+        JsonPrimitive connections = evolution.getAsJsonPrimitive("startingConnections");
+        int number = connections.isNumber() ? connections.getAsInt() : switch (connections.getAsString()) {
+            case ALL -> Evolution.ALL_CONNECTIONS;
+            case NONE -> 0;
+            default -> throw new IllegalArgumentException("startingConnections is " + connections);
+        };
+        return new Evolution(number, evolution.get("addNode").getAsDouble(),
+                evolution.get("addConnection").getAsDouble());
     }
 
     private static Rules readRules(JsonObject rules, Path file) throws IOException {

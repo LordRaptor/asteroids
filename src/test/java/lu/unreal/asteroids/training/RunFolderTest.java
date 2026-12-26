@@ -20,7 +20,7 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
-import lu.unreal.omnius.neat.InitialConnections;
+import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
 import lu.unreal.omnius.training.GenerationReport;
@@ -33,7 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    new Evolution(InitialConnections.NONE, 0.123, 0.456), Instant.parse("2026-12-26T10:15:30.123456789Z"));
+                    new Evolution(0, 0.123, 0.456), Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
     private Path root;
@@ -82,9 +82,37 @@ class RunFolderTest {
 
     @Test
     void theTrainerUsesTheStoredEvolution() {
-        Settings used = NeatDefaults.newTrainer(SETTINGS).neat().settings();
-        assertEquals(SETTINGS.evolution(), new Evolution(used.initialConnections(), used.addNodeProbability(),
-                used.addConnectionProbability()));
+        for (int connections : new int[] {0, 6, Evolution.ALL_CONNECTIONS}) {
+            Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 10, 1, 1, Worlds.RULES,
+                    new Evolution(connections, 0.123, 0.456), Instant.EPOCH));
+            for (Genome genome : started.genomes()) {
+                assertEquals(connections, genome.connections().size());
+            }
+            Settings used = started.neat().settings();
+            assertEquals(0.123, used.addNodeProbability());
+            assertEquals(0.456, used.addConnectionProbability());
+        }
+    }
+
+    @Test
+    void onlyRandomConnectionsNeedANewFormat() throws IOException {
+        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS);
+        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0);
+        assertStored("{\"format\":2,", "\"startingConnections\":6", 6);
+    }
+
+    private void assertStored(String start, String part, int connections) throws IOException {
+        Evolution evolution = new Evolution(connections, 0.1, 0.2);
+        Path folder;
+        try (RunFolder run = RunFolder.create(root,
+                new RunSettings("run", 1, 4, 3, 7, Worlds.RULES, evolution, Instant.EPOCH))) {
+            folder = run.folder();
+        }
+        String json = Files.readString(folder.resolve("run.json"));
+        assertTrue(json.startsWith(start) && json.contains(part), json);
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(evolution, run.settings().evolution());
+        }
     }
 
     @Test
@@ -474,7 +502,7 @@ class RunFolderTest {
         Path folder = createWith(1);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        Files.writeString(file, good.replaceFirst("\"format\": *1", "\"format\": 2"));
+        Files.writeString(file, good.replaceFirst("\"format\": *1", "\"format\": 99"));
         assertOpenFailsWithoutChanges(folder, "run.json", "newer version");
         assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
         cutInHalf(file);

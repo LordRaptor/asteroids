@@ -18,7 +18,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
-import lu.unreal.omnius.neat.InitialConnections;
 
 /** Trains and evaluates players from the command line, without a window. */
 public final class TrainCommand {
@@ -26,12 +25,13 @@ public final class TrainCommand {
             Usage:
               asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N]
                         [--threads N] [--runs-dir PATH]
-                        [--start-connections all|none] [--add-node P] [--add-connection P]
+                        [--start-connections N] [--add-node P] [--add-connection P]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
-            --minutes sets an end. --start-connections, --add-node and --add-connection say how the
-            networks of a new run start and with which probability, from 0 to 1, a child gets a new node or connection.
+            --minutes sets an end. --start-connections says how many random connections each of the first networks has,
+            or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
+            node or connection. These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
@@ -144,13 +144,12 @@ public final class TrainCommand {
         throw new UsageException(option + " must be a number from 0 to 1: " + value);
     }
 
-    private Optional<InitialConnections> startingConnections() {
-        String value = options.get("--start-connections");
-        return switch (value) {
-            case null -> Optional.empty();
-            case "all" -> Optional.of(InitialConnections.ALL);
-            case "none" -> Optional.of(InitialConnections.NONE);
-            default -> throw new UsageException("--start-connections must be all or none: " + value);
+    private Optional<Integer> startingConnections() {
+        String option = "--start-connections";
+        return switch (options.get(option)) {
+            case "all" -> Optional.of(Evolution.ALL_CONNECTIONS);
+            case "none" -> Optional.of(0);
+            case null, default -> number(option, 0, Evolution.ALL_CONNECTIONS).map(Long::intValue);
         };
     }
 
@@ -195,7 +194,7 @@ public final class TrainCommand {
         Optional<Long> seed = number("--seed", Long.MIN_VALUE, Long.MAX_VALUE);
         Optional<Long> population = number("--population", 2, 10_000);
         Optional<Long> games = number("--games", 1, 100);
-        Optional<InitialConnections> start = startingConnections();
+        Optional<Integer> start = startingConnections();
         Optional<Double> addNode = probability("--add-node");
         Optional<Double> addConnection = probability("--add-connection");
         TrainingLimit limit = new TrainingLimit(
@@ -220,9 +219,9 @@ public final class TrainCommand {
             }
             out.println("Continuing after " + run.nextGeneration() + " generations: " + run.folder());
         } else {
-            InitialConnections connections = start.orElse(Evolution.DEFAULT.startingConnections());
+            int connections = start.orElse(Evolution.DEFAULT.startingConnections());
             double newConnection = addConnection.orElse(Evolution.DEFAULT.addConnection());
-            if (connections == InitialConnections.NONE && newConnection == 0) {
+            if (connections == 0 && newConnection == 0) {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
             }
             Evolution evolution = new Evolution(connections, addNode.orElse(Evolution.DEFAULT.addNode()),
@@ -362,7 +361,7 @@ public final class TrainCommand {
     private static String describe(RunSettings settings) {
         return "seed " + settings.seed() + ", population " + settings.population() + ", games per player "
                 + settings.gamesPerPlayer() + ", starting connections "
-                + settings.evolution().startingConnections().name().toLowerCase(Locale.ROOT) + ", new node "
+                + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection();
     }
 

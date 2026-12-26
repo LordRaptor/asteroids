@@ -36,7 +36,7 @@ You never need the command line. It is there for scripts and computers without a
 
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
-                       [--start-connections all|none] [--add-node P] [--add-connection P]
+                       [--start-connections N] [--add-node P] [--add-connection P]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -49,7 +49,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 `--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it.
 
-`--start-connections`, `--add-node` and `--add-connection` say how the networks of a new run start and grow. The first networks have a connection from every input to every output, or none. The other two are the probabilities, from 0 to 1, that a child gets a new node or a new connection. A run keeps all these settings.
+`--start-connections`, `--add-node` and `--add-connection` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` (or 87) connects every input to every output, and `none` is 0. The other two are the probabilities, from 0 to 1, that a child gets a new node or a new connection. A run keeps all these settings.
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes.
 

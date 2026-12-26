@@ -16,7 +16,6 @@ import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
-import lu.unreal.omnius.neat.InitialConnections;
 
 /** A training that only does what a test says. */
 final class FakeTraining implements Training {
@@ -56,7 +55,7 @@ final class FakeTraining implements Training {
     @Override
     public RunSettings settings() {
         return new RunSettings(name, 42, 150, 5, World.RULES_VERSION, Worlds.RULES,
-                new Evolution(InitialConnections.ALL, 0.125, 0.25), Instant.EPOCH);
+                new Evolution(Evolution.ALL_CONNECTIONS, 0.125, 0.25), Instant.EPOCH);
     }
 
     @Override

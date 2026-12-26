@@ -22,7 +22,6 @@ import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
-import lu.unreal.omnius.neat.InitialConnections;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -64,9 +63,9 @@ class TrainCommandTest {
         String[] growth = {"--start-connections", "none", "--add-node", "0.25", "--add-connection", "1"};
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", growth[0], growth[1],
                 growth[2], growth[3], growth[4], growth[5]), err);
-        assertTrue(out.contains("starting connections none, new node 0.25, new connection 1.0"), out);
+        assertTrue(out.contains("starting connections 0, new node 0.25, new connection 1.0"), out);
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
-            assertEquals(new Evolution(InitialConnections.NONE, 0.25, 1), run.settings().evolution());
+            assertEquals(new Evolution(0, 0.25, 1), run.settings().evolution());
             assertEquals(0, run.history().getFirst().best().connections().size());
         }
         assertEquals(2, train("run", "--generations", "1", "--start-connections", "all"));
@@ -76,6 +75,20 @@ class TrainCommandTest {
         assertEquals(0, train("run", "--generations", "1"), err);
         assertEquals(0, train("run", "--generations", "1", growth[0], growth[1], growth[2], growth[3], growth[4],
                 growth[5]), err);
+    }
+
+    @Test
+    void aNewRunCanStartWithRandomConnections() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--start-connections",
+                "6"), err);
+        assertTrue(out.contains("starting connections 6,"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(6, run.settings().evolution().startingConnections());
+            assertEquals(6, run.history().getFirst().best().connections().size());
+        }
+        assertEquals(0, train("run", "--generations", "1", "--start-connections", "6"), err);
+        assertEquals(2, train("run", "--generations", "1", "--start-connections", "7"));
+        assertEquals(2, train("run", "--generations", "1", "--start-connections", "none"));
     }
 
     @Test
@@ -92,6 +105,8 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--add-connection", "NaN");
         assertUsage("--train", "x", "--add-connection", "x");
         assertUsage("--train", "x", "--start-connections", "some");
+        assertUsage("--train", "x", "--start-connections", "-1");
+        assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.ALL_CONNECTIONS + 1));
         assertUsage("--train", "x", "--start-connections", "none", "--add-connection", "0");
         assertUsage("--evaluate", "x", "--add-node", "0.1");
         assertUsage("--train", "x", "--seed", "1", "--seed", "2");

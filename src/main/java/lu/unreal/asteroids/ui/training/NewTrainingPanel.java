@@ -30,7 +30,6 @@ import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
-import lu.unreal.omnius.neat.InitialConnections;
 
 /** Asks for the settings of a new run and creates it. */
 @SuppressWarnings("serial") // never serialized
@@ -49,10 +48,7 @@ public final class NewTrainingPanel extends Form {
             String.valueOf(RunSettings.DEFAULT_GAMES_PER_PLAYER));
     private final JPanel advanced = new JPanel(new GridBagLayout());
     private final JButton showAdvanced = Look.button("Advanced", () -> showAdvanced(!advanced.isVisible()));
-    private final JButton allConnections = Look.button("All inputs to all outputs",
-            () -> startWith(InitialConnections.ALL));
-    private final JButton noConnections = Look.button("None", () -> startWith(InitialConnections.NONE));
-    private InitialConnections startingConnections;
+    private final Field startConnections;
     private final Field addNode;
     private final Field addConnection;
     private final JButton start = Look.button("Start training", this::create);
@@ -71,14 +67,17 @@ public final class NewTrainingPanel extends Form {
         this.created = created;
         fields.setOpaque(false);
         advanced.setOpaque(false);
-        addStartingConnections();
+        startConnections = new Field(advanced, "startConnections",
+                "Connections of each first network (" + Evolution.ALL_CONNECTIONS + ": all, fewer: random ones)",
+                String.valueOf(Evolution.DEFAULT.startingConnections()));
         addNode = new Field(advanced, "addNode", "Probability of a new node",
                 String.valueOf(Evolution.DEFAULT.addNode()));
         addConnection = new Field(advanced, "addConnection", "Probability of a new connection",
                 String.valueOf(Evolution.DEFAULT.addConnection()));
-        startWith(Evolution.DEFAULT.startingConnections());
         showAdvanced(false);
-        JPanel toggle = row(showAdvanced);
+        JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        toggle.setOpaque(false);
+        toggle.add(showAdvanced);
         toggle.setBorder(BorderFactory.createEmptyBorder(0, -8, 12, 0));
         JPanel all = new JPanel(new BorderLayout());
         all.setOpaque(false);
@@ -96,29 +95,6 @@ public final class NewTrainingPanel extends Form {
         top.add(all, BorderLayout.NORTH);
         fill(Look.scrollable(top), List.of(start, folder, backButton()));
         useFolder();
-    }
-
-    private static JPanel row(JButton... buttons) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        row.setOpaque(false);
-        for (JButton button : buttons) {
-            row.add(button);
-        }
-        row.setBorder(BorderFactory.createEmptyBorder(0, -8, 0, 0));
-        return row;
-    }
-
-    private void addStartingConnections() {
-        GridBagConstraints at = below();
-        advanced.add(Look.label("Connections of the first networks", Font.PLAIN, 14, Look.MUTED), at);
-        at.insets = new Insets(0, 0, 10, 0);
-        advanced.add(row(allConnections, noConnections), at);
-    }
-
-    private void startWith(InitialConnections connections) {
-        startingConnections = connections;
-        allConnections.setSelected(connections == InitialConnections.ALL);
-        noConnections.setSelected(connections == InitialConnections.NONE);
     }
 
     private void showAdvanced(boolean visible) {
@@ -291,10 +267,13 @@ public final class NewTrainingPanel extends Form {
         int players = RunSettings.DEFAULT_POPULATION;
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
         Evolution usual = Evolution.DEFAULT;
-        boolean growthIsRight = addNode.check(
-                () -> new Evolution(InitialConnections.ALL, addNode.probability(), usual.addConnection()))
+        boolean startIsRight = startConnections.check(() -> startConnections.checkCount(
+                count -> new Evolution(count, usual.addNode(), 1)));
+        int connections = startIsRight ? startConnections.count() : Evolution.ALL_CONNECTIONS;
+        boolean growthIsRight = startIsRight
+                & addNode.check(() -> new Evolution(connections, addNode.probability(), 1))
                 & addConnection.check(
-                () -> new Evolution(startingConnections, usual.addNode(), addConnection.probability()));
+                        () -> new Evolution(connections, usual.addNode(), addConnection.probability()));
         if (!growthIsRight) {
             showAdvanced(true); // Otherwise nobody would see what is wrong.
         }
@@ -303,7 +282,7 @@ public final class NewTrainingPanel extends Form {
                 & seed.check(seed::seed)
                 & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, usual)))
                 & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, usual)));
-        Stream.of(name, seed, population, games, addNode, addConnection).filter(Field::isWrong).findFirst()
+        Stream.of(name, seed, population, games, startConnections, addNode, addConnection).filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
     }
@@ -313,7 +292,7 @@ public final class NewTrainingPanel extends Form {
             return;
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
-                new Evolution(startingConnections, addNode.probability(), addConnection.probability()));
+                new Evolution(startConnections.count(), addNode.probability(), addConnection.probability()));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -347,9 +326,7 @@ public final class NewTrainingPanel extends Form {
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
-        allConnections.setEnabled(!busy);
-        noConnections.setEnabled(!busy);
-        for (Field field : List.of(name, seed, population, games, addNode, addConnection)) {
+        for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection)) {
             field.input.setEnabled(!busy);
         }
     }
