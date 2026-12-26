@@ -9,8 +9,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -105,6 +108,39 @@ class TrainingServiceTest {
             events.nextState();
             assertEquals(TrainingService.State.PAUSED, events.nextState());
             assertEquals(3, events.generations.size());
+        }
+    }
+
+    @Test
+    void tellsWhenItWillPause() throws Exception {
+        AtomicLong minutes = new AtomicLong();
+        TrainingRun run = TrainingRun.create(root, settings(20, 2), 4, 600, new TestFiles());
+        List<TrainingService.Limits> seen = new CopyOnWriteArrayList<>();
+        TrainingService[] service = new TrainingService[1];
+        Events listener = new Events() {
+            @Override
+            public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
+                seen.add(service[0].limits());
+                minutes.addAndGet(4);
+            }
+        };
+        try (TrainingService created = new TrainingService(run, listener,
+                () -> Duration.ofMinutes(minutes.get()).toNanos())) {
+            service[0] = created;
+            TrainingService.Limits none = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
+            assertEquals(none, created.limits());
+            for (int first = 0; first < 6; first += 3) {
+                seen.clear();
+                created.start(new TrainingLimit(OptionalInt.of(3), Optional.of(Duration.ofMinutes(60))));
+                assertEquals(TrainingService.State.RUNNING, listener.nextState());
+                assertEquals(TrainingService.State.PAUSED, listener.nextState());
+                OptionalInt last = OptionalInt.of(first + 2);
+                assertEquals(List.of(new TrainingService.Limits(last, Optional.of(Duration.ofMinutes(60))),
+                        new TrainingService.Limits(last, Optional.of(Duration.ofMinutes(56))), none), seen);
+                assertEquals(none, created.limits());
+            }
+            created.start();
+            assertEquals(none, created.limits());
         }
     }
 

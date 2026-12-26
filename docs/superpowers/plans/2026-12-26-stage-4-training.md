@@ -155,6 +155,8 @@ public final class TrainingService implements AutoCloseable {
     public TrainingService(TrainingRun run, TrainingListener listener); // starts PAUSED
     public void start(); public void pause();                       // pause: after the running generation
     public void start(TrainingLimit limit);                         // pauses by itself; replaces an earlier limit
+    public record Limits(OptionalInt lastGeneration, Optional<Duration> timeLeft) {}
+    public Limits limits();                                         // when it will pause by itself; empty if not running
     public int threads(); public void setThreads(int threads);      // at any time; also in TrainingRun
     public State state(); public int finishedGames(), gamesPerGeneration(); // progress, from any thread
     public void close();                                            // cancels the running generation and waits

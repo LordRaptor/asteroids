@@ -2,6 +2,8 @@ package lu.unreal.asteroids.training;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
 import java.util.function.LongSupplier;
 
@@ -33,6 +35,8 @@ public final class TrainingService implements AutoCloseable {
     private State state = State.PAUSED;
     private TrainingLimit limit = TrainingLimit.NONE;
     private int generationsSinceStart;
+    /** The generation that is running or comes next, as counted for the limit. */
+    private int generation;
     private long startTime;
     private volatile boolean closing;
 
@@ -43,6 +47,7 @@ public final class TrainingService implements AutoCloseable {
 
     TrainingService(TrainingRun run, TrainingListener listener, LongSupplier clock) {
         this.clock = clock;
+        generation = run.nextGeneration();
         this.run = Objects.requireNonNull(run, "run");
         this.listener = Objects.requireNonNull(listener, "listener");
         thread = new Thread(this::work, "training");
@@ -71,6 +76,34 @@ public final class TrainingService implements AutoCloseable {
                 state = State.RUNNING;
                 monitor.notifyAll();
             }
+        }
+    }
+
+    /**
+     * When the training will pause by itself. Both are empty if there is no such limit, or if it is not running or is
+     * already pausing.
+     *
+     * @param lastGeneration the number of the last generation before the pause
+     * @param timeLeft how long new generations are started; never negative
+     */
+    public record Limits(OptionalInt lastGeneration, Optional<Duration> timeLeft) {
+        private static final Limits NONE = new Limits(OptionalInt.empty(), Optional.empty());
+    }
+
+    /** Says when the training will pause by itself. */
+    public Limits limits() {
+        synchronized (monitor) {
+            if (closing || state != State.RUNNING) {
+                return Limits.NONE;
+            }
+            OptionalInt last = OptionalInt.empty();
+            if (limit.generations().isPresent()) {
+                long number = (long) generation + limit.generations().getAsInt() - generationsSinceStart - 1;
+                last = OptionalInt.of((int) Math.min(number, Integer.MAX_VALUE));
+            }
+            Duration elapsed = Duration.ofNanos(clock.getAsLong() - startTime);
+            return new Limits(last, limit.time().map(time -> time.minus(elapsed))
+                    .map(left -> left.isNegative() ? Duration.ZERO : left));
         }
     }
 
@@ -143,7 +176,7 @@ public final class TrainingService implements AutoCloseable {
             try {
                 while (trainsOn()) {
                     GenerationRecord record = run.trainGeneration(() -> closing);
-                    pauseAtLimit();
+                    pauseAtLimit(record);
                     tell(() -> listener.generationFinished(record, run.lastSaveFailure()));
                 }
             } catch (Throwable e) {
@@ -183,8 +216,9 @@ public final class TrainingService implements AutoCloseable {
         }
     }
 
-    private void pauseAtLimit() {
+    private void pauseAtLimit(GenerationRecord record) {
         synchronized (monitor) {
+            generation = record.generation() + 1;
             generationsSinceStart++;
             Duration elapsed = Duration.ofNanos(clock.getAsLong() - startTime);
             if (state == State.RUNNING && limit.reached(generationsSinceStart, elapsed)) {
