@@ -37,7 +37,7 @@ This plan also fixes the names that stages 3 to 5 use.
 - Both turn keys pressed, one released: the ship turns towards the one still held (Task 6).
 - A key is held while the window loses focus: it must not stay pressed after returning (Task 6).
 - An object sits exactly on, or crosses, a corner of the playfield: collisions work on all four sides (Tasks 1, 4).
-- The last asteroid and the last ship die in the same step: the game is over and no new level starts (Task 4).
+- A shot destroys the last asteroid in the step in which it would touch the last ship: shots go first, so the ship survives and the next level starts (Task 4).
 - The computer stalls for seconds: the game continues where it was instead of jumping ahead (Task 6).
 
 ## Order
@@ -198,7 +198,7 @@ public final class World {
 
 **Order of a step:** asteroids move; shots move and hit; pickups move and are taken (distance below 25); the ship moves and is tested against all asteroids; the ship fires; if no asteroids are left and the game is not over, the next level starts.
 
-- A shot's path in the step is tested relative to the asteroid's movement. It hits the asteroid it reaches first and is used up.
+- A shot's path in the step is tested relative to the asteroid's movement. It hits the asteroid it reaches first and is used up. The parts of an asteroid that breaks can be hit from the next step on.
 - Destroying an asteroid adds its points, rolls a pickup at its place, then splits it.
 - Losing a ship: if extra ships are left, one fewer and a new `Ship` at (640, 450); otherwise the game is over. A new level also places a new ship and removes shots and pickups.
 - Pickup roll from stream `derived(seed, 2)`: below 0.10 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.15 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
@@ -208,7 +208,7 @@ public final class World {
   - `sameSeedAndControlsGiveTheSameGame`: two worlds with pseudo-random controls for 10,000 steps have equal scores, positions and levels at every 100th step; also when run on two threads at once.
   - `levelLayoutDoesNotDependOnThePlayer`: level 2 of seed 7 is equal after two different ways of clearing level 1.
   - `gameOverIsFinal`: after game over with shots in flight and one asteroid about to be hit, 600 more steps change neither score, level nor steps.
-  - `lastAsteroidAndLastShipTogetherEndTheGame`: `gameOver()` and `level() == 1`.
+  - `lastAsteroidDestroyedBeforeItTouchesTheLastShip`: `gameOver()` is false and `level() == 2`. Both cannot be lost in one step, because shots go first and a crash does not destroy the asteroid.
   - `shotHitsAcrossTheEdge`, `shipCollidesAcrossTheCorner`, `pickupIsTakenAcrossTheEdge`.
   - `fastShotDoesNotSkipTinyAsteroid`: a shot at 1,100 units/s towards a TINY one hits it for 20 different starting offsets.
   - `shipTouchedBetweenItsCornersIsLost`: a TINY asteroid overlapping only a hull edge.
