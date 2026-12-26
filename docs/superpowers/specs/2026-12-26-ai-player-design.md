@@ -38,7 +38,8 @@ game, and they want to watch the players get better during training instead of o
 - A sync program on the owner's machine sometimes locks files for a moment. Saving must retry.
 - Pull requests are merged with regular merge commits, and their branches are deleted afterwards.
 - Omnius may be changed if needed, only by adding to its public API. ArtificialLife's tests must pass against the
-  changed library before that change is merged.
+  changed library before that change is merged. Test its `origin/master` in a separate worktree: its local `master` is
+  older and does not use Omnius yet.
 
 ## Approaches
 
@@ -114,7 +115,8 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
   all-time best score, which can be a lucky one.
 - Omnius's stagnation limits compare scores across generations, which new seeds make noisy. The builder raises them or
   adds a suitable option to Omnius.
-- Training leaves one core free for the display. Results do not depend on the number of threads.
+- Training leaves one core free for the display. Omnius's `evolve` uses all cores, so the game uses `evolveTogether` with
+  its own threads. Results do not depend on the number of threads.
 
 ### Watching
 
@@ -158,7 +160,8 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - Gradle and Java 25 replace Maven. The setup follows ArtificialLife and Omnius: build and test on pull requests, a
   Conventional Commits check, and semantic-release on `master`.
 - "GitLab actions" in the request is read as GitHub Actions, because the repository is on GitHub. **(call)**
-- The current `master` is tagged `v1.1.0`, so versions continue from there. Releases attach a zip with start scripts.
+- Stage 1 first tags the last commit before this work as `v1.1.0` (no tag exists yet), so versions continue from there.
+  Without it, semantic-release would start at 1.0.0. Releases attach a zip with start scripts.
 - Omnius comes from GitHub Packages with a fixed version. The `localOmnius` property uses a local checkout instead, as
   in ArtificialLife. **(call)**
 - `CLAUDE.md` is added to the repository and corrected.
@@ -181,8 +184,9 @@ that later work does not undo the gains. Speed changes must not change the outco
 
 - Automated tests cover each rule fix, identical games from identical seeds, identical training on one and several
   threads, and identical results after save and continue.
-- A simple scripted player that spins and holds fire is the yardstick. An evolved player must beat it clearly on the
-  test seeds. If evolution settles on spinning and firing, fitness gets an accuracy term.
+- A simple scripted player that spins and holds fire is the yardstick. With default settings and
+  at most one hour of training on the owner's machine, an evolved player must reach at least 1.5 times its average score
+  on the test seeds. The measured result is reported either way. **(call)** If evolution settles on spinning and firing, fitness gets an accuracy term.
 - The owner can play a full game and watch a run improve.
 
 ## Left to the builder
