@@ -115,6 +115,17 @@ public final class Worlds {
         return new World(1, 0, RULES, ship, List.of(asteroids), List.of(), List.of(pickup));
     }
 
+    /** A game that starts with the asteroids of a later level, although it counts as level 1. */
+    public static World crowded(long seed, int level, int extraShips, Rules rules) {
+        return new World(seed, extraShips, rules, new Ship(rules, Level.START_X, Level.START_Y),
+                Level.create(rules, seed, level), List.of(), List.of());
+    }
+
+    /** Raises the shield of a new ship again. */
+    public static void raiseShield(World world) {
+        world.ship().raiseShield();
+    }
+
     public static Ship unshieldedShip(double x, double y) {
         Ship ship = new Ship(RULES, x, y);
         while (ship.shielded()) {

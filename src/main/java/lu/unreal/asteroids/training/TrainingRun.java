@@ -74,6 +74,7 @@ public final class TrainingRun implements AutoCloseable {
      * Opens a saved run.
      *
      * @throws RunLockedException if it is already open
+     * @throws RunVersionException if another version of the game made it, and this one can't read it
      * @throws IOException if it can't be read, or is too damaged to continue
      */
     public static TrainingRun open(Path folder, int threads) throws IOException {

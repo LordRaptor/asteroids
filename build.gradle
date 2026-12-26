@@ -1,5 +1,6 @@
 plugins {
     id 'application'
+    id 'me.champeau.jmh' version '0.7.4'
 }
 
 group = 'lu.unreal'
@@ -53,4 +54,37 @@ tasks.named('test') {
     systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
     systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
     systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
+}
+
+// Records how seeded games turn out. Only needed after the rules have changed on purpose, with a new RULES_VERSION.
+tasks.register('updateGoldenGames', JavaExec) {
+    description = 'Records the seeded games that GoldenGamesTest compares with.'
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'lu.unreal.asteroids.GoldenGames'
+    args 'src/test/resources/golden'
+}
+
+jmh {
+    jmhVersion = '1.37'
+    // For example: gradlew jmh -PjmhInclude=GameBenchmark
+    includes = [providers.gradleProperty('jmhInclude').getOrElse('.*')]
+    // Separate runs, because the compiler and the places in memory can turn out differently in each.
+    fork = 2
+    warmupIterations = 3
+    warmup = '1s'
+    iterations = 3
+    timeOnIteration = '1s'
+    // Also measures how much memory is allocated.
+    profilers = ['gc']
+}
+
+tasks.named('jmh') {
+    // Measures again every time, even if the code is the same.
+    outputs.upToDateWhen { false }
+}
+
+tasks.named('check') {
+    // Compiles the benchmarks, so that they can't stop compiling unnoticed. It does not run them.
+    dependsOn tasks.named('jmhClasses')
 }

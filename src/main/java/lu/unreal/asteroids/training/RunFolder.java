@@ -213,6 +213,7 @@ public final class RunFolder implements AutoCloseable {
      * Opening itself changes nothing.
      *
      * @throws RunLockedException if the run is already open
+     * @throws RunVersionException if another version of the game made it, and this one can't read it
      * @throws IOException if files can't be read, or are too damaged to continue; the message says what is wrong
      */
     public static RunFolder open(Path folder) throws IOException {
@@ -285,17 +286,17 @@ public final class RunFolder implements AutoCloseable {
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        throw new IOException(file + " was written by a newer version of the game: format " + format);
+        throw new RunVersionException(file + " was written by a newer version of the game: format " + format, null);
     }
 
     private static Rules readRules(JsonObject rules, Path file) throws IOException {
         if (rules == null) {
-            throw new IOException(file + " has no rules. It was written by another version of the game");
+            throw new RunVersionException(file + " has no rules. It was written by another version of the game", null);
         }
         try {
             return Rules.fromJson(rules.toString());
         } catch (IllegalArgumentException e) {
-            throw new IOException("This version of the game can't read the rules in " + file + ". The run was started "
+            throw new RunVersionException("This version of the game can't read the rules in " + file + ". The run was started "
                     + "with another version of the game and can only be continued there: " + e.getMessage(), e);
         }
     }

@@ -454,8 +454,10 @@ class RunFolderTest {
         String good = Files.readString(file);
         Files.writeString(file, good.replaceFirst("\"format\": *1", "\"format\": 2"));
         assertOpenFailsWithoutChanges(folder, "run.json", "newer version");
+        assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
         cutInHalf(file);
         assertOpenFailsWithoutChanges(folder, "run.json", "damaged");
+        assertFalse(assertThrows(IOException.class, () -> RunFolder.open(folder)) instanceof RunVersionException);
     }
 
     @Test
@@ -467,6 +469,10 @@ class RunFolderTest {
         assertFalse(older.equals(good));
         Files.writeString(file, older);
         assertOpenFailsWithoutChanges(folder, "ship.thrust", "another version of the game");
+        assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
+        Files.writeString(file, good.replace("\"rules\"", "\"other\""));
+        assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
+        Files.writeString(file, older);
         // It must not disappear from the list.
         assertEquals("first try", RunFolder.list(root).getFirst().name());
     }
