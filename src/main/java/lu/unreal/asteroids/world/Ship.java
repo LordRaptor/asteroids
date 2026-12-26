@@ -18,6 +18,9 @@ public final class Ship {
     private double velocityX;
     private double velocityY;
     private double angle;
+    /** The sine and cosine of the angle. Many calculations need them, and computing them is slow. */
+    private double sin = 0;
+    private double cos = 1;
     /** The steps left of the shield that a new ship starts with. */
     private int shieldStepsLeft;
     private boolean holdsShield;
@@ -34,8 +37,8 @@ public final class Ship {
 
     void step(Controls controls) {
         switch (controls.turn()) {
-            case LEFT -> angle = Field.wrapAngle(angle - rules.turnRate * World.STEP_SECONDS);
-            case RIGHT -> angle = Field.wrapAngle(angle + rules.turnRate * World.STEP_SECONDS);
+            case LEFT -> turnTo(angle - rules.turnRate * World.STEP_SECONDS);
+            case RIGHT -> turnTo(angle + rules.turnRate * World.STEP_SECONDS);
             case NONE -> { }
         }
         if (controls.thrust()) {
@@ -49,9 +52,15 @@ public final class Ship {
         weapon.step();
     }
 
+    private void turnTo(double newAngle) {
+        angle = Field.wrapAngle(newAngle);
+        sin = StrictMath.sin(angle);
+        cos = StrictMath.cos(angle);
+    }
+
     private void accelerate() {
-        velocityX -= StrictMath.sin(angle) * rules.thrust * World.STEP_SECONDS;
-        velocityY += StrictMath.cos(angle) * rules.thrust * World.STEP_SECONDS;
+        velocityX -= sin * rules.thrust * World.STEP_SECONDS;
+        velocityY += cos * rules.thrust * World.STEP_SECONDS;
         double speed = Math.sqrt(velocityX * velocityX + velocityY * velocityY);
         if (speed > rules.maxSpeed) {
             velocityX *= rules.maxSpeed / speed;
@@ -127,6 +136,16 @@ public final class Ship {
     /** The direction of the nose, in [0, 2 pi). Forward is (-sin, cos), so 0 points down on the screen. */
     public double angle() {
         return angle;
+    }
+
+    /** The sine of the angle, exactly as {@link StrictMath} computes it. */
+    public double sin() {
+        return sin;
+    }
+
+    /** The cosine of the angle, exactly as {@link StrictMath} computes it. */
+    public double cos() {
+        return cos;
     }
 
     /** Whether the shield of a new ship is still up. It blocks asteroids without destroying them. */

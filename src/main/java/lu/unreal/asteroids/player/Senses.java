@@ -69,7 +69,7 @@ public final class Senses {
     }
 
     /**
-     * Reads the current state of a world. Creates no objects, apart from what {@link StrictMath} needs.
+     * Reads the current state of a world. Creates no objects.
      *
      * @param inputs receives the {@link #INPUTS} values, in the order of {@link #INPUT_LABELS}
      */
@@ -80,8 +80,8 @@ public final class Senses {
         Arrays.fill(inputs, 0);
         Ship ship = world.ship();
         // Forward is (-sin, cos). Right is where a right turn moves the nose: (-cos, -sin).
-        double sin = StrictMath.sin(ship.angle());
-        double cos = StrictMath.cos(ship.angle());
+        double sin = ship.sin();
+        double cos = ship.cos();
         readAsteroids(world.asteroids(), ship, sin, cos, inputs);
         inputs[OWN_MOTION] = clamp((ship.velocityY() * cos - ship.velocityX() * sin) / OWN_SPEED);
         inputs[OWN_MOTION + 1] = clamp((-ship.velocityX() * cos - ship.velocityY() * sin) / OWN_SPEED);

@@ -215,8 +215,8 @@ public final class World {
      *        they are now
      */
     private void collide(boolean wholeStep) {
-        double sin = StrictMath.sin(ship.angle());
-        double cos = StrictMath.cos(ship.angle());
+        double sin = ship.sin();
+        double cos = ship.cos();
         boolean shield = ship.holdsShield();
         for (Iterator<Asteroid> iterator = asteroids.iterator(); iterator.hasNext(); ) {
             Asteroid asteroid = iterator.next();
