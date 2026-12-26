@@ -24,8 +24,8 @@ public final class World {
     private static final long SPLIT_STREAM = 3;
 
     private static final double PICKUP_DISTANCE = 25;
-    private static final double WEAPON_CHANCE = 0.10;
-    private static final double SHIELD_CHANCE = 0.05;
+    private static final double WEAPON_CHANCE = 0.04;
+    private static final double SHIELD_CHANCE = 0.03;
 
     private final long seed;
     private final SeededRandom pickupRandom;

@@ -79,10 +79,12 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - A Gatling shot does 12 damage instead of 5. Until now the pickup did less damage per second than the basic
   weapon. **(call)**
 - The basic weapon fires 4 shots per second instead of 6.7. The owner found the old rate too high after playing.
+- A destroyed asteroid drops a weapon in 4% of cases instead of 10%, and a shield in 3% instead of 5%. The owner always had a
+  pickup weapon with the old rates.
 - Picking up a shield while shielded restarts its 3 seconds.
 - Releasing one turn key while holding the other turns the ship the other way.
 - Minimising and restoring the window can no longer start a second game thread. Drawing never sees a half-finished step.
-- Ship sizes, turn rate, thrust, lives, scores and drop chances otherwise keep their current values.
+- Ship sizes, turn rate, thrust, lives and scores otherwise keep their current values.
 
 ### Start menu
 

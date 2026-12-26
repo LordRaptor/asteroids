@@ -202,7 +202,7 @@ public final class World {
 - Destroying an asteroid adds its points, rolls a pickup at its place, then splits it.
 - The ship is tested where it is after its move, and along its path in the step relative to the asteroid's movement. The path is left out if the shield was still up when the step began.
 - Losing a ship: if extra ships are left, one fewer and a new `Ship` at (640, 450); otherwise the game is over. A new level also places a new ship and removes shots and pickups.
-- Pickup roll from stream `derived(seed, 2)`: below 0.10 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.15 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
+- Pickup roll from stream `derived(seed, 2)`: below 0.04 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.07 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
 - All tests of position use `Field.delta`, so everything works across edges.
 
 - [ ] **Step 1: Write the failing tests**
