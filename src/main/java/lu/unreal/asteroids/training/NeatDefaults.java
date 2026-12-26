@@ -22,6 +22,10 @@ final class NeatDefaults {
                 .hiddenActivations(List.of(Activation.TANH, Activation.RELU))
                 .initialConnections(InitialConnections.ALL)
                 .removeConnectionProbability(0.02)
+                // With the larger defaults of Omnius, most children play much worse than their parents, and training
+                // stalls after about 35 generations. See docs/benchmarks/training.md.
+                .weightNudge(0.3)
+                .replaceWeightProbability(0.02)
                 .compatibilityThreshold(1.5)
                 .build();
         TrainerSettings training = TrainerSettings.builder()
