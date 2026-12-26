@@ -1,0 +1,409 @@
+package lu.unreal.asteroids.ui.training;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.IntConsumer;
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import lu.unreal.asteroids.training.GenerationRecord;
+
+/**
+ * Shows the test score and the average fitness of every generation. Pointing at it shows the values of a generation,
+ * and a click or the Left and Right keys select one. With more generations than pixels, a line shows the average of
+ * each column of pixels, and a pale band its lowest to highest value.
+ */
+@SuppressWarnings("serial") // never serialized
+public final class ProgressChart extends JComponent {
+    private static final int TOP = 46;
+    private static final int BOTTOM = 40;
+    private static final int RIGHT = 16;
+    private static final int NONE = -1;
+    private static final BasicStroke THIN = new BasicStroke(1);
+    private static final BasicStroke LINE = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+
+    private double[] testScores = new double[64];
+    private double[] averages = new double[64];
+    private int count;
+    private double highest;
+    private int champion = NONE;
+    private int selected = NONE;
+    private int pointed = NONE;
+    private IntConsumer onSelect = _ -> { };
+
+    public ProgressChart() {
+        setFont(Look.font(Font.PLAIN, 12));
+        setPreferredSize(new Dimension(440, 300));
+        setFocusable(true);
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+                if (e.getButton() == MouseEvent.BUTTON1 && count > 0) {
+                    choose(nearest(e.getX()));
+                }
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                point(count > 0 ? nearest(e.getX()) : NONE);
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                mouseMoved(e);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                point(NONE);
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                repaint();
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                repaint();
+            }
+        });
+        bind("LEFT", -1);
+        bind("RIGHT", 1);
+    }
+
+    private void bind(String key, int by) {
+        getInputMap().put(KeyStroke.getKeyStroke(key), key);
+        getActionMap().put(key, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                moveSelection(by);
+            }
+        });
+    }
+
+    /** Replaces all generations. They start with generation 0. */
+    public void setHistory(List<GenerationRecord> history) {
+        count = 0;
+        highest = 0;
+        champion = NONE;
+        selected = NONE;
+        pointed = NONE;
+        history.forEach(this::add);
+        repaint();
+    }
+
+    /** Adds the next generation. */
+    public void add(GenerationRecord record) {
+        if (count == testScores.length) {
+            testScores = Arrays.copyOf(testScores, 2 * count);
+            averages = Arrays.copyOf(averages, 2 * count);
+        }
+        testScores[count] = record.testScore();
+        averages[count] = record.averageFitness();
+        highest = Math.max(highest, Math.max(record.testScore(), record.averageFitness()));
+        if (champion == NONE || record.testScore() > testScores[champion]) {
+            champion = count;
+        }
+        count++;
+        repaint();
+    }
+
+    /** Marks a generation, without telling the listener. */
+    public void setSelected(int generation) {
+        selected = generation;
+        repaint();
+    }
+
+    /** Sets who hears about a generation that the user selects. */
+    public void onSelect(IntConsumer listener) {
+        onSelect = listener;
+    }
+
+    int selected() {
+        return selected;
+    }
+
+    int champion() {
+        return champion;
+    }
+
+    void moveSelection(int by) {
+        if (count > 0) {
+            choose(selected == NONE ? count - 1 : Math.clamp(selected + by, 0, count - 1));
+        }
+    }
+
+    private void choose(int generation) {
+        setSelected(generation);
+        onSelect.accept(generation);
+    }
+
+    private void point(int generation) {
+        if (generation != pointed) {
+            pointed = generation;
+            repaint();
+        }
+    }
+
+    private int nearest(int x) {
+        return Math.clamp(Math.round(generations(valueAxisWidth()).value(x)), 0, count - 1);
+    }
+
+    double xOf(int generation) {
+        return generations(valueAxisWidth()).position(generation);
+    }
+
+    // Painting
+
+    private ChartScale values() {
+        double bottom = Math.max(TOP + 1, getHeight() - BOTTOM);
+        double top = highest > 0 ? highest : 10;
+        double step = ChartScale.step(top, (int) (bottom - TOP) / 36);
+        return new ChartScale(Math.ceil(top / step - 1e-9) * step, bottom, TOP);
+    }
+
+    private double valueStep(ChartScale values) {
+        return ChartScale.step(values.highest(), (int) (values.start() - values.end()) / 36);
+    }
+
+    private ChartScale generations(int left) {
+        return new ChartScale(Math.max(1, count - 1), left, Math.max(left + 1, getWidth() - RIGHT));
+    }
+
+    private int valueAxisWidth() {
+        return getFontMetrics(getFont()).stringWidth(tick(values().highest(), values().highest())) + 18;
+    }
+
+    private static String tick(double value, double highest) {
+        if (highest >= 10 || value == 0) {
+            return Look.number(value);
+        }
+        return String.valueOf((float) value);
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Graphics2D g = Look.smooth(graphics);
+        g.setColor(Look.BACKGROUND);
+        g.fillRect(0, 0, getWidth(), getHeight());
+        if (getWidth() >= 120 && getHeight() >= TOP + BOTTOM + 20) {
+            g.setFont(getFont());
+            ChartScale x = generations(valueAxisWidth());
+            ChartScale y = values();
+            paintLegend(g, getWidth() < 360 ? 8 : (int) x.start());
+            paintAxes(g, x, y);
+            if (count == 0) {
+                paintCentered(g, "No generation is finished yet", (x.start() + x.end()) / 2, (TOP + y.start()) / 2);
+            } else {
+                paintSeries(g, averages, Look.AVERAGE_FITNESS, x, y);
+                paintSeries(g, testScores, Look.TEST_SCORE, x, y);
+                paintChampion(g, x, y);
+                paintSelection(g, x, y);
+                paintPointed(g, x, y);
+            }
+        }
+        g.dispose();
+    }
+
+    private void paintLegend(Graphics2D g, int left) {
+        FontMetrics metrics = g.getFontMetrics();
+        int x = left;
+        x = paintKey(g, "Test score", Look.TEST_SCORE, x, metrics);
+        x = paintKey(g, "Average fitness", Look.AVERAGE_FITNESS, x, metrics);
+        String best = "Best so far";
+        if (x + 16 + metrics.stringWidth(best) <= getWidth()) {
+            paintStar(g, x + 6, 14, 6);
+            g.setColor(Look.MUTED);
+            g.drawString(best, x + 17, 18);
+        }
+    }
+
+    private static int paintKey(Graphics2D g, String name, Color color, int x, FontMetrics metrics) {
+        g.setColor(color);
+        g.setStroke(LINE);
+        g.draw(new Line2D.Double(x, 14, x + 14, 14));
+        g.setColor(Look.MUTED);
+        g.drawString(name, x + 20, 18);
+        return x + 20 + metrics.stringWidth(name) + 18;
+    }
+
+    private void paintAxes(Graphics2D g, ChartScale x, ChartScale y) {
+        FontMetrics metrics = g.getFontMetrics();
+        g.setStroke(THIN);
+        double step = valueStep(y);
+        for (int i = 0; i * step <= y.highest() * (1 + 1e-9); i++) {
+            double at = Math.round(y.position(i * step)) + 0.5;
+            g.setColor(i == 0 ? Look.DISABLED : Look.LINE);
+            g.draw(new Line2D.Double(x.start(), at, x.end(), at));
+            String text = tick(i * step, y.highest());
+            g.setColor(Look.MUTED);
+            g.drawString(text, (float) x.start() - 8 - metrics.stringWidth(text), (float) at + 4);
+        }
+        int widest = metrics.stringWidth(Look.number(count)) + 24;
+        double generations = Math.max(1, ChartScale.step(x.highest(), (int) (x.end() - x.start()) / widest));
+        for (int i = 0; i * generations <= x.highest(); i++) {
+            paintCentered(g, Look.number(i * generations), x.position(i * generations), y.start() + 16);
+        }
+        paintCentered(g, "Generation", (x.start() + x.end()) / 2, y.start() + 33);
+    }
+
+    private static void paintCentered(Graphics2D g, String text, double x, double y) {
+        g.setColor(Look.MUTED);
+        g.drawString(text, (float) (x - g.getFontMetrics().stringWidth(text) / 2.0), (float) y);
+    }
+
+    private void paintSeries(Graphics2D g, double[] series, Color color, ChartScale x, ChartScale y) {
+        int columns = (int) (x.end() - x.start()) + 1;
+        Path2D line = new Path2D.Double();
+        g.setColor(color);
+        if (count <= columns) {
+            for (int i = 0; i < count; i++) {
+                extend(line, x.position(i), y.position(series[i]));
+            }
+        } else {
+            Composite before = g.getComposite();
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.3f));
+            for (int column = 0, i = 0; column < columns; column++) {
+                double low = Double.POSITIVE_INFINITY;
+                double high = Double.NEGATIVE_INFINITY;
+                double sum = 0;
+                int first = i;
+                for (; i < count && (long) i * columns / count == column; i++) {
+                    low = Math.min(low, series[i]);
+                    high = Math.max(high, series[i]);
+                    sum += series[i];
+                }
+                double top = y.position(high);
+                g.fillRect((int) x.start() + column, (int) top, 1, Math.max(1, (int) y.position(low) - (int) top));
+                extend(line, x.start() + column + 0.5, y.position(sum / (i - first)));
+            }
+            g.setComposite(before);
+        }
+        g.setStroke(LINE);
+        g.draw(line);
+        if (count == 1 || (x.end() - x.start()) / (count - 1) >= 14) {
+            for (int i = 0; i < count; i++) {
+                paintDot(g, color, x.position(i), y.position(series[i]));
+            }
+        }
+    }
+
+    private static void extend(Path2D line, double x, double y) {
+        if (line.getCurrentPoint() == null) {
+            line.moveTo(x, y);
+        } else {
+            line.lineTo(x, y);
+        }
+    }
+
+    /** A dot with a ring in the colour of the background, so that it stands out from the lines. */
+    private static void paintDot(Graphics2D g, Color color, double x, double y) {
+        g.setColor(Look.BACKGROUND);
+        g.fill(new Ellipse2D.Double(x - 6, y - 6, 12, 12));
+        g.setColor(color);
+        g.fill(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+    }
+
+    private void paintChampion(Graphics2D g, ChartScale x, ChartScale y) {
+        double centerX = x.position(champion);
+        double centerY = y.position(testScores[champion]);
+        paintStar(g, centerX, centerY, 8);
+        String text = Look.number(testScores[champion]);
+        int width = g.getFontMetrics().stringWidth(text);
+        double left = Math.clamp(centerX - width / 2.0, 0, Math.max(0, getWidth() - 4 - width));
+        g.setColor(Look.TEXT);
+        g.drawString(text, (float) left, (float) centerY - 11);
+    }
+
+    private static void paintStar(Graphics2D g, double x, double y, double radius) {
+        Path2D star = new Path2D.Double();
+        for (int i = 0; i < 10; i++) {
+            double reach = i % 2 == 0 ? radius : radius * 0.45;
+            double angle = Math.PI * i / 5;
+            extend(star, x + reach * Math.sin(angle), y - reach * Math.cos(angle));
+        }
+        star.closePath();
+        g.setColor(Look.BACKGROUND);
+        g.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(star);
+        g.setColor(Look.CHAMPION);
+        g.fill(star);
+    }
+
+    private void paintSelection(Graphics2D g, ChartScale x, ChartScale y) {
+        if (selected < 0 || selected >= count) {
+            return;
+        }
+        double at = x.position(selected);
+        g.setColor(isFocusOwner() ? Look.TEXT : Look.MUTED);
+        g.setStroke(THIN);
+        g.draw(new Line2D.Double(at, TOP, at, y.start()));
+        paintDot(g, Look.AVERAGE_FITNESS, at, y.position(averages[selected]));
+        paintDot(g, Look.TEST_SCORE, at, y.position(testScores[selected]));
+        String text = Look.number(selected);
+        int width = g.getFontMetrics().stringWidth(text) + 12;
+        double left = Math.clamp(at - width / 2.0, 0, Math.max(0, getWidth() - width));
+        g.setColor(Look.TEXT);
+        g.fillRoundRect((int) left, (int) y.start() + 3, width, 18, 8, 8);
+        g.setColor(Look.BACKGROUND);
+        g.drawString(text, (float) left + 6, (float) y.start() + 16);
+    }
+
+    private void paintPointed(Graphics2D g, ChartScale x, ChartScale y) {
+        if (pointed < 0 || pointed >= count) {
+            return;
+        }
+        double at = x.position(pointed);
+        g.setColor(Look.MUTED);
+        g.setStroke(THIN);
+        g.draw(new Line2D.Double(at, TOP, at, y.start()));
+        FontMetrics metrics = g.getFontMetrics();
+        String title = "Generation " + Look.number(pointed) + (pointed == champion ? ", best so far" : "");
+        String test = Look.number(testScores[pointed]);
+        String average = Look.number(averages[pointed]);
+        int numbers = Math.max(metrics.stringWidth(test), metrics.stringWidth(average));
+        int width = 20 + Math.max(metrics.stringWidth(title),
+                20 + numbers + 8 + metrics.stringWidth("Average fitness"));
+        int left = (int) (at + 12 + width <= getWidth() ? at + 12 : Math.max(0, at - 12 - width));
+        g.setColor(Look.RAISED);
+        g.fillRoundRect(left, TOP + 4, width, 62, 8, 8);
+        g.setColor(Look.DISABLED);
+        g.drawRoundRect(left, TOP + 4, width, 62, 8, 8);
+        g.setColor(Look.TEXT);
+        g.drawString(title, left + 10, TOP + 21);
+        paintRow(g, test, "Test score", Look.TEST_SCORE, left + 10, TOP + 39, numbers);
+        paintRow(g, average, "Average fitness", Look.AVERAGE_FITNESS, left + 10, TOP + 56, numbers);
+    }
+
+    private static void paintRow(Graphics2D g, String number, String name, Color color, int x, int y, int numbers) {
+        g.setColor(color);
+        g.setStroke(LINE);
+        g.draw(new Line2D.Double(x, y - 4, x + 12, y - 4));
+        g.setColor(Look.TEXT);
+        g.drawString(number, x + 20 + numbers - g.getFontMetrics().stringWidth(number), y);
+        g.setColor(Look.MUTED);
+        g.drawString(name, x + 28 + numbers, y);
+    }
+}
