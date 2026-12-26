@@ -20,17 +20,26 @@ public final class StepClock {
      * @param nowNanos the current {@link System#nanoTime()}
      */
     public int dueSteps(long nowNanos) {
+        return dueSteps(nowNanos, 1);
+    }
+
+    /**
+     * Like {@link #dueSteps(long)}, but the game runs faster than real time, and the limit grows with the speed.
+     *
+     * @param speed how many times faster
+     */
+    public int dueSteps(long nowNanos, int speed) {
         if (!running) {
             running = true;
             last = nowNanos;
             return 0;
         }
-        rest += (nowNanos - last) * STEPS_PER_SECOND;
+        rest += (nowNanos - last) * STEPS_PER_SECOND * speed;
         last = nowNanos;
         long due = rest / NANOS_PER_SECOND;
-        if (due > MAX_STEPS) {
+        if (due > MAX_STEPS * speed) {
             rest = 0;
-            return MAX_STEPS;
+            return MAX_STEPS * speed;
         }
         rest -= due * NANOS_PER_SECOND;
         return (int) due;

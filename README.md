@@ -14,6 +14,14 @@ The classic game, and a neural network that learns to play it. You need Java 25.
 
 [Omnius](https://github.com/LordRaptor/omnius) evolves the players: the best of each generation have children, and those play the next one.
 
+Choose *New training* in the start menu. While it runs, the window shows the best player of the newest generation at work, its network and the progress of the run. *Older*, *Newer* and the history show earlier players, all in the same test game; *Latest* goes back to the newest. You can close the window at any time: *Continue training* opens the run again, and only the unfinished generation is repeated.
+
+*−* and *+* (or the keys - and +) change the speed of the replay up to 16 times. *Options* has what you rarely need: limits after which training pauses, how much of the computer it uses, and a test that compares a player with a simple script.
+
+### Without a window
+
+You never need the command line. It is there for scripts and computers without a display.
+
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
 asteroids --evaluate NAME [--runs-dir PATH]
@@ -30,4 +38,18 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes.
 
-Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says. The best player of every generation is kept.
+| Command line | In the window |
+|---|---|
+| `WIDTHxHEIGHT` | Change the size of the window |
+| `--runs-dir` | *New training* or *Continue training*, *Other folder…*; until the game is closed |
+| `--train` with a new name | *New training* |
+| `--train` with an existing name | *Continue training* |
+| `--seed`, `--population`, `--games` | Fields of *New training* |
+| `--generations`, `--minutes` | *Options*, *Pause by itself* |
+| `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |
+| `--evaluate` | *Options*, *Test a player*; also for any generation |
+| Printed: scores of each generation | Chart and history; fitness of the best, species and seconds in *Options*, *This run* |
+| Printed: folder and settings of the run | *Options*, *This run* |
+| Printed: warnings | Above the status line |
+
+Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says (also for the window: `asteroids --runs-dir PATH`). The best player of every generation is kept.

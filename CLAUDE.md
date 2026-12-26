@@ -24,7 +24,7 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 ## Architecture
 
-**Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu. Arguments that start with `--` go to `training.TrainCommand` instead, which must not load any window class.
+**Entry point:** `lu.unreal.asteroids.Asteroids` opens `ui.GameWindow` with the start menu if `WindowOptions` understands the arguments: an optional `WIDTHxHEIGHT` and `--runs-dir PATH`. All others go to `training.TrainCommand`, which must not load any window class.
 
 **World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
 
@@ -36,7 +36,9 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Training (`training`):** `TrainingRun` trains one generation per call with Omnius and saves it; `TrainingService` does that in the background and tells a `TrainingListener`; `TrainCommand` is the command line. Everything it can do is in classes that the window uses too, such as `TrainingLimit` and `Evaluation`; only reading arguments and printing belong into the command. Results must not depend on the number of threads or on closing and continuing a run, so every game gets its seed from `Seeds`, and scores are added in a fixed order. `TrainingGame` is the only place that creates worlds for training, tests and replays. `RunFolder` owns the files of a run and describes their format: a save must leave files that can be opened after every single step. Use `--runs-dir` or `@TempDir` for trials, never the owner's `~/.asteroids`. This package must not use AWT, Swing or `ui`.
 
-**Window (`ui`):** `GameWindow` shows one screen at a time. `PlayPanel` runs a game: a Swing timer asks `StepClock` how many steps are due, plays them and repaints. Everything happens on Swing's thread, so painting never sees a half-finished step; no other thread may touch a visible world. `WorldPainter` scales the playfield to the panel and keeps its shape. `TextMenu` is the list of entries shared by the start menu, pause and game over; it ignores Space on purpose, because players still hold the fire key when the game ends.
+**Window (`ui`):** `GameWindow` is only the frame. `Screens` shows one screen at a time and works without a display, so that tests can use it. `PlayPanel` runs a game: a Swing timer asks `StepClock` how many steps are due, plays them and repaints. Everything happens on Swing's thread, so painting never sees a half-finished step; no other thread may touch a visible world. `WorldPainter` scales the playfield to the panel and keeps its shape. `TextMenu` is the list of entries shared by the start menu, pause and game over; it ignores Space on purpose, because players still hold the fire key when the game ends.
+
+**Training window (`ui.training`):** `TrainingScreen` shows a run that a `TrainingService` trains. The training only sends messages with `invokeLater` and never waits for the display; opening, creating, listing and closing runs goes through `Background`, never on Swing's thread. `ReplayChoice` decides which player is shown, without any Swing: the newest one in its first training game, or one from the history in `Seeds.test(0)`. `ReplayPanel` plays it with the rules of the run. `ProgressChart` and `HistoryPanel` must stay quick with thousands of generations. A history can have gaps, so a position in a list is not the number of a generation. `OptionsPanel` holds what is rarely needed. Everything the command line can do must also work in the window; the README has the table, so extend both together. `Session` keeps the folder and the number of threads until the program ends. `Look` holds the colours, `Problems` the error messages. Tests paint panels into images with `Records.paint` and use `FakeTraining` instead of a real run.
 
 ## Key Packages
 
@@ -45,4 +47,5 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 | `world/` | Rules and state: Rules, World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
 | `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
 | `training/` | Evolving players: TrainingRun, TrainingService, RunFolder, TrainingGame, TrainCommand |
-| `ui/` | GameWindow, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
+| `ui/` | GameWindow, Screens, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
+| `ui/training/` | TrainingScreen, NewTrainingPanel, RunListPanel, ReplayPanel, ProgressChart, HistoryPanel, OptionsPanel, Session |

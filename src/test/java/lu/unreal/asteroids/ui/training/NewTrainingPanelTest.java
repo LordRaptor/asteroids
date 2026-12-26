@@ -1,0 +1,227 @@
+package lu.unreal.asteroids.ui.training;
+
+import static lu.unreal.asteroids.ui.training.Records.find;
+import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import lu.unreal.asteroids.training.RunFolder;
+import lu.unreal.asteroids.training.RunLockedException;
+import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+@Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+class NewTrainingPanelTest {
+    @TempDir
+    private Path root;
+    private final CompletableFuture<TrainingRun> created = new CompletableFuture<>();
+
+    @Test
+    void rejectsBadInput() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            assertTrue(panel.check());
+            type(panel, "name", "  ");
+            type(panel, "seed", "abc");
+            type(panel, "population", "1");
+            type(panel, "games", "99999999999999");
+            click(panel, "Start training");
+            for (String field : new String[] {"name", "seed", "population", "games"}) {
+                assertFalse(error(panel, field).isBlank(), field);
+            }
+            type(panel, "name", "Good");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "name").isBlank());
+            assertFalse(error(panel, "seed").isBlank());
+            Records.paint(panel, 1280, 900);
+            Records.paint(panel, 320, 240);
+        });
+        try (var files = Files.list(root)) {
+            assertEquals(0, files.count());
+        }
+    }
+
+    @Test
+    void tooLargeNumbersAreExplained() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "population", "3000000000");
+            type(panel, "games", "-99999999999999999999");
+            type(panel, "seed", "9223372036854775808");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "population").contains("3000000000"), error(panel, "population"));
+            assertTrue(error(panel, "games").contains("-99999999999999999999"), error(panel, "games"));
+            assertTrue(error(panel, "seed").contains("18 digits"), error(panel, "seed"));
+            type(panel, "seed", "9223372036854775807");
+            panel.check();
+            assertTrue(error(panel, "seed").isBlank());
+        });
+    }
+
+    @Test
+    void takenNameIsRejected() throws Exception {
+        createRun("My run");
+        NewTrainingPanel[] panel = new NewTrainingPanel[1];
+        onSwingThread(() -> {
+            panel[0] = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel[0], "name", " my run ");
+            click(panel[0], "Start training");
+        });
+        awaitStart(panel[0]);
+        onSwingThread(() -> assertTrue(error(panel[0], "name").contains("already")));
+        assertEquals(1, RunFolder.list(root).size());
+        assertFalse(created.isDone());
+        onSwingThread(() -> {
+            type(panel[0], "name", "Another");
+            click(panel[0], "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals("Another", run.settings().name());
+        }
+    }
+
+    @Test
+    void proposedNameIsUnique() throws Exception {
+        String[] name = new String[1];
+        onSwingThread(() -> name[0] = find(new NewTrainingPanel(new Session(root.resolve("none")), created::complete, () -> { }),
+                JTextField.class, "name").getText());
+        createRun(name[0]);
+        createRun(name[0] + " (2)");
+        NewTrainingPanel[] panel = new NewTrainingPanel[1];
+        onSwingThread(() -> panel[0] = new NewTrainingPanel(new Session(root), created::complete, () -> { }));
+        String[] shown = {""};
+        while (!shown[0].equals(name[0] + " (3)")) {
+            Thread.sleep(5);
+            onSwingThread(() -> shown[0] = find(panel[0], JTextField.class, "name").getText());
+        }
+    }
+
+    @Test
+    void proposedNameIsUniqueEvenIfTheUserIsFaster() throws Exception {
+        String[] name = new String[1];
+        onSwingThread(() -> name[0] = find(new NewTrainingPanel(new Session(root.resolve("none")), created::complete, () -> { }),
+                JTextField.class, "name").getText());
+        createRun(name[0]);
+        onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }), "Start training"));
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(name[0] + " (2)", run.settings().name());
+        }
+    }
+
+    @Test
+    void anotherFolderKeepsWhatWasTyped() throws Exception {
+        Path other = root.resolve("other");
+        onSwingThread(() -> {
+            Session session = new Session(root, (_, _) -> Optional.of(other));
+            session.setThreads(1);
+            NewTrainingPanel panel = new NewTrainingPanel(session, created::complete, () -> { });
+            type(panel, "name", "My run");
+            click(panel, "Other folder\u2026");
+            assertTrue(find(panel, JTextArea.class, "message").getText().contains(other.toString()));
+            click(panel, "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals("My run", run.settings().name());
+            assertEquals(other, run.folder().getParent());
+            assertEquals(1, run.threads());
+        }
+    }
+
+    @Test
+    void createsTheRun() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "name", "My run");
+            type(panel, "seed", "-7");
+            type(panel, "population", "20");
+            type(panel, "games", "3");
+            click(panel, "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals("My run", run.settings().name());
+            assertEquals(-7, run.settings().seed());
+            assertEquals(20, run.settings().population());
+            assertEquals(3, run.settings().gamesPerPlayer());
+        }
+    }
+
+    @Test
+    void failureIsExplainedAndCanBeRepeated() throws Exception {
+        Path file = Files.createFile(root.resolve("not a folder"));
+        NewTrainingPanel[] panel = new NewTrainingPanel[1];
+        onSwingThread(() -> {
+            panel[0] = new NewTrainingPanel(new Session(file), created::complete, () -> { });
+            click(panel[0], "Start training");
+            assertFalse(find(panel[0], JButton.class, "Start training").isEnabled());
+        });
+        awaitStart(panel[0]);
+        onSwingThread(() -> assertTrue(find(panel[0], JTextArea.class, "message").getText().contains("try again")));
+    }
+
+    @Test
+    void leavingWhileTheRunIsCreatedClosesIt() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "name", "run");
+            click(panel, "Start training");
+            click(panel, "Back");
+        });
+        long end = System.nanoTime() + 20_000_000_000L;
+        boolean closed = false;
+        while (!closed) {
+            assertTrue(System.nanoTime() < end);
+            Thread.sleep(20);
+            if (!RunFolder.list(root).isEmpty()) {
+                try {
+                    TrainingRun.open(root.resolve("run"), 1).close();
+                    closed = true;
+                } catch (RunLockedException e) {
+                    // Not closed yet.
+                }
+            }
+        }
+        assertFalse(created.isDone());
+    }
+
+    private void createRun(String name) throws Exception {
+        TrainingRun.create(root, new RunSettings(name, 1, 2, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 1)
+                .close();
+    }
+
+    /** Waits until the form can be used again. */
+    private static void awaitStart(NewTrainingPanel panel) throws Exception {
+        boolean[] enabled = new boolean[1];
+        while (!enabled[0]) {
+            Thread.sleep(5);
+            onSwingThread(() -> enabled[0] = find(panel, JButton.class, "Start training").isEnabled());
+        }
+    }
+
+    private static void type(NewTrainingPanel panel, String field, String text) {
+        find(panel, JTextField.class, field).setText(text);
+    }
+
+    private static String error(NewTrainingPanel panel, String field) {
+        return find(panel, JLabel.class, field + "Error").getText();
+    }
+
+    private static void click(NewTrainingPanel panel, String button) {
+        find(panel, JButton.class, button).doClick(0);
+    }
+}

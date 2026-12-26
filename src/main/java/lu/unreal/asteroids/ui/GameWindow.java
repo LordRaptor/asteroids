@@ -1,15 +1,14 @@
 package lu.unreal.asteroids.ui;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
-import javax.swing.JComponent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.nio.file.Path;
 import javax.swing.JFrame;
-import lu.unreal.asteroids.world.Rules;
 
-/** The window of the game. It shows one screen at a time. Closing it ends the program. */
+/** The window of the game. Closing it ends the program. */
 @SuppressWarnings("serial") // never serialized
 public final class GameWindow extends JFrame {
     /**
@@ -17,32 +16,26 @@ public final class GameWindow extends JFrame {
      *
      * @param width the width inside the window's frame; less if the desktop is too small
      * @param height the height inside the window's frame; less if the desktop is too small
+     * @param runs the folder with the training runs; it does not have to exist
      */
-    public GameWindow(int width, int height) {
+    public GameWindow(int width, int height, Path runs) {
         super("Asteroids");
-        // Java ends by itself once no window is left, because a game stops together with its window.
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        getContentPane().setBackground(Color.BLACK);
-        getContentPane().setPreferredSize(new Dimension(width, height));
+        // Java ends by itself once no window is left: a game stops together with its window, and training threads
+        // don't keep the program alive.
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        Screens screens = new Screens(runs, this::dispose);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                screens.close();
+            }
+        });
+        screens.setPreferredSize(new Dimension(width, height));
+        setContentPane(screens);
         setMinimumSize(new Dimension(320, 240));
-        showMenu();
         pack();
         Rectangle desktop = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         setSize(Math.min(getWidth(), desktop.width), Math.min(getHeight(), desktop.height));
         setLocationRelativeTo(null);
-    }
-
-    /** Replaces the current screen. */
-    public void showScreen(JComponent screen) {
-        getContentPane().removeAll();
-        getContentPane().add(screen, BorderLayout.CENTER);
-        revalidate();
-        repaint();
-        screen.requestFocusInWindow();
-    }
-
-    /** Goes to the start menu. */
-    public void showMenu() {
-        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu, Rules.standard())), this::dispose));
     }
 }

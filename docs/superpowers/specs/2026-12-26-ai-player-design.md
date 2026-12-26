@@ -154,6 +154,19 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - Stepping back shows earlier best players and stays there until "latest" is pressed.
 - The network view is Omnius's Swing `GenomeView`. The chart is drawn by the game. **(call)**
 - Pause takes effect when the running generation ends. Losing focus does not pause training.
+- Replays run at 1, 2, 4, 8 or 16 times real time, chosen with buttons or the keys + and -. The speed stays for the next
+  replays, but is not saved. It never changes the game itself; a computer that can't keep up shows it slower.
+
+### Options
+
+- Everything the command line can do also works in the window. The owner asked for it. The README has a table of both.
+- Rarely used things are behind "Options" in the training window, and training works without opening it: **(call)**
+  - Training pauses by itself after a number of generations or minutes.
+  - The number of games played at the same time can change while training runs.
+  - The best player so far, or the selected generation, plays 100 new games against the simple script. The window shows both
+    average scores, the factor and the hit rates. This runs beside the training, can be cancelled and doesn't change the run.
+  - The folder, the settings and the numbers of a generation that neither the chart nor the history shows.
+- Another folder for the runs can be chosen when a training is created or continued. It is used until the program ends. **(call)**
 
 ### History of best players
 
@@ -178,7 +191,8 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
   settings, and for every generation the best player and its scores. **(call)**
 - It is saved automatically after every generation, and no generation is ever dropped from the history. Files are replaced in one move, the previous save is kept as a
   backup, and a locked file is retried. If saving still fails, the window says so and training goes on.
-- Closing the window abandons the unfinished generation, which is repeated on continue.
+- Closing the window abandons the unfinished generation, which is repeated on continue. If more generations are lost because
+  saving fails, the window says so for 4 seconds before it closes. Closing it again skips that. **(call)**
 - A continued run gives the same results as one that was never interrupted, on the same machine, Java and game version.
 - A run stores the balance values it was created with and keeps using them, also for replays, when `balance.json` changes.
 - Saves also record a version number of the code that plays the game. If that has changed, continuing is allowed after a

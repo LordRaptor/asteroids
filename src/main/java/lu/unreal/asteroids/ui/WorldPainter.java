@@ -28,7 +28,6 @@ public final class WorldPainter {
     private static final Color HELD_SHIELD = new Color(100, 180, 255);
     private static final Color HELD_SHIELD_INSIDE = new Color(100, 180, 255, 70);
     private static final Font STATUS_FONT = new Font(Font.DIALOG, Font.PLAIN, 12);
-    private static final Stroke THIN = new BasicStroke(1);
     private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
             new float[] {3, 3}, 0);
     private static final Stroke HELD_SHIELD_RING = new BasicStroke(2.5f);
@@ -41,6 +40,18 @@ public final class WorldPainter {
 
     /** Paints the playfield, the objects on it, and the status in its top left corner. */
     public void paint(Graphics2D g, World world, int width, int height) {
+        Graphics2D field = paintObjects(g, world, width, height);
+        paintStatus(field, world);
+        field.dispose();
+    }
+
+    /** Paints the playfield and the objects on it, without the status. */
+    public void paintField(Graphics2D g, World world, int width, int height) {
+        paintObjects(g, world, width, height).dispose();
+    }
+
+    /** Returns graphics that draw in units of the playfield, to be disposed by the caller. */
+    private static Graphics2D paintObjects(Graphics2D g, World world, int width, int height) {
         Graphics2D field = paintBackground(g, width, height);
         for (Asteroid asteroid : world.asteroids()) {
             atEveryEdge(field, asteroid.x(), asteroid.y(), asteroid.outerRadius() + 1, at -> paint(at, asteroid));
@@ -54,8 +65,7 @@ public final class WorldPainter {
         }
         Ship ship = world.ship();
         atEveryEdge(field, ship.x(), ship.y(), 26, at -> paint(at, ship, world.lastControls().thrust()));
-        paintStatus(field, world);
-        field.dispose();
+        return field;
     }
 
     /**
@@ -103,7 +113,8 @@ public final class WorldPainter {
             corners[2 * i + 1] = asteroid.cornerY(i);
         }
         g.setColor(color(asteroid.size()));
-        g.setStroke(THIN);
+        // In a small window, a line below one pixel would be too dark.
+        g.setStroke(new BasicStroke((float) Math.max(1, 1.2 / g.getTransform().getScaleX())));
         g.draw(polygon(corners));
     }
 
@@ -111,7 +122,7 @@ public final class WorldPainter {
         return switch (size) {
             case HUGE -> Color.GRAY;
             case LARGE -> Color.GREEN;
-            case MEDIUM -> Color.BLUE;
+            case MEDIUM -> new Color(130, 130, 255); // pure blue is hard to see on black
             case SMALL -> Color.RED;
             case TINY -> Color.LIGHT_GRAY;
         };
@@ -177,7 +188,7 @@ public final class WorldPainter {
     private static Color color(PickupType type) {
         return switch (type) {
             case DOUBLE -> new Color(0, 200, 255);
-            case GATLING -> new Color(255, 60, 60);
+            case GATLING -> new Color(255, 90, 90);
             case SPREAD -> new Color(255, 160, 0);
             case SHIELD -> HELD_SHIELD;
         };

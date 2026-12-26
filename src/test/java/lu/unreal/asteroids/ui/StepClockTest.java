@@ -22,6 +22,18 @@ class StepClockTest {
     }
 
     @Test
+    void speedMultipliesTheStepsAndTheirLimit() {
+        clock.dueSteps(0, 16);
+        int steps = 0;
+        for (int i = 1; i <= 100; i++) {
+            steps += clock.dueSteps(i * 10 * MILLISECOND, 16);
+        }
+        assertEquals(960, steps, 1);
+        assertEquals(80, clock.dueSteps(10_000 * MILLISECOND, 16));
+        assertEquals(9, clock.dueSteps(10_010 * MILLISECOND, 16), "the rest of the stall is dropped");
+    }
+
+    @Test
     void timeBeforeARestartDoesNotCount() {
         clock.dueSteps(0);
         clock.restart();
