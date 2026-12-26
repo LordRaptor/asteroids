@@ -2,6 +2,7 @@ package lu.unreal.asteroids.training;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -12,7 +13,9 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
@@ -72,6 +75,67 @@ class TrainingServiceTest {
             service.start();
             assertEquals(TrainingService.State.RUNNING, service.state());
             events.nextGeneration();
+            events.nextGeneration();
+        }
+    }
+
+    @Test
+    void pausesAfterTheWantedGenerations() throws Exception {
+        try (TrainingService service = service(20)) {
+            service.start(TrainingLimit.generations(2));
+            assertEquals(TrainingService.State.RUNNING, events.nextState());
+            assertEquals(TrainingService.State.PAUSED, events.nextState());
+            assertEquals(2, events.generations.size());
+            // Counted from the new start.
+            service.start(TrainingLimit.generations(3));
+            assertEquals(TrainingService.State.RUNNING, events.nextState());
+            assertEquals(TrainingService.State.PAUSED, events.nextState());
+            assertEquals(5, events.generations.size());
+        }
+    }
+
+    @Test
+    void pausesWhenTheTimeIsOver() throws Exception {
+        AtomicLong minutes = new AtomicLong();
+        TrainingRun run = TrainingRun.create(root, settings(20, 2), 4, 600, new TestFiles());
+        // The clock is read at the start and after each generation, and is one minute later every time.
+        LongSupplier clock = () -> Duration.ofMinutes(minutes.incrementAndGet()).toNanos();
+        try (TrainingService service = new TrainingService(run, events, clock)) {
+            service.start(TrainingLimit.time(Duration.ofMinutes(3)));
+            events.nextState();
+            assertEquals(TrainingService.State.PAUSED, events.nextState());
+            assertEquals(3, events.generations.size());
+        }
+    }
+
+    @Test
+    void startWithoutLimitRemovesTheLimit() throws Exception {
+        try (TrainingService service = service(20)) {
+            service.start(TrainingLimit.generations(1));
+            service.start();
+            for (int i = 0; i < 3; i++) {
+                events.nextGeneration();
+            }
+        }
+    }
+
+    @Test
+    void limitsMustBePositive() {
+        assertThrows(IllegalArgumentException.class, () -> TrainingLimit.generations(0));
+        assertThrows(IllegalArgumentException.class, () -> TrainingLimit.time(Duration.ZERO));
+    }
+
+    @Test
+    void threadsCanBeChangedWhileRunning() throws Exception {
+        try (TrainingService service = service(100)) {
+            assertEquals(4, service.threads());
+            service.start();
+            events.nextGeneration();
+            service.setThreads(1);
+            assertEquals(1, service.threads());
+            events.nextGeneration();
+            assertThrows(IllegalArgumentException.class, () -> service.setThreads(0));
+            service.setThreads(6);
             events.nextGeneration();
         }
     }

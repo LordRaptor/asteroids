@@ -130,7 +130,7 @@ public final class RunFolder implements AutoCloseable {
 
 ### Task 3: Training a run
 
-**Files:** Create `training/TrainingRun.java`, `training/TrainingService.java`, `training/TrainingListener.java`, `training/NeatDefaults.java`. Tests: `TrainingRunTest`, `TrainingServiceTest`.
+**Files:** Create `training/Evaluation.java`, `training/TrainingLimit.java`, `training/TrainingRun.java`, `training/TrainingService.java`, `training/TrainingListener.java`, `training/NeatDefaults.java`. Tests: `TrainingRunTest`, `TrainingServiceTest`.
 
 **Produces:**
 
@@ -154,8 +154,17 @@ public final class TrainingService implements AutoCloseable {
     public enum State { PAUSED, RUNNING, PAUSING, FAILED, CLOSED }
     public TrainingService(TrainingRun run, TrainingListener listener); // starts PAUSED
     public void start(); public void pause();                       // pause: after the running generation
+    public void start(TrainingLimit limit);                         // pauses by itself; replaces an earlier limit
+    public int threads(); public void setThreads(int threads);      // at any time; also in TrainingRun
     public State state(); public int finishedGames(), gamesPerGeneration(); // progress, from any thread
     public void close();                                            // cancels the running generation and waits
+}
+public record TrainingLimit(OptionalInt generations, Optional<Duration> time) {} // NONE, generations(n), time(d)
+public record Evaluation(Result player, Result spinAndFire) {       // used by --evaluate and the window
+    public static final int GAMES = 2 * Seeds.EVALUATION_GAMES;
+    public record Result(double score, double hitRate) {}
+    public static Evaluation of(Genome genome, Rules rules, IntConsumer progress, BooleanSupplier cancelled); // on the calling thread
+    public OptionalDouble ratio();
 }
 public interface TrainingListener { void generationFinished(GenerationRecord record, Optional<IOException> saveFailure); void stateChanged(TrainingService.State state, Throwable failure); }
 ```

@@ -1,7 +1,9 @@
 package lu.unreal.asteroids.training;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
+import java.util.function.LongSupplier;
 
 /**
  * Trains a run in the background, generation after generation. It takes over the run: nobody else may train or close
@@ -23,14 +25,24 @@ public final class TrainingService implements AutoCloseable {
 
     private final TrainingRun run;
     private final TrainingListener listener;
+    /** The time in nanoseconds. */
+    private final LongSupplier clock;
     private final Thread thread;
     private final Object monitor = new Object();
     // Guarded by the monitor.
     private State state = State.PAUSED;
+    private TrainingLimit limit = TrainingLimit.NONE;
+    private int generationsSinceStart;
+    private long startTime;
     private volatile boolean closing;
 
     /** Creates a service that is paused. */
     public TrainingService(TrainingRun run, TrainingListener listener) {
+        this(run, listener, System::nanoTime);
+    }
+
+    TrainingService(TrainingRun run, TrainingListener listener, LongSupplier clock) {
+        this.clock = clock;
         this.run = Objects.requireNonNull(run, "run");
         this.listener = Objects.requireNonNull(listener, "listener");
         thread = new Thread(this::work, "training");
@@ -39,10 +51,23 @@ public final class TrainingService implements AutoCloseable {
         thread.start();
     }
 
-    /** Starts or continues training. Does nothing after {@link #close}. */
+    /** Starts or continues training without a limit. Does nothing after {@link #close}. */
     public void start() {
+        start(TrainingLimit.NONE);
+    }
+
+    /**
+     * Starts or continues training, and pauses when a limit is reached. If training is running already, the limit
+     * replaces the one before and counts from now; the running generation counts as the first one. Does nothing after
+     * {@link #close}.
+     */
+    public void start(TrainingLimit limit) {
+        Objects.requireNonNull(limit, "limit");
         synchronized (monitor) {
             if (!closing) {
+                this.limit = limit;
+                generationsSinceStart = 0;
+                startTime = clock.getAsLong();
                 state = State.RUNNING;
                 monitor.notifyAll();
             }
@@ -67,6 +92,16 @@ public final class TrainingService implements AutoCloseable {
     /** The training games of the running generation that are finished, or 0 between generations. */
     public int finishedGames() {
         return run.finishedGames();
+    }
+
+    /** How many games are played at the same time. */
+    public int threads() {
+        return run.threads();
+    }
+
+    /** Changes how many games are played at the same time, see {@link TrainingRun#setThreads}. */
+    public void setThreads(int threads) {
+        run.setThreads(threads);
     }
 
     /** The number of training games in every generation. */
@@ -108,6 +143,7 @@ public final class TrainingService implements AutoCloseable {
             try {
                 while (trainsOn()) {
                     GenerationRecord record = run.trainGeneration(() -> closing);
+                    pauseAtLimit();
                     tell(() -> listener.generationFinished(record, run.lastSaveFailure()));
                 }
             } catch (Throwable e) {
@@ -144,6 +180,16 @@ public final class TrainingService implements AutoCloseable {
                 }
             }
             return !closing;
+        }
+    }
+
+    private void pauseAtLimit() {
+        synchronized (monitor) {
+            generationsSinceStart++;
+            Duration elapsed = Duration.ofNanos(clock.getAsLong() - startTime);
+            if (state == State.RUNNING && limit.reached(generationsSinceStart, elapsed)) {
+                state = State.PAUSING;
+            }
         }
     }
 
