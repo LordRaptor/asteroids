@@ -2,6 +2,7 @@ package lu.unreal.asteroids.ui.training;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -15,14 +16,17 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
+import lu.unreal.omnius.neat.InitialConnections;
 
 /** Asks for the settings of a new run and creates it. */
 @SuppressWarnings("serial") // never serialized
@@ -32,13 +36,21 @@ public final class NewTrainingPanel extends Form {
     private final JPanel fields = new JPanel(new GridBagLayout());
     /** The name in the form, unless the user changes it. */
     private String proposedName = "Training " + LocalDate.now();
-    private final Field name = new Field("name", "Name", proposedName);
-    private final Field seed = new Field("seed", "Seed",
+    private final Field name = new Field(fields, "name", "Name", proposedName);
+    private final Field seed = new Field(fields, "seed", "Seed",
             String.valueOf(ThreadLocalRandom.current().nextInt(1_000_000)));
-    private final Field population = new Field("population", "Players per generation",
+    private final Field population = new Field(fields, "population", "Players per generation",
             String.valueOf(RunSettings.DEFAULT_POPULATION));
-    private final Field games = new Field("games", "Games per player",
+    private final Field games = new Field(fields, "games", "Games per player",
             String.valueOf(RunSettings.DEFAULT_GAMES_PER_PLAYER));
+    private final JPanel advanced = new JPanel(new GridBagLayout());
+    private final JButton showAdvanced = Look.button("Advanced", () -> showAdvanced(!advanced.isVisible()));
+    private final JButton allConnections = Look.button("All inputs to all outputs",
+            () -> startWith(InitialConnections.ALL));
+    private final JButton noConnections = Look.button("None", () -> startWith(InitialConnections.NONE));
+    private InitialConnections startingConnections;
+    private final Field addNode;
+    private final Field addConnection;
     private final JButton start = Look.button("Start training", this::create);
     private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
@@ -54,11 +66,73 @@ public final class NewTrainingPanel extends Form {
         this.session = session;
         this.created = created;
         fields.setOpaque(false);
-        JPanel top = new JPanel(new BorderLayout());
+        advanced.setOpaque(false);
+        addStartingConnections();
+        addNode = new Field(advanced, "addNode", "Probability that a child gets a new node",
+                String.valueOf(Evolution.DEFAULT.addNode()));
+        addConnection = new Field(advanced, "addConnection", "Probability that a child gets a new connection",
+                String.valueOf(Evolution.DEFAULT.addConnection()));
+        startWith(Evolution.DEFAULT.startingConnections());
+        showAdvanced(false);
+        JPanel toggle = row(showAdvanced);
+        toggle.setBorder(BorderFactory.createEmptyBorder(0, -8, 12, 0));
+        JPanel all = new JPanel(new BorderLayout());
+        all.setOpaque(false);
+        all.add(fields, BorderLayout.NORTH);
+        all.add(toggle);
+        all.add(advanced, BorderLayout.SOUTH);
+        JPanel top = new JPanel(new BorderLayout()) {
+            /** As narrow as the scroll pane, even if a message about a mistake is wider. */
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(0, super.getPreferredSize().height);
+            }
+        };
         top.setOpaque(false);
-        top.add(fields, BorderLayout.NORTH);
+        top.add(all, BorderLayout.NORTH);
         fill(Look.scrollable(top), List.of(start, folder, backButton()));
         useFolder();
+    }
+
+    private static JPanel row(JButton... buttons) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row.setOpaque(false);
+        for (JButton button : buttons) {
+            row.add(button);
+        }
+        row.setBorder(BorderFactory.createEmptyBorder(0, -8, 0, 0));
+        return row;
+    }
+
+    private void addStartingConnections() {
+        GridBagConstraints at = below();
+        advanced.add(Look.label("Connections of the first networks", Font.PLAIN, 14, Look.MUTED), at);
+        at.insets = new Insets(0, 0, 10, 0);
+        advanced.add(row(allConnections, noConnections), at);
+    }
+
+    private void startWith(InitialConnections connections) {
+        startingConnections = connections;
+        allConnections.setSelected(connections == InitialConnections.ALL);
+        noConnections.setSelected(connections == InitialConnections.NONE);
+    }
+
+    private void showAdvanced(boolean visible) {
+        advanced.setVisible(visible);
+        showAdvanced.setSelected(visible);
+        revalidate();
+        repaint();
+    }
+
+    private static GridBagConstraints below() {
+        GridBagConstraints at = new GridBagConstraints();
+        at.gridy = GridBagConstraints.RELATIVE;
+        at.gridx = 0;
+        at.anchor = GridBagConstraints.WEST;
+        at.fill = GridBagConstraints.HORIZONTAL;
+        at.weightx = 1;
+        at.insets = new Insets(0, 0, 3, 0);
+        return at;
     }
 
     private void useFolder() {
@@ -104,27 +178,22 @@ public final class NewTrainingPanel extends Form {
         final JTextField input;
         final JLabel error = Look.label(" ", Font.PLAIN, 13, Look.ERROR);
 
-        Field(String id, String label, String value) {
+        Field(JPanel parent, String id, String label, String value) {
             input = Look.input(id, value, 18);
             input.setMinimumSize(new Dimension(120, input.getPreferredSize().height));
             input.addActionListener(_ -> create());
             error.setName(id + "Error");
-            GridBagConstraints at = new GridBagConstraints();
-            at.gridy = GridBagConstraints.RELATIVE;
-            at.gridx = 0;
-            at.anchor = GridBagConstraints.WEST;
-            at.fill = GridBagConstraints.HORIZONTAL;
-            at.weightx = 1;
-            at.insets = new Insets(0, 0, 3, 0);
+            GridBagConstraints at = below();
             JLabel title = Look.label(label, Font.PLAIN, 14, Look.MUTED);
             title.setLabelFor(input);
             JPanel above = new JPanel(new BorderLayout(12, 0));
             above.setOpaque(false);
             above.add(title, BorderLayout.WEST);
             above.add(error);
-            fields.add(above, at);
+            above.setMinimumSize(new Dimension(0, above.getPreferredSize().height));
+            parent.add(above, at);
             at.insets = new Insets(0, 0, 10, 0);
-            fields.add(input, at);
+            parent.add(input, at);
         }
 
         String text() {
@@ -149,6 +218,14 @@ public final class NewTrainingPanel extends Form {
 
         int count() {
             return number().intValueExact();
+        }
+
+        double probability() {
+            try {
+                return Double.parseDouble(text().replace(',', '.'));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Enter a number from 0 to 1, such as 0.05", e);
+            }
         }
 
         /** Passes the number to a test with limits. */
@@ -178,26 +255,37 @@ public final class NewTrainingPanel extends Form {
         }
     }
 
-    private static RunSettings settings(String name, long seed, int population, int games) {
-        return new RunSettings(name, seed, population, games, World.RULES_VERSION, Rules.standard(), Instant.now());
+    private static RunSettings settings(String name, long seed, int population, int games,
+                                        Evolution evolution) {
+        return new RunSettings(name, seed, population, games, World.RULES_VERSION, Rules.standard(), evolution,
+                Instant.now());
     }
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */
     boolean check() {
         int players = RunSettings.DEFAULT_POPULATION;
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
+        Evolution usual = Evolution.DEFAULT;
+        boolean growthIsRight = addNode.check(
+                () -> new Evolution(InitialConnections.ALL, addNode.probability(), usual.addConnection()))
+                & addConnection.check(
+                () -> new Evolution(startingConnections, usual.addNode(), addConnection.probability()));
+        if (!growthIsRight) {
+            showAdvanced(true); // Otherwise nobody would see what is wrong.
+        }
         // No short circuit: every field shows its own error.
-        return name.check(() -> settings(name.text(), 0, players, plays))
+        return growthIsRight & name.check(() -> settings(name.text(), 0, players, plays, usual))
                 & seed.check(seed::seed)
-                & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays)))
-                & games.check(() -> games.checkCount(count -> settings("run", 0, players, count)));
+                & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, usual)))
+                & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, usual)));
     }
 
     private void create() {
         if (!start.isEnabled() || !check()) {
             return;
         }
-        RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count());
+        RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
+                new Evolution(startingConnections, addNode.probability(), addConnection.probability()));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -223,14 +311,16 @@ public final class NewTrainingPanel extends Form {
             throw new NameTakenException();
         }
         RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
-                settings.gamesPerPlayer());
+                settings.gamesPerPlayer(), settings.evolution());
         return TrainingRun.create(root, named, threads);
     }
 
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
-        for (Field field : List.of(name, seed, population, games)) {
+        allConnections.setEnabled(!busy);
+        noConnections.setEnabled(!busy);
+        for (Field field : List.of(name, seed, population, games, addNode, addConnection)) {
             field.input.setEnabled(!busy);
         }
     }

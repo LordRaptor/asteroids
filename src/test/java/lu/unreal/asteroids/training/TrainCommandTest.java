@@ -22,6 +22,7 @@ import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.neat.InitialConnections;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,6 +60,25 @@ class TrainCommandTest {
     }
 
     @Test
+    void networksOfANewRunGrowAsAsked() throws IOException {
+        String[] growth = {"--start-connections", "none", "--add-node", "0.25", "--add-connection", "1"};
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", growth[0], growth[1],
+                growth[2], growth[3], growth[4], growth[5]), err);
+        assertTrue(out.contains("starting connections none, new node 0.25, new connection 1.0"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(new Evolution(InitialConnections.NONE, 0.25, 1), run.settings().evolution());
+            assertEquals(0, run.history().getFirst().best().connections().size());
+        }
+        assertEquals(2, train("run", "--generations", "1", "--start-connections", "all"));
+        assertEquals(2, train("run", "--generations", "1", "--add-node", "0.5"));
+        assertEquals(2, train("run", "--generations", "1", "--add-connection", "0.5"));
+        assertTrue(err.contains("new connection 1.0"), err);
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertEquals(0, train("run", "--generations", "1", growth[0], growth[1], growth[2], growth[3], growth[4],
+                growth[5]), err);
+    }
+
+    @Test
     void unknownOptionShowsUsage() {
         assertUsage("--train", "x", "--speed", "3");
         assertUsage("--train");
@@ -68,6 +88,12 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--population", "1");
         assertUsage("--train", "x", "--generations", "0");
         assertUsage("--train", "x", "--threads", "0");
+        assertUsage("--train", "x", "--add-node", "1.1");
+        assertUsage("--train", "x", "--add-connection", "NaN");
+        assertUsage("--train", "x", "--add-connection", "x");
+        assertUsage("--train", "x", "--start-connections", "some");
+        assertUsage("--train", "x", "--start-connections", "none", "--add-connection", "0");
+        assertUsage("--evaluate", "x", "--add-node", "0.1");
         assertUsage("--train", "x", "--seed", "1", "--seed", "2");
         assertUsage("--train", "x", "--evaluate", "x");
         assertUsage("--train", " ");
