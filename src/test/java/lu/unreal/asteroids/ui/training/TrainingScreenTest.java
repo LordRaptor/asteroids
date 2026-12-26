@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.ui.training;
 
+import static lu.unreal.asteroids.ui.training.Records.await;
 import static lu.unreal.asteroids.ui.training.Records.find;
 import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
 import static lu.unreal.asteroids.ui.training.Records.record;
@@ -13,12 +14,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
@@ -159,6 +160,71 @@ class TrainingScreenTest {
     }
 
     @Test
+    void newGenerationsReachTheChartAndTheHistory() throws Exception {
+        training.history = Records.history(20);
+        create(true);
+        training.finish(record(20, 1e6, 1), null);
+        onSwingThread(() -> {
+            assertEquals(20, part(ProgressChart.class).champion());
+            HistoryPanel history = part(HistoryPanel.class);
+            assertEquals(21, history.table().getRowCount());
+            assertEquals(20, history.table().getValueAt(0, HistoryTableModel.GENERATION));
+        });
+    }
+
+    @Test
+    void latestGoesBackToTheLiveReplay() throws Exception {
+        training.history = Records.history(20);
+        create(false);
+        click("< Older");
+        assertEquals(Seeds.test(0), replaySeed());
+        click("Latest");
+        assertEquals(Seeds.training(training.settings().seed(), 19, 0), replaySeed());
+    }
+
+    @Test
+    void timerRunsOnlyWhileTheScreenIsShown() throws Exception {
+        create(true);
+        onSwingThread(() -> screen.addNotify());
+        training.finishedGames = 10;
+        await(() -> status().contains("10 of 750"));
+        onSwingThread(() -> screen.removeNotify());
+        training.finishedGames = 20;
+        Thread.sleep(400);
+        assertTrue(status().contains("10 of 750"), status());
+    }
+
+    @Test
+    void longNameIsShortenedInsteadOfTheStatus() throws Exception {
+        training.name = "A very long name ".repeat(30);
+        create(true);
+        onSwingThread(() -> {
+            JLabel status = find(screen, JLabel.class, "status");
+            JLabel name = find(screen, JLabel.class, "runName");
+            for (int width : new int[] {1280, 640}) {
+                Records.paint(screen, width, 480);
+                assertEquals(status.getPreferredSize().width, status.getWidth());
+                assertTrue(name.getX() > status.getX() + status.getWidth(), "no overlap");
+                assertTrue(name.getWidth() > 50 && name.getX() + name.getWidth() < width, "name is visible");
+            }
+            Records.paint(screen, 200, 480);
+            assertTrue(status.getWidth() < 200);
+        });
+    }
+
+    @Test
+    void closingSaysWhatAFailingSaveMeans() throws Exception {
+        create(true);
+        training.finish(record(0), new IOException("the disk is full"));
+        assertFalse(notice("problem").contains("trained again"));
+        click("Menu");
+        assertTrue(notice("problem").contains("trained again"));
+        assertTrue(notice("problem").contains("the disk is full"));
+        training.canClose.countDown();
+        await(() -> menus.get() == 1);
+    }
+
+    @Test
     void menuWaitsForTheRunWhileTheScreenGoesOn() throws Exception {
         training.history = Records.history(3);
         create(true);
@@ -239,6 +305,12 @@ class TrainingScreenTest {
         return text[0];
     }
 
+    private long replaySeed() throws Exception {
+        long[] seed = new long[1];
+        onSwingThread(() -> seed[0] = part(ReplayPanel.class).game().orElseThrow().world().seed());
+        return seed[0];
+    }
+
     private JButton button(String name) {
         return find(screen, JButton.class, name);
     }
@@ -278,9 +350,4 @@ class TrainingScreenTest {
         return null;
     }
 
-    private static void await(Callable<Boolean> condition) throws Exception {
-        while (!condition.call()) {
-            Thread.sleep(5);
-        }
-    }
 }

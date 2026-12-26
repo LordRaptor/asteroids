@@ -17,7 +17,8 @@ final class FakeTraining implements Training {
     final CountDownLatch canClose = new CountDownLatch(1);
     volatile Throwable closeFailure;
     volatile State state = State.PAUSED;
-    int finishedGames;
+    volatile int finishedGames;
+    String name = "fake";
     boolean rulesChanged;
     boolean balanceChanged;
     List<String> warnings = List.of();
@@ -44,7 +45,7 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings("fake", 42, 150, 5, World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
+        return new RunSettings(name, 42, 150, 5, World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
     }
 
     @Override

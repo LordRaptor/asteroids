@@ -35,6 +35,10 @@ public final class TrainingScreen extends JPanel {
     private static final int TIMER_MILLIS = 100;
     private static final int GAP = 8;
     private static final int SIDE = 12;
+    /** How long a closing window waits for the last save. Unsaved generations are trained again next time. */
+    private static final int LONGEST_SAVING_MILLIS = 2000;
+    /** How long a closing window then says that generations are lost. */
+    private static final int NOTICE_MILLIS = 4000;
     private static final String CHART = "Chart";
     private static final String HISTORY = "History";
 
@@ -75,6 +79,10 @@ public final class TrainingScreen extends JPanel {
     /** What to do once the run is closed, or {@code null} while it is open. */
     private List<Runnable> whenClosed;
     private boolean closed;
+    /** Runs while the window is closing, otherwise {@code null}. */
+    private Timer leaving;
+    /** Whether the closing window only stays open to say that generations are lost. */
+    private boolean lastNotice;
 
     /**
      * Shows a run and takes it over: {@link #close} closes it.
@@ -162,12 +170,26 @@ public final class TrainingScreen extends JPanel {
     private JPanel footer() {
         JPanel footer = new JPanel(new Stack());
         footer.setBackground(Look.BACKGROUND);
-        JPanel statusRow = new JPanel(new BorderLayout());
+        JLabel name = Look.label(training.settings().name(), Font.PLAIN, 14, Look.MUTED);
+        name.setName("runName");
+        name.setToolTipText(training.settings().name());
+        JPanel statusRow = new JPanel(new BorderLayout()) {
+            /** Gives the status all the space it needs, so that a long name is shortened instead. */
+            @Override
+            public void doLayout() {
+                int free = Math.max(0, getWidth() - 2 * SIDE);
+                int height = Math.max(0, getHeight() - 2 * GAP);
+                int wide = Math.min(free, status.getPreferredSize().width);
+                int rest = Math.min(Math.max(0, free - wide - 2 * SIDE), name.getPreferredSize().width);
+                status.setBounds(SIDE, GAP, wide, height);
+                name.setBounds(SIDE + free - rest, GAP, rest, height);
+            }
+        };
         statusRow.setOpaque(false);
         statusRow.setBorder(BorderFactory.createEmptyBorder(GAP, SIDE, GAP, SIDE));
         status.setName("status");
         statusRow.add(status);
-        statusRow.add(Look.label(training.settings().name(), Font.PLAIN, 14, Look.MUTED), BorderLayout.EAST);
+        statusRow.add(name, BorderLayout.EAST);
         JPanel buttons = new JPanel(new BorderLayout());
         buttons.setOpaque(false);
         buttons.setBorder(BorderFactory.createEmptyBorder(0, SIDE, GAP, SIDE));
@@ -336,6 +358,45 @@ public final class TrainingScreen extends JPanel {
         update();
     }
 
+    /**
+     * Closes the run because the window closes. This gives up waiting after a short time. If generations are lost, it
+     * says so for some seconds first; whoever closes the window again then does not have to wait.
+     *
+     * @param leave closes the window
+     */
+    public void quit(Runnable leave) {
+        if (closed || lastNotice) {
+            if (leaving != null) {
+                leaving.stop();
+            }
+            leave.run();
+        } else if (leaving == null) {
+            leaving = later(LONGEST_SAVING_MILLIS, () -> showLastNotice(leave));
+            close(() -> {
+                if (closeFailure == null) {
+                    leaving.stop();
+                    leave.run();
+                } else if (!lastNotice) {
+                    showLastNotice(leave);
+                }
+            });
+        }
+    }
+
+    private void showLastNotice(Runnable leave) {
+        lastNotice = true;
+        leaving.stop();
+        leaving = later(NOTICE_MILLIS, leave);
+        update();
+    }
+
+    private static Timer later(int millis, Runnable action) {
+        Timer timer = new Timer(millis, _ -> action.run());
+        timer.setRepeats(false);
+        timer.start();
+        return timer;
+    }
+
     private void closed() {
         closed = true;
         update();
@@ -376,6 +437,9 @@ public final class TrainingScreen extends JPanel {
     }
 
     private String statusText(TrainingService.State state, int finished, int games) {
+        if (lastNotice) {
+            return "Closing in a few seconds. Close the window again to leave now.";
+        }
         if (closed) {
             return "Closed.";
         }
@@ -398,6 +462,12 @@ public final class TrainingScreen extends JPanel {
     private String problemText(TrainingService.State state) {
         if (closeFailure != null) {
             return Problems.closing(closeFailure);
+        }
+        if (lastNotice) {
+            return Problems.givingUp();
+        }
+        if (whenClosed != null && !closed && saveFailure != null) {
+            return Problems.lastAttempt(saveFailure);
         }
         if (state == TrainingService.State.FAILED && failure != null) {
             return Problems.training(failure);

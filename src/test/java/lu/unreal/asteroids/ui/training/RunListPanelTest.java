@@ -78,6 +78,20 @@ class RunListPanelTest {
         assertFalse(opened.isDone());
     }
 
+    @Test
+    void runsOfAnotherVersionAreNotCalledDamaged() throws Exception {
+        TrainingRun run = create("run");
+        run.close();
+        Path settings = run.folder().resolve("run.json");
+        Files.writeString(settings, Files.readString(settings).replaceFirst("\"format\": *1", "\"format\": 2"));
+        show(root);
+        awaitMessage("opens paused");
+        open();
+        awaitMessage("Another version");
+        awaitMessage("not damaged");
+        assertFalse(opened.isDone());
+    }
+
     private TrainingRun create(String name) throws IOException {
         return TrainingRun.create(root, new RunSettings(name, 1, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
     }

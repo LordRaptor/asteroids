@@ -5,6 +5,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
 import lu.unreal.asteroids.training.RunLockedException;
+import lu.unreal.asteroids.training.RunVersionException;
 
 /** Says in plain words what went wrong with a run, and what the user can do. */
 final class Problems {
@@ -14,13 +15,15 @@ final class Problems {
     static String opening(String name, Throwable failure) {
         String start = "\u201c" + name + "\u201d can't be opened. ";
         return switch (failure) {
+            case RunVersionException _ -> start + "Another version of the game made it. Its files are not damaged:"
+                    + " open it with that version, or start a new training.\n" + details(failure);
             case RunLockedException _ -> start + "It is already open in another window or program. Close it there,"
                     + " then try again.";
             case NoSuchFileException _ -> start + "Some of its files are missing. If you moved or deleted them, put"
                     + " them back, then try again.\n" + details(failure);
             case FileSystemException _ -> start + "Its files can't be read right now. Another program may be using"
                     + " them. Wait a moment, then try again.\n" + details(failure);
-            default -> start + "Its files are damaged, or another version of the game wrote them. Nothing was changed."
+            default -> start + "Its files are damaged. Nothing was changed."
                     + " You can put back a copy of its folder if you have one, or start a new training.\n"
                     + details(failure);
         };
@@ -44,6 +47,16 @@ final class Problems {
     static String closing(Throwable failure) {
         return "The last generations could not be saved. They are trained again when you continue this run, with the"
                 + " same results. " + details(failure);
+    }
+
+    static String lastAttempt(IOException failure) {
+        return "The last generations are not saved yet. This is the last attempt. If it fails, they are trained again"
+                + " when you continue this run, with the same results. " + details(failure);
+    }
+
+    static String givingUp() {
+        return "Saving takes too long. Another program may be using the files. Generations that are not saved are"
+                + " trained again when you continue this run, with the same results.";
     }
 
     static String training(Throwable failure) {
