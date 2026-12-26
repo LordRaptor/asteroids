@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import lu.unreal.asteroids.world.AsteroidSize;
 import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.PickupType;
 import lu.unreal.asteroids.world.Ship;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -64,6 +65,42 @@ class WorldPainterTest {
         int held = coloured(holding);
         Worlds.fly(holding, Controls.IDLE, 1000);
         assertEquals(held, coloured(holding));
+    }
+
+    /** Thin lines need at least the contrast that small text needs: 4.5 to 1. */
+    @Test
+    void everythingStandsOutFromTheBackground() {
+        BufferedImage empty = paint(Worlds.with(0, Worlds.ship(100, 100)), 1280, 900);
+        for (AsteroidSize size : AsteroidSize.values()) {
+            World one = Worlds.with(0, Worlds.ship(100, 100), Worlds.resting(size, 640, 450));
+            double contrast = contrast(paint(one, 1280, 900), empty);
+            assertTrue(contrast >= 4.5, size + ": " + contrast);
+        }
+        for (PickupType type : PickupType.values()) {
+            World one = Worlds.withPickup(Worlds.ship(100, 100), Worlds.pickup(type, 640, 450));
+            double contrast = contrast(paint(one, 1280, 900), empty);
+            assertTrue(contrast >= 4.5, type + ": " + contrast);
+        }
+    }
+
+    /** The contrast between black and the brightest pixel that differs from the empty playfield, as in WCAG. */
+    private static double contrast(BufferedImage image, BufferedImage empty) {
+        double brightest = 0;
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                if (image.getRGB(x, y) != empty.getRGB(x, y)) {
+                    Color color = new Color(image.getRGB(x, y));
+                    brightest = Math.max(brightest, 0.2126 * linear(color.getRed())
+                            + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue()));
+                }
+            }
+        }
+        return (brightest + 0.05) / 0.05;
+    }
+
+    private static double linear(int value) {
+        double share = value / 255.0;
+        return share <= 0.04045 ? share / 12.92 : Math.pow((share + 0.055) / 1.055, 2.4);
     }
 
     /** Counts the bluish pixels around the ship, which only shields have. */

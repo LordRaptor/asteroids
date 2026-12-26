@@ -122,7 +122,7 @@ public final class WorldPainter {
         return switch (size) {
             case HUGE -> Color.GRAY;
             case LARGE -> Color.GREEN;
-            case MEDIUM -> Color.BLUE;
+            case MEDIUM -> new Color(130, 130, 255); // pure blue is hard to see on black
             case SMALL -> Color.RED;
             case TINY -> Color.LIGHT_GRAY;
         };
