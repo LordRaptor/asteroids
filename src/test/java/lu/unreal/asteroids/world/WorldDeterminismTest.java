@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.world;
 
+import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,11 +37,11 @@ class WorldDeterminismTest {
         World second = playToLevel2(Controls.of(Turn.LEFT, true, true));
         assertNotEquals(first.steps(), second.steps());
         assertEquals(Worlds.describe(first.asteroids()), Worlds.describe(second.asteroids()));
-        assertEquals(Worlds.describe(Level.create(7, 2)), Worlds.describe(first.asteroids()));
+        assertEquals(Worlds.describe(Level.create(RULES, 7, 2)), Worlds.describe(first.asteroids()));
     }
 
     private static World playToLevel2(Controls controls) {
-        World world = new World(7, PLENTY_OF_SHIPS);
+        World world = new World(7, PLENTY_OF_SHIPS, RULES);
         while (world.level() == 1) {
             assertTrue(world.steps() < 1_000_000, "level 1 was never cleared");
             world.step(controls);
@@ -50,7 +51,7 @@ class WorldDeterminismTest {
 
     /** Plays 10,000 steps with random controls and describes the game at every 100th. */
     private static List<String> playRandomly(long seed) {
-        World world = new World(seed, PLENTY_OF_SHIPS);
+        World world = new World(seed, PLENTY_OF_SHIPS, RULES);
         SeededRandom random = new SeededRandom(99);
         Turn[] turns = Turn.values();
         Controls controls = Controls.IDLE;

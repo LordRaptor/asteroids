@@ -52,7 +52,7 @@ class BrainPlayerTest {
     }
 
     private static String play(Player player) {
-        World world = new World(5, World.NORMAL_EXTRA_SHIPS);
+        World world = new World(5, 3, Worlds.RULES);
         while (!world.gameOver() && world.seconds() < 60) {
             world.step(player.decide(world));
         }
@@ -66,7 +66,8 @@ class BrainPlayerTest {
     }
 
     private static void assertControls(Turn turn, boolean thrust, boolean fire, double... outputs) {
-        Controls controls = new BrainPlayer(genome(BrainKind.withoutMemory(), outputs)).decide(new World(1, 0));
+        Controls controls = new BrainPlayer(genome(BrainKind.withoutMemory(), outputs))
+                .decide(new World(1, 0, Worlds.RULES));
         assertEquals(new Controls(turn, thrust, fire), controls);
     }
 

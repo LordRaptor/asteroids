@@ -89,6 +89,8 @@ public interface Player {
 
 ### Task 2: Ship, weapons, shots, pickups
 
+> Later change: the values below moved to `src/main/resources/balance.json`, read by `world.Rules`, and `Ship`, `Asteroid`, `Level.create` and `World` take the rules. A pickup shield now lasts until the first impact. The spec and the code are up to date; the numbers and signatures in Tasks 2 to 4 show the first version.
+
 **Files:** Create `world/Ship.java`, `world/Weapon.java`, `world/WeaponType.java`, `world/Shot.java`, `world/Pickup.java`, `world/PickupType.java`. Tests: `ShipTest`, `WeaponTest`.
 
 **Produces** (public read access; changing methods are package-private):
@@ -243,7 +245,7 @@ public final class BrainPlayer implements Player { public BrainPlayer(Genome gen
 | 0-15 | For 8 sectors of 45°, the first centred on the nose, then clockwise as seen by turning right: `near(d)` of the nearest asteroid, and its closing speed `clamp(v / 300)`, positive when approaching. An asteroid counts in every sector it covers. Empty sector: 0, 0 |
 | 16-20 | Nearest asteroid overall: sine and cosine of its bearing (right is positive), `near(d)`, speed relative to the ship across the line of sight `clamp(v / 300)` (positive: its bearing moves clockwise), `size.radius() / 75` |
 | 21-22 | Own speed forwards and to the right, `clamp(v / 400)` |
-| 23 | Shield seconds left / 3 |
+| 23 | 1 while a pickup shield is held, otherwise the share left of the time of a new ship's shield |
 | 24 | 1 if the weapon is ready, otherwise 0 |
 | 25-27 | Nearest pickup: sine and cosine of its bearing, `near(distance)`; all 0 if there is none |
 
