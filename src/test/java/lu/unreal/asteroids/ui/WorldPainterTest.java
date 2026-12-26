@@ -70,17 +70,22 @@ class WorldPainterTest {
     /** Thin lines need at least the contrast that small text needs: 4.5 to 1. */
     @Test
     void everythingStandsOutFromTheBackground() {
-        BufferedImage empty = paint(Worlds.with(0, Worlds.ship(100, 100)), 1280, 900);
-        for (AsteroidSize size : AsteroidSize.values()) {
-            World one = Worlds.with(0, Worlds.ship(100, 100), Worlds.resting(size, 640, 450));
-            double contrast = contrast(paint(one, 1280, 900), empty);
-            assertTrue(contrast >= 4.5, size + ": " + contrast);
+        for (int width : new int[] {1280, 820, 410}) {
+            for (AsteroidSize size : AsteroidSize.values()) {
+                checkContrast(size + " at " + width, width,
+                        Worlds.with(0, Worlds.ship(100, 100), Worlds.resting(size, 640, 450)));
+            }
+            for (PickupType type : PickupType.values()) {
+                checkContrast(type + " at " + width, width,
+                        Worlds.withPickup(Worlds.ship(100, 100), Worlds.pickup(type, 640, 450)));
+            }
         }
-        for (PickupType type : PickupType.values()) {
-            World one = Worlds.withPickup(Worlds.ship(100, 100), Worlds.pickup(type, 640, 450));
-            double contrast = contrast(paint(one, 1280, 900), empty);
-            assertTrue(contrast >= 4.5, type + ": " + contrast);
-        }
+    }
+
+    private static void checkContrast(String name, int width, World world) {
+        BufferedImage empty = paint(Worlds.with(0, Worlds.ship(100, 100)), width, width * 900 / 1280);
+        double contrast = contrast(paint(world, width, width * 900 / 1280), empty);
+        assertTrue(contrast >= 4.5, name + ": " + contrast);
     }
 
     /** The contrast between black and the brightest pixel that differs from the empty playfield, as in WCAG. */
