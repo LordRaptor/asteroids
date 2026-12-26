@@ -228,7 +228,7 @@ public final class World {
 public final class Senses {
     public static final int INPUTS = 28, OUTPUTS = 3;
     public static final List<String> INPUT_LABELS, OUTPUT_LABELS; // outputs: "turn", "thrust", "fire"
-    public void read(World world, double[] inputs);               // fills all 28, allocates nothing
+    public void read(World world, double[] inputs);               // fills all 28, creates no objects (StrictMath.sin and cos do inside the JDK)
 }
 public final class SpinAndFirePlayer implements Player {}         // always Controls.of(RIGHT, false, true)
 public final class BrainPlayer implements Player { public BrainPlayer(Genome genome); public Brain brain(); }
@@ -239,7 +239,7 @@ public final class BrainPlayer implements Player { public BrainPlayer(Genome gen
 | Index | Input |
 |---|---|
 | 0-15 | For 8 sectors of 45°, the first centred on the nose, then clockwise as seen by turning right: `near(d)` of the nearest asteroid, and its closing speed `clamp(v / 300)`, positive when approaching. An asteroid counts in every sector it covers. Empty sector: 0, 0 |
-| 16-20 | Nearest asteroid overall: sine and cosine of its bearing (right is positive), `near(d)`, sideways speed relative to the ship `clamp(v / 300)`, `size.radius() / 75` |
+| 16-20 | Nearest asteroid overall: sine and cosine of its bearing (right is positive), `near(d)`, speed relative to the ship across the line of sight `clamp(v / 300)` (positive: its bearing moves clockwise), `size.radius() / 75` |
 | 21-22 | Own speed forwards and to the right, `clamp(v / 400)` |
 | 23 | Shield seconds left / 3 |
 | 24 | 1 if the weapon is ready, otherwise 0 |
@@ -248,7 +248,7 @@ public final class BrainPlayer implements Player { public BrainPlayer(Genome gen
 **Outputs** (TANH): turn below -0.3 is left, above 0.3 right; thrust and fire are on above 0. `BrainPlayer.reset()` resets the brain. Its constructor rejects genomes with other input or output counts.
 
 - [ ] **Step 1: Write the failing tests**
-  - `turningShipAndFieldTogetherChangesNothing`: rotating everything by 90° about the ship leaves the 28 inputs equal within 1e-9.
+  - `turningShipAndFieldTogetherChangesNothing`: turning the ship by whole steps and everything else by the same angle about it leaves the 28 inputs equal within 1e-9.
   - `seesAcrossTheEdge`: ship at x 1270 heading right, asteroid at x 30: sector 0 sees it.
   - `asteroidOnTheRightHasPositiveSine`; `approachingAsteroidHasPositiveClosingSpeed`.
   - `allInputsAreWithinOne`: 50 random games of 3,600 steps, every value finite and in -1..1.
