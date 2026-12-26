@@ -74,7 +74,7 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - No asteroid starts within 200 units of the ship's starting point. **(call)**
 - Collisions, shots and pickups work across the screen edges, matching what is drawn.
 - Fast shots cannot skip over small asteroids. Ship speed is capped at 800 units/s. **(call)**
-- The ship collides when its outline touches an asteroid's outline.
+- The ship collides when its outline touches an asteroid's outline. This includes the way it took during a step, so a fast ship cannot skip over an asteroid either.
 - Fire rates are measured in game time and do not depend on the step size.
 - A Gatling shot does 12 damage instead of 5. Until now the pickup did less damage per second than the basic
   weapon. **(call)**
