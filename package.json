@@ -1,0 +1,13 @@
+{
+  "name": "asteroids-release-tooling",
+  "description": "Release tooling only (semantic-release); the application is built with Gradle.",
+  "private": true,
+  "engines": {
+    "node": ">=26.13"
+  },
+  "devDependencies": {
+    "@semantic-release/exec": "8.0.1",
+    "conventional-changelog-conventionalcommits": "10.4.3",
+    "semantic-release": "26.0.3"
+  }
+}
