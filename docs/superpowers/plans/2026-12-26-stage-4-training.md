@@ -1,0 +1,193 @@
+# Stage 4: Training Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Evolve players with Omnius from the command line, on several cores, saved after every generation and continued exactly.
+
+**Architecture:** `TrainingRun` is one saved run: it trains one generation per call and saves it. `TrainingService` calls it in a loop on its own thread and tells listeners. The command line and the stage 5 window both use the service.
+
+**Tech Stack:** Java 25, Omnius core 1.2.0, Gson 2.15.0 (own dependency, because Omnius does not pass it on), JUnit 5
+
+**Spec:** `docs/superpowers/specs/2026-12-26-ai-player-design.md`
+
+Names of `world` and `player` come from the stage 2 plan.
+
+## Global Constraints
+
+- All players of a generation play the same 5 seeds (default), and the next generation gets new ones.
+- Training games: one ship (`extraShips` 0), at most 3 minutes of game time, or 20 seconds without hitting an asteroid.
+- Fitness: average over the games of points plus one point per second survived.
+- 10 fixed test seeds, never used in training. The best player so far is chosen by test score.
+- Training uses `max(1, cores - 1)` threads. Results do not depend on the number of threads.
+- Saved after every generation; replaced in one move; previous save kept; locked files retried; failure to save never stops training.
+- Continuing gives the same results as never stopping, on the same machine, Java and game version.
+- `training` imports nothing from Swing.
+
+## Review Focus
+
+- The same run is opened twice, for example window and command line: the second is refused with a clear message (Task 2).
+- The computer loses power while saving: the run opens with at most one generation repeated (Task 2).
+- A run name contains characters that Windows forbids, or is empty or a reserved name like `CON` (Task 2).
+- The disk is full or a file stays locked for minutes: training goes on and nothing is missing later (Task 2).
+- Ctrl+C on the command line: it stops cleanly and the run can continue (Task 4).
+
+## Order
+
+Tasks 1 and 2 in parallel, then 3, then 4, then 5. Tasks 1 and 2 may start while stage 3 is still optimizing. Merge after stage 3, because `RULES_VERSION` may still change there.
+
+---
+
+### Task 1: Games, seeds and fitness
+
+**Files:** Create `training/TrainingGame.java`, `training/GameResult.java`, `training/Seeds.java`. Tests: `TrainingGameTest`, `SeedsTest`.
+
+**Produces:**
+
+```java
+public record GameResult(int score, double seconds, long shotsFired, long shotsHit) { public double fitness(); } // score + seconds
+public final class TrainingGame {   // also used for replays, so both follow the same limits
+    public static final int MAX_STEPS = 10_800, MAX_STEPS_WITHOUT_HIT = 1_200;
+    public TrainingGame(long seed, Player player);  // resets the player
+    public World world(); public boolean finished(); public void step(); public GameResult result();
+    public static GameResult play(long seed, Player player, BooleanSupplier cancelled); // checks every 600 steps; throws CancellationException
+}
+public final class Seeds {
+    public static long training(long runSeed, int generation, int game); // SeededRandom.derived(runSeed, generation, game).nextLong()
+    public static long test(int game);                                   // SeededRandom.derived(0x7E57_5EEDL, game).nextLong(), game 0..9
+    public static final int TEST_GAMES = 10;
+}
+```
+
+`finished()`: game over, `steps() >= MAX_STEPS`, or `steps() - lastHitStep() >= MAX_STEPS_WITHOUT_HIT`.
+
+- [ ] **Step 1: Write the failing tests**
+  - `idlePlayerEndsAfterTwentySeconds` at the latest; `hittingResetsTheLimit`; `neverLongerThanThreeMinutes` (use an invulnerable scripted case or a package-private limit).
+  - `fitnessAddsPointsAndSeconds`: `new GameResult(300, 42.5, 9, 3).fitness() == 342.5`.
+  - `generationsAndGamesGetDifferentSeeds`: 1,000 generations of 5 games for 3 run seeds give no duplicates and no test seed.
+- [ ] **Step 2:** `./gradlew test --tests '*TrainingGameTest' --tests '*SeedsTest'` fails.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Same command passes.
+- [ ] **Step 5:** Commit `feat: add training games with fixed limits`.
+
+### Task 2: Run folder
+
+**Files:** Create `training/RunSettings.java`, `training/GenerationRecord.java`, `training/RunFolder.java`, `training/RunSummary.java`, `training/RunLockedException.java`. Test: `RunFolderTest`. Add `com.google.code.gson:gson:2.15.0`.
+
+**Produces:**
+
+```java
+public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Instant created) {} // population 2..10_000, games 1..100
+public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore, int species) {}
+public record RunSummary(Path folder, String name, int generations, Instant lastSaved) {}
+public final class RunFolder implements AutoCloseable {
+    public static Path defaultRoot();                       // ~/.asteroids/runs
+    public static List<RunSummary> list(Path root);         // newest first; skips folders that are not runs
+    public static RunFolder create(Path root, RunSettings settings);
+    public static RunFolder open(Path folder);              // throws RunLockedException
+    public RunSettings settings(); public List<GenerationRecord> history();
+    Optional<String> trainerJson();
+    void save(GenerationRecord record, String trainerJson) throws IOException;
+}
+```
+
+**Format:**
+
+| File | Content |
+|---|---|
+| `run.json` | `format` 1 and the settings; seed as a string; written once |
+| `history.jsonl` | one generation per line, genome from `Genome.toJson()`; only ever appended |
+| `trainer.json`, `trainer.json.bak` | `Trainer.toJson()`, and the one before |
+| `run.lock` | held with a `FileLock` while the run is open |
+
+- **Saving:** append the generation to the history and force it to disk. Write `trainer.json.tmp` and force it, move `trainer.json` to `.bak`, then move the new one into place (`ATOMIC_MOVE`). The history is therefore never behind the trainer.
+- **Retry:** 10 tries, waiting 50 ms and doubling up to 1 s. After a failure the records stay in memory; the next save writes them first, then the newest trainer.
+- **Opening:** read `trainer.json`; if missing or damaged, use the backup. Let G be its generation. Ignore a damaged last line and all records from G on, and cut them off at the next save. If a record below G is missing or damaged, opening fails and names the file and line; no file is changed.
+- **Folder names:** the name with everything except letters, digits, space, `-` and `_` replaced by `_`, trimmed, at most 60 characters; reserved Windows names get a `_` in front; if taken, " 2", " 3" and so on. Empty names are rejected.
+
+- [ ] **Step 1: Write the failing tests** (with `@TempDir`)
+  - `keepsEveryGeneration`: 50 saves, close, open: 50 equal records in order.
+  - `damagedTrainerFallsBackToBackup`: cut `trainer.json` in half; the history ends one generation earlier, and the next save continues it without a duplicate.
+  - `halfWrittenLastLineIsIgnored`.
+  - `failedSaveIsMadeUpForLater`: with an injected file operation that fails for one whole save, the next save writes both generations.
+  - `lockedFileIsRetried`: the injected operation fails 3 times, then works; nothing is reported.
+  - `secondOpenIsRefused`; `closingReleasesTheLock`.
+  - `namesBecomeSafeFolders`: `a/b:c`, `CON`, 100 characters, and the same name twice.
+  - `damagedHistoryIsReportedNotRepaired`: all files are byte for byte the same after the failed open.
+- [ ] **Step 2:** `./gradlew test --tests '*RunFolderTest'` fails.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Same command passes.
+- [ ] **Step 5:** Commit `feat: save training runs safely`.
+
+### Task 3: Training a run
+
+**Files:** Create `training/TrainingRun.java`, `training/TrainingService.java`, `training/TrainingListener.java`, `training/NeatDefaults.java`. Tests: `TrainingRunTest`, `TrainingServiceTest`.
+
+**Produces:**
+
+```java
+public final class TrainingRun implements AutoCloseable {
+    public static TrainingRun create(Path root, RunSettings settings, int threads);
+    public static TrainingRun open(Path folder, int threads);
+    public RunSettings settings(); public boolean rulesChanged();   // saved version differs from World.RULES_VERSION
+    public List<GenerationRecord> history();                        // unmodifiable copy, safe from any thread
+    public Optional<GenerationRecord> champion();                   // best test score, the earliest on a tie
+    public GenerationRecord trainGeneration(BooleanSupplier cancelled); // CancellationException leaves the run unchanged
+    public Optional<IOException> lastSaveFailure();                 // empty again after a successful save
+}
+public final class TrainingService implements AutoCloseable {
+    public enum State { PAUSED, RUNNING, PAUSING, FAILED, CLOSED }
+    public TrainingService(TrainingRun run, TrainingListener listener); // starts PAUSED
+    public void start(); public void pause();                       // pause: after the running generation
+    public State state(); public int finishedGames(), gamesPerGeneration(); // progress, from any thread
+    public void close();                                            // cancels the running generation and waits
+}
+public interface TrainingListener { void generationFinished(GenerationRecord record, Optional<IOException> saveFailure); void stateChanged(TrainingService.State state, Throwable failure); }
+```
+
+**Threads:** the service has one thread, "training", which alone uses the `Trainer`. Games run on a fixed pool of named daemon threads at below-normal priority. Listener calls come from the training thread; a window must pass them on with `invokeLater`. An exception from a listener is logged and does not stop training.
+
+**A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Save, then return.
+
+**NeatDefaults:** 28 inputs, 3 outputs, `BrainKind.withoutMemory()`, output `TANH`, hidden `TANH` and `RELU`, `InitialConnections.ALL`, `removeConnectionProbability(0.02)`, compatibility threshold 1.5, `SpeciationSettings.towards(10)`, species stagnation limit 30, population stagnation limit 0 (off), `parallel(false)`. Task 5 may change these.
+
+- [ ] **Step 1: Write the failing tests** (population 20, 2 games, 5 generations; use a package-private step limit so each takes seconds)
+  - `threadsDoNotChangeResults`: 1 and 4 threads give equal histories, genomes included.
+  - `continuingEqualsNeverStopping`: 5 generations at once equal 2, close, open, 3 more.
+  - `cancelledGenerationIsRepeatedTheSame`: cancel in generation 3, close, open; the result equals the uninterrupted run.
+  - `championIsChosenByTestScore`: a record with lower fitness and higher test score wins.
+  - `replayRepeatsTheFirstTrainingGame`: `TrainingGame.play(Seeds.training(seed, g, 0), new BrainPlayer(record.best()), ...)` twice gives equal results.
+  - `rulesChangedIsReported`: `run.json` with another version.
+  - Service: `pauseWaitsForTheGeneration`, `closeStopsQuickly` (below 2 s), `trainingGoesOnWhenSavingFails`, `failureIsReported`.
+- [ ] **Step 2:** `./gradlew test --tests '*TrainingRunTest' --tests '*TrainingServiceTest'` fails.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Same command passes.
+- [ ] **Step 5:** Commit `feat: train players that can be saved and continued`.
+
+### Task 4: Command line
+
+**Files:** Create `training/TrainCommand.java`. Modify `Asteroids.java`, `README.md` (create if missing), `CLAUDE.md`. Test: `TrainCommandTest`.
+
+```
+asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
+asteroids --evaluate NAME [--runs-dir PATH]
+```
+
+- `--train` continues the run if it exists; giving a different seed, population or games for it is an error. Without `--generations` and `--minutes` it runs until Ctrl+C. It prints one line per generation: number, best and average fitness, test score, species, seconds. It never loads Swing classes.
+- `--evaluate` plays the champion and `SpinAndFirePlayer` on the 10 test seeds and prints both average scores, their ratio and both hit rates.
+- Changed rules print the warning and go on. Wrong arguments print the usage and exit with 2.
+
+- [ ] **Step 1: Write the failing tests:** `trainsThenContinues` (2 + 2 generations give 4 records), `rejectsOtherSettingsForAnExistingRun`, `unknownOptionShowsUsage`, `worksWithoutADisplay` (with `java.awt.headless=true`).
+- [ ] **Step 2:** `./gradlew test --tests '*TrainCommandTest'` fails.
+- [ ] **Step 3:** Implement. Ctrl+C uses a shutdown hook that closes the service.
+- [ ] **Step 4:** The same command passes. Also press Ctrl+C in a real run and continue it; report the output.
+- [ ] **Step 5:** Commit `feat: train from the command line`.
+
+### Task 5: Do players learn?
+
+**Files:** Modify `training/NeatDefaults.java` if needed. Create `docs/benchmarks/training.md`.
+
+- [ ] **Step 1:** Train one run with default settings for 5 minutes, then `--evaluate`. If the test score does not rise, find out why before a longer run: watch the senses and outputs of the champion, the number of species and the share of games that end by the 20-second limit.
+- [ ] **Step 2:** Train with the final defaults for one hour (`--minutes 60`). The champion must reach at least 1.5 times the average score of `SpinAndFirePlayer` on the test seeds. Record the result either way, with seed, commit and generations.
+- [ ] **Step 3:** If it misses, look at its hit rate and turning. If it spins and fires all the time, change the fitness to `score * (0.5 + 0.5 * shotsHit / max(1, shotsFired)) + seconds`, update its test and repeat Step 2. Make at most three one-hour attempts, then report to the coordinator.
+- [ ] **Step 4:** Do all of this in a runs folder of its own (`--runs-dir`), never in the owner's `~/.asteroids/runs`. Say in the report where the final run is, so the owner can watch it.
+- [ ] **Step 5:** Commit `docs: record training results`.
