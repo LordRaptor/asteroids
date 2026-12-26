@@ -70,4 +70,26 @@ class LevelTest {
         assertEquals(huge, Level.hugeAsteroids(level));
         assertEquals(speedFactor, Level.speedFactor(level), 1e-12);
     }
+
+    @Test
+    void asteroidsGetFaster() {
+        assertEquals(55, fastest(1, AsteroidSize.LARGE), 1);
+        assertEquals(110, fastest(11, AsteroidSize.LARGE), 1);
+        assertEquals(50 * 1.2, fastest(3, AsteroidSize.HUGE), 1);
+        assertEquals(100, fastest(11, AsteroidSize.HUGE), 1);
+    }
+
+    /** The highest horizontal or vertical speed in many games, which comes close to the limit. */
+    private static double fastest(int level, AsteroidSize size) {
+        double fastest = 0;
+        for (int seed = 0; seed < 500; seed++) {
+            for (Asteroid asteroid : Level.create(seed, level)) {
+                if (asteroid.size() == size) {
+                    fastest = Math.max(fastest, Math.abs(asteroid.velocityX()));
+                    fastest = Math.max(fastest, Math.abs(asteroid.velocityY()));
+                }
+            }
+        }
+        return fastest;
+    }
 }

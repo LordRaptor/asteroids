@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
+import lu.unreal.omnius.neat.SeededRandom;
 import org.junit.jupiter.api.Test;
 
 class WorldTest {
@@ -256,5 +258,100 @@ class WorldTest {
         assertEquals(0.035, (double) counts[PickupType.GATLING.ordinal()] / destroyed, 0.006);
         assertEquals(0.025, (double) counts[PickupType.SPREAD.ordinal()] / destroyed, 0.006);
         assertEquals(0.050, (double) counts[PickupType.SHIELD.ordinal()] / destroyed, 0.006);
+    }
+
+    @Test
+    void hullTurnsWithTheShip() {
+        // The nose of the turned ship points down and to the left. Mirrored, it would miss the asteroid.
+        Ship ship = unshieldedShip(640, 450);
+        Worlds.fly(ship, Controls.of(Turn.RIGHT, false, false), 12);
+        Vector aheadOfNose = new Vector(0, 13).rotated(ship.angle());
+        Vector mirrored = new Vector(0, 13).rotated(-ship.angle());
+
+        World hit = Worlds.with(0, ship, resting(AsteroidSize.TINY, 640 + aheadOfNose.x(), 450 + aheadOfNose.y()));
+        hit.step(Controls.IDLE);
+        assertTrue(hit.gameOver());
+
+        World miss = Worlds.with(0, ship, resting(AsteroidSize.TINY, 640 + mirrored.x(), 450 + mirrored.y()));
+        miss.step(Controls.IDLE);
+        assertFalse(miss.gameOver());
+    }
+
+    @Test
+    void fastAsteroidDoesNotSkipARestingShot() {
+        // It moves 40 units in the step, from one side of the shot to the other.
+        World world = Worlds.withShot(shot(500, 100, 0, 0),
+                Worlds.moving(AsteroidSize.TINY, 480, 100, 2400, 0), farAway);
+        world.step(Controls.IDLE);
+        assertEquals(1, world.shotsHit());
+    }
+
+    @Test
+    void newPartsAreHitFromTheNextStepOn() {
+        // Both parts of the large asteroid cover its centre.
+        World world = new World(1, 0, new Ship(640, 450), List.of(farAway),
+                List.of(new Shot(300, 200, 0, 0, 75, 2), new Shot(300, 200, 0, 0, 1, 2)), List.of());
+        world.step(Controls.IDLE);
+        assertEquals(1, world.shotsHit());
+        assertEquals(1, world.shots().size());
+        world.step(Controls.IDLE);
+        assertEquals(2, world.shotsHit());
+    }
+
+    @Test
+    void splittingAndPickupsUseTheirOwnRandomStreams() {
+        int drops = 0;
+        for (int seed = 0; seed < 100; seed++) {
+            World world = destroyFarAway(seed);
+            List<Asteroid> expectedParts = new ArrayList<>();
+            farAway.split(SeededRandom.derived(seed, 3), expectedParts);
+            assertEquals(Worlds.describe(expectedParts), Worlds.describe(world.asteroids()));
+
+            boolean expectedDrop = SeededRandom.derived(seed, 2).nextDouble() < 0.15;
+            assertEquals(expectedDrop, !world.pickups().isEmpty(), "seed " + seed);
+            drops += expectedDrop ? 1 : 0;
+        }
+        assertTrue(drops > 0);
+    }
+
+    @Test
+    void pickupAppearsWhereTheAsteroidWas() {
+        int drops = 0;
+        for (int seed = 0; seed < 100; seed++) {
+            for (Pickup pickup : destroyFarAway(seed).pickups()) {
+                // It has already moved for one step, at no more than 30 units/s.
+                assertEquals(300, pickup.x(), 0.5);
+                assertEquals(200, pickup.y(), 0.5);
+                drops++;
+            }
+        }
+        assertTrue(drops > 0);
+    }
+
+    /** Destroys the asteroid at (300, 200) in the first step. */
+    private World destroyFarAway(long seed) {
+        World world = new World(seed, 0, new Ship(640, 450), List.of(resting(AsteroidSize.LARGE, 300, 200)),
+                List.of(new Shot(300, 200, 0, 0, 75, 2)), List.of());
+        world.step(Controls.IDLE);
+        return world;
+    }
+
+    @Test
+    void pickupMovesAndSpins() {
+        World world = Worlds.withPickup(new Ship(640, 450),
+                new Pickup(PickupType.SPREAD, 1279.5, 100, 60, -30, 0.6), farAway);
+        world.step(Controls.IDLE);
+        Pickup pickup = world.pickups().getFirst();
+        assertEquals(0.5, pickup.x(), 1e-9);
+        assertEquals(99.5, pickup.y(), 1e-9);
+        assertEquals(0.01, pickup.angle(), 1e-9);
+    }
+
+    @Test
+    void shieldedShipCanFire() {
+        World world = Worlds.with(0, new Ship(640, 450), farAway);
+        world.step(FIRE);
+        assertTrue(world.ship().shielded());
+        assertEquals(1, world.shots().size());
     }
 }
