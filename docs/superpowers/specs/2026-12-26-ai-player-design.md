@@ -15,7 +15,7 @@ game, and they want to watch the players get better during training instead of o
 - Training runs without a display, much faster than real time, on several cores.
 - While training runs, the window shows the best player of a recent generation playing in real time.
 - Training can be saved, closed and continued later.
-- Each run keeps a family tree, and the owner can watch any ancestor in it play.
+- Each run keeps the best player of every generation, and the owner can watch any of them play, also after training.
 - The same seed gives the same game, and each generation gets new seeds.
 - The issues found while exploring the game are fixed (listed below).
 - The project uses Gradle, Java 25, GitHub Actions and semantic-release.
@@ -137,35 +137,28 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - The network view is Omnius's Swing `GenomeView`. The chart is drawn by the game. **(call)**
 - Pause takes effect when the running generation ends. Losing focus does not pause training.
 
-### Family tree
+### History of best players
 
 ```
- Family tree of: best of gen 57                 [Watch]
-   gen 56   #12  score 8400       #40  score 7900
-             |        \                 |
-   gen 55   #3   7100  #18  6900       #7   8000
+ Run "first try"                       sort: generation
+   gen    test score    avg fitness    network
+   57     8400          3100           9 nodes, 31 links   [Watch]
+   56     7900          2950           9 nodes, 30 links   [Watch]
    ...
+   0      150           60             0 nodes, 24 links   [Watch]
 ```
 
-- Opened for any saved best player, during training or later in a stopped run. It shows parents, grandparents and so on
-  back to generation 0. Selecting an ancestor shows its network, generation and score, and "Watch" lets it play.
-- Watching runs the ancestor's network in a new game; no game session is stored. Ancestors play the same asteroid field
-  as the player whose tree is open, so they can be compared. **(call)**
-- A player has two parents, or one if it came from mutation alone. A player carried over unchanged into the next
-  generation is one entry that lived for several generations. The parent with the higher score is drawn as the main
-  line, and other branches open on request, because a full tree soon gets too large to read. **(call)**
-- Every player that had a child is saved with its genome, score and parents, plus the best of each generation. Players
-  without children are nobody's ancestors and are dropped. Saved genomes are compressed. **(call)**
-- Omnius chooses parents inside `Trainer` and does not report them. It gets one new method that tells, for each genome
-  of the current generation, how it was made (new, carried over, mutated, crossed) and the positions of its parents in
-  the previous generation. `GenerationReport`, the save format and the random sequence do not change, so existing
-  users see no difference. The game saves the parents itself with each generation, so the tree survives continuing.
+- Lists the best player of every generation, during training or later in a stopped run. It can be sorted by generation
+  or test score, and the best player so far is marked. Clicking a point in the chart selects that generation. **(call)**
+- "Watch" runs the player's network in a new game; no game session is stored. From the history, all players play the
+  same test field, so they can be compared. The live view keeps showing each player's first training game. **(call)**
+- A family tree was considered and dropped by the owner in favour of this history.
 
 ### Saving
 
 - A run is a folder under `.asteroids/runs` in the user's home directory. It holds the Omnius trainer state, the run's
-  settings, the best player and scores of every generation, and the family tree. **(call)**
-- It is saved automatically after every generation. Files are replaced in one move, the previous save is kept as a
+  settings, and for every generation the best player and its scores. **(call)**
+- It is saved automatically after every generation, and no generation is ever dropped from the history. Files are replaced in one move, the previous save is kept as a
   backup, and a locked file is retried. If saving still fails, the window says so and training goes on.
 - Closing the window abandons the unfinished generation, which is repeated on continue.
 - A continued run gives the same results as one that was never interrupted, on the same machine, Java and game version.
@@ -198,19 +191,17 @@ Each stage is at least one pull request and leaves a playable game.
 1. Gradle, Java 25, GitHub Actions, releases
 2. Standalone seeded world, rule fixes, start menu with Play
 3. Benchmark and speed
-4. Omnius reports parents (own pull request and release there), then training with saving, continuing and recording the
-   family tree, startable from the command line without a window
-5. Training window with replay, network and chart, and the training menu entries
-6. Family tree view
+4. Training with saving and continuing, startable from the command line without a window
+5. Training window with replay, network, chart and history, and the training menu entries
 
 The work is done by an agent team using worktrees and pull requests. The owner asked for one teammate dedicated to
-benchmarking and performance. That teammate owns the benchmark and stage 3, and measures again after stages 4 to 6 so
+benchmarking and performance. That teammate owns the benchmark and stage 3, and measures again after stages 4 and 5 so
 that later work does not undo the gains. Speed changes must not change the outcome of a seeded game. **(call)**
 
 ## How we know it works
 
 - Automated tests cover each rule fix, identical games from identical seeds, identical training on one and several
-  threads, identical results after save and continue, and a family tree without gaps back to generation 0.
+  threads, and identical results after save and continue.
 - A simple scripted player that spins and holds fire is the yardstick. With default settings and
   at most one hour of training on the owner's machine, an evolved player must reach at least 1.5 times its average score
   on the test seeds. The measured result is reported either way. **(call)** If evolution settles on spinning and firing, fitness gets an accuracy term.
@@ -219,4 +210,4 @@ that later work does not undo the gains. Speed changes must not change the outco
 ## Left to the builder
 
 Class structure, exact network inputs, NEAT settings, visual details, file formats inside a run folder, and whether
-Omnius needs anything besides reporting parents.
+Omnius needs any addition at all.
