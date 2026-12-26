@@ -1,0 +1,34 @@
+package lu.unreal.asteroids.training;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import java.util.Set;
+import lu.unreal.omnius.neat.SeededRandom;
+import org.junit.jupiter.api.Test;
+
+class SeedsTest {
+    @Test
+    void generationsAndGamesGetDifferentSeeds() {
+        Set<Long> seeds = new HashSet<>();
+        for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+            assertTrue(seeds.add(Seeds.test(game)));
+        }
+        for (long run = 1; run <= 3; run++) {
+            for (int generation = 0; generation < 1000; generation++) {
+                for (int game = 0; game < 5; game++) {
+                    assertTrue(seeds.add(Seeds.training(run, generation, game)));
+                }
+            }
+        }
+    }
+
+    @Test
+    void seedsStayTheSameInLaterVersions() {
+        // Saved runs depend on them.
+        assertEquals(10, Seeds.TEST_GAMES);
+        assertEquals(SeededRandom.derived(5, 7, 2).nextLong(), Seeds.training(5, 7, 2));
+        assertEquals(SeededRandom.derived(0x7E57_5EEDL, 9).nextLong(), Seeds.test(9));
+    }
+}
