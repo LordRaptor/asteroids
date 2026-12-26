@@ -13,7 +13,7 @@ import lu.unreal.omnius.neat.SeededRandom;
  */
 public final class World {
     /** The version of the rules. Raise it whenever a seeded game can turn out differently than before. */
-    public static final int RULES_VERSION = 1;
+    public static final int RULES_VERSION = 2;
     /** The game time that passes in one step. */
     public static final double STEP_SECONDS = 1.0 / 60;
     /** The ships in reserve in a normal game, which makes 4 in total. */
@@ -24,8 +24,8 @@ public final class World {
     private static final long SPLIT_STREAM = 3;
 
     private static final double PICKUP_DISTANCE = 25;
-    private static final double WEAPON_CHANCE = 0.10;
-    private static final double SHIELD_CHANCE = 0.05;
+    private static final double WEAPON_CHANCE = 0.04;
+    private static final double SHIELD_CHANCE = 0.03;
 
     private final long seed;
     private final SeededRandom pickupRandom;

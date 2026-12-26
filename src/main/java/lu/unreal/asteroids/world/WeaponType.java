@@ -2,7 +2,7 @@ package lu.unreal.asteroids.world;
 
 /** The weapons and what tells them apart. */
 public enum WeaponType {
-    BASIC("Basic Blaster", 0.15, 20, 2.0, Weapon.UNLIMITED, 1, 0, 0),
+    BASIC("Basic Blaster", 0.25, 20, 2.0, Weapon.UNLIMITED, 1, 0, 0),
     DOUBLE("Double Blaster", 0.15, 15, 2.0, 100, 2, 3, -0.05),
     GATLING("Gatling Blaster", 0.075, 12, 2.0, 100, 1, 0, 0),
     SPREAD("Spread Blaster", 0.75, 10, 0.75, 100, 5, -2, -Math.PI / 12);

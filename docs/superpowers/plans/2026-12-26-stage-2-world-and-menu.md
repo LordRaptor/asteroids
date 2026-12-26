@@ -115,7 +115,7 @@ public enum PickupType { DOUBLE, GATLING, SPREAD, SHIELD }
 
 | Weapon | Label | Cooldown s | Damage | Lifetime s | Ammo | Pattern |
 |---|---|---|---|---|---|---|
-| BASIC | Basic Blaster | 0.15 | 20 | 2.0 | unlimited | 1 straight |
+| BASIC | Basic Blaster | 0.25 | 20 | 2.0 | unlimited | 1 straight |
 | DOUBLE | Double Blaster | 0.15 | 15 | 2.0 | 100 | offsets x +3 and -3, angles -0.05 and +0.05 |
 | GATLING | Gatling Blaster | 0.075 | 12 | 2.0 | 100 | 1 straight |
 | SPREAD | Spread Blaster | 0.75 | 10 | 0.75 | 100 | 5 shots, offsets x -2 to 2, spread evenly over pi/6 |
@@ -123,8 +123,8 @@ public enum PickupType { DOUBLE, GATLING, SPREAD, SHIELD }
 **Cooldown:** each step, `remaining = max(remaining - 1/60, -1/60)`. A shot is allowed when `remaining <= 1e-9` and then adds the cooldown. This carries the remainder over, so the average rate is exact. Each shot uses one ammo. Trying to fire with no ammo switches to BASIC, which can fire in the next step.
 
 - [ ] **Step 1: Write the failing tests**
-  - `fireRateIsExactOnAverage`: holding fire for 600 steps (10 s) gives 67 BASIC volleys, plus or minus 1; GATLING empties 100 ammo in 7.5 s, plus or minus 0.1 s.
-  - `gatlingBeatsBasicInDamagePerSecond`: 12 / 0.075 > 20 / 0.15, read from `WeaponType`.
+  - `fireRateIsExactOnAverage`: holding fire for 600 steps (10 s) gives 40 BASIC volleys, plus or minus 1; GATLING empties 100 ammo in 7.5 s, plus or minus 0.1 s.
+  - `gatlingBeatsBasicInDamagePerSecond`: 12 / 0.075 > 20 / 0.25, read from `WeaponType`.
   - `speedIsLimited`: 600 steps of thrust end at a speed of 800, within 1e-6.
   - `forwardIsDownAtAngleZero`: one step of thrust gives velocityY > 0 and velocityX == 0.
   - `rightTurnIncreasesAngle`; `leftTurnFromZeroStaysInRange`: the angle after one step left is 2 pi - 4/60.
@@ -202,7 +202,7 @@ public final class World {
 - Destroying an asteroid adds its points, rolls a pickup at its place, then splits it.
 - The ship is tested where it is after its move, and along its path in the step relative to the asteroid's movement. The path is left out if the shield was still up when the step began.
 - Losing a ship: if extra ships are left, one fewer and a new `Ship` at (640, 450); otherwise the game is over. A new level also places a new ship and removes shots and pickups.
-- Pickup roll from stream `derived(seed, 2)`: below 0.10 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.15 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
+- Pickup roll from stream `derived(seed, 2)`: below 0.04 a weapon (40% DOUBLE, 35% GATLING, 25% SPREAD; velocity ±15, spin ±1), below 0.07 a shield (velocity ±30, spin ±1.5). Splitting uses `derived(seed, 3)`.
 - All tests of position use `Field.delta`, so everything works across edges.
 
 - [ ] **Step 1: Write the failing tests**

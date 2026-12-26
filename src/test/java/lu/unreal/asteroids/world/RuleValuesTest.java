@@ -17,7 +17,7 @@ class RuleValuesTest {
 
     @Test
     void weapons() {
-        assertWeapon(WeaponType.BASIC, "Basic Blaster", 0.15, 20, 2.0, -1, 1);
+        assertWeapon(WeaponType.BASIC, "Basic Blaster", 0.25, 20, 2.0, -1, 1);
         assertWeapon(WeaponType.DOUBLE, "Double Blaster", 0.15, 15, 2.0, 100, 2);
         assertWeapon(WeaponType.GATLING, "Gatling Blaster", 0.075, 12, 2.0, 100, 1);
         assertWeapon(WeaponType.SPREAD, "Spread Blaster", 0.75, 10, 0.75, 100, 5);

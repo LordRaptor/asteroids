@@ -254,10 +254,10 @@ class WorldTest {
                 counts[pickup.type().ordinal()]++;
             }
         }
-        assertEquals(0.040, (double) counts[PickupType.DOUBLE.ordinal()] / destroyed, 0.006);
-        assertEquals(0.035, (double) counts[PickupType.GATLING.ordinal()] / destroyed, 0.006);
-        assertEquals(0.025, (double) counts[PickupType.SPREAD.ordinal()] / destroyed, 0.006);
-        assertEquals(0.050, (double) counts[PickupType.SHIELD.ordinal()] / destroyed, 0.006);
+        assertEquals(0.016, (double) counts[PickupType.DOUBLE.ordinal()] / destroyed, 0.003);
+        assertEquals(0.014, (double) counts[PickupType.GATLING.ordinal()] / destroyed, 0.003);
+        assertEquals(0.010, (double) counts[PickupType.SPREAD.ordinal()] / destroyed, 0.003);
+        assertEquals(0.030, (double) counts[PickupType.SHIELD.ordinal()] / destroyed, 0.005);
     }
 
     @Test
@@ -307,7 +307,7 @@ class WorldTest {
             farAway.split(SeededRandom.derived(seed, 3), expectedParts);
             assertEquals(Worlds.describe(expectedParts), Worlds.describe(world.asteroids()));
 
-            boolean expectedDrop = SeededRandom.derived(seed, 2).nextDouble() < 0.15;
+            boolean expectedDrop = SeededRandom.derived(seed, 2).nextDouble() < 0.07;
             assertEquals(expectedDrop, !world.pickups().isEmpty(), "seed " + seed);
             drops += expectedDrop ? 1 : 0;
         }
