@@ -36,6 +36,18 @@ public final class WorldPainter {
 
     /** Paints the playfield, the objects on it, and the status in its top left corner. */
     public void paint(Graphics2D g, World world, int width, int height) {
+        Graphics2D field = paintObjects(g, world, width, height);
+        paintStatus(field, world);
+        field.dispose();
+    }
+
+    /** Paints the playfield and the objects on it, without the status. */
+    public void paintField(Graphics2D g, World world, int width, int height) {
+        paintObjects(g, world, width, height).dispose();
+    }
+
+    /** Returns graphics that draw in units of the playfield, to be disposed by the caller. */
+    private static Graphics2D paintObjects(Graphics2D g, World world, int width, int height) {
         Graphics2D field = paintBackground(g, width, height);
         for (Asteroid asteroid : world.asteroids()) {
             atEveryEdge(field, asteroid.x(), asteroid.y(), asteroid.outerRadius() + 1, at -> paint(at, asteroid));
@@ -49,8 +61,7 @@ public final class WorldPainter {
         }
         Ship ship = world.ship();
         atEveryEdge(field, ship.x(), ship.y(), 26, at -> paint(at, ship, world.lastControls().thrust()));
-        paintStatus(field, world);
-        field.dispose();
+        return field;
     }
 
     /**
