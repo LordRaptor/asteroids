@@ -101,6 +101,42 @@ class RunFolderTest {
         assertStored("{\"format\":2,", "\"startingConnections\":6", 6);
     }
 
+    @Test
+    void malformedEvolutionIsRefusedAndNothingChanges() throws IOException {
+        String evolution = "\"evolution\":{\"startingConnections\":6,\"addNode\":0.1,\"addConnection\":0.2}";
+        Path file;
+        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 7, Worlds.RULES,
+                new Evolution(6, 0.1, 0.2), Instant.EPOCH))) {
+            file = run.folder().resolve("run.json");
+        }
+        String good = Files.readString(file);
+        assertTrue(good.contains(evolution + ",") && good.contains("\"format\":2,"), good);
+        assertRefused(file, good.replace(evolution + ",", ""), "evolution is missing");
+        assertRefused(file, good.replace(evolution, "\"evolution\":null"), "evolution is missing");
+        for (String format : List.of("0", "-1")) {
+            assertRefused(file, good.replace("\"format\":2", "\"format\":" + format), "no format " + format);
+        }
+        assertRefused(file, good.replace("\"format\":2", "\"format\":2.9"), "format must be a whole number");
+        assertRefused(file, good.replace("\"format\":2", "\"format\":1"), "ALL or NONE in format 1: 6");
+        assertRefused(file, good.replace("\"startingConnections\":6,", ""), "startingConnections must be a number");
+        for (String value : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
+            assertRefused(file, good.replace("Connections\":6", "Connections\":" + value),
+                    "startingConnections must be a number: " + value);
+        }
+        for (String value : List.of("3.7", "4294967299")) {
+            assertRefused(file, good.replace("Connections\":6", "Connections\":" + value),
+                    "startingConnections must be a whole number in the usual range: " + value);
+        }
+        assertRefused(file, good.replace("\"addNode\":0.1,", ""), "addNode must be a number");
+    }
+
+    private static void assertRefused(Path file, String content, String reason) throws IOException {
+        Files.writeString(file, content);
+        String message = assertThrows(IOException.class, () -> RunFolder.open(file.getParent())).getMessage();
+        assertTrue(message.contains("is damaged") && message.contains(reason), message);
+        assertEquals(content, Files.readString(file));
+    }
+
     private void assertStored(String start, String part, int connections) throws IOException {
         Evolution evolution = new Evolution(connections, 0.1, 0.2);
         Path folder;
