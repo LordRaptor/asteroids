@@ -78,6 +78,7 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - Fire rates are measured in game time and do not depend on the step size.
 - A Gatling shot does 12 damage instead of 5. Until now the pickup did less damage per second than the basic
   weapon. **(call)**
+- The basic weapon fires 4 shots per second instead of 6.7. The owner found the old rate too high after playing.
 - Picking up a shield while shielded restarts its 3 seconds.
 - Releasing one turn key while holding the other turns the ship the other way.
 - Minimising and restoring the window can no longer start a second game thread. Drawing never sees a half-finished step.

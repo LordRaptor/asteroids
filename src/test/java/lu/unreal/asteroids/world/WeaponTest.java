@@ -15,7 +15,7 @@ class WeaponTest {
     @Test
     void fireRateIsExactOnAverage() {
         holdFire(600);
-        assertEquals(67, shots.size(), 1);
+        assertEquals(40, shots.size(), 1);
 
         ship.take(WeaponType.GATLING);
         int steps = 0;

@@ -115,7 +115,7 @@ public enum PickupType { DOUBLE, GATLING, SPREAD, SHIELD }
 
 | Weapon | Label | Cooldown s | Damage | Lifetime s | Ammo | Pattern |
 |---|---|---|---|---|---|---|
-| BASIC | Basic Blaster | 0.15 | 20 | 2.0 | unlimited | 1 straight |
+| BASIC | Basic Blaster | 0.25 | 20 | 2.0 | unlimited | 1 straight |
 | DOUBLE | Double Blaster | 0.15 | 15 | 2.0 | 100 | offsets x +3 and -3, angles -0.05 and +0.05 |
 | GATLING | Gatling Blaster | 0.075 | 12 | 2.0 | 100 | 1 straight |
 | SPREAD | Spread Blaster | 0.75 | 10 | 0.75 | 100 | 5 shots, offsets x -2 to 2, spread evenly over pi/6 |
@@ -123,8 +123,8 @@ public enum PickupType { DOUBLE, GATLING, SPREAD, SHIELD }
 **Cooldown:** each step, `remaining = max(remaining - 1/60, -1/60)`. A shot is allowed when `remaining <= 1e-9` and then adds the cooldown. This carries the remainder over, so the average rate is exact. Each shot uses one ammo. Trying to fire with no ammo switches to BASIC, which can fire in the next step.
 
 - [ ] **Step 1: Write the failing tests**
-  - `fireRateIsExactOnAverage`: holding fire for 600 steps (10 s) gives 67 BASIC volleys, plus or minus 1; GATLING empties 100 ammo in 7.5 s, plus or minus 0.1 s.
-  - `gatlingBeatsBasicInDamagePerSecond`: 12 / 0.075 > 20 / 0.15, read from `WeaponType`.
+  - `fireRateIsExactOnAverage`: holding fire for 600 steps (10 s) gives 40 BASIC volleys, plus or minus 1; GATLING empties 100 ammo in 7.5 s, plus or minus 0.1 s.
+  - `gatlingBeatsBasicInDamagePerSecond`: 12 / 0.075 > 20 / 0.25, read from `WeaponType`.
   - `speedIsLimited`: 600 steps of thrust end at a speed of 800, within 1e-6.
   - `forwardIsDownAtAngleZero`: one step of thrust gives velocityY > 0 and velocityX == 0.
   - `rightTurnIncreasesAngle`; `leftTurnFromZeroStaysInRange`: the angle after one step left is 2 pi - 4/60.
