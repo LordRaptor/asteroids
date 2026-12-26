@@ -43,29 +43,29 @@ Tasks 1, 2 and 3 in parallel, then 4, then 5. Parallel tasks share no files.
 ```java
 public record Replay(GenerationRecord record, long seed, boolean fromHistory) {}
 public final class ReplayChoice {                // no Swing
-    ReplayChoice(long runSeed);
+    ReplayChoice(long runSeed, List<GenerationRecord> history);
     void generationFinished(GenerationRecord record);
     Optional<Replay> current();
     boolean replayEnded();                       // true if there is something to play next
     void older(); void newer(); void latest(); void watch(GenerationRecord record);
-    boolean followingLatest();
+    boolean followingLatest(); boolean hasOlder(); boolean hasNewer();
 }
-public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice choice, GenomeView networkView); public void choiceChanged(); public void close(); }
+public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView); public void choiceChanged(); public void close(); }
 ```
 
 - Following the latest: the running replay finishes first, then the newest generation plays. If there is no newer one, the same replay starts again.
 - `older`, `newer` and `watch` switch at once and stop following; that player repeats until another choice. `latest` follows again. `newer` on the newest generation does nothing.
-- The panel uses `TrainingGame`, `BrainPlayer`, `StepClock` and `WorldPainter`. It calls `networkView.showBrain` once per repaint and sets the labels from `Senses`. A caption shows generation, score and whether it is a training or a test field. One second passes between replays.
+- The panel uses `TrainingGame`, `BrainPlayer`, `StepClock` and `WorldPainter`. It calls `networkView.showBrain` after the steps of each timer tick and sets the labels from `Senses`. A caption shows generation, score and whether it is a training or a test field. One second passes between replays.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `newestPlaysNextWithoutQueue`: generations 1 to 5 finish during a replay of 0; then 5 plays.
   - `steppingBackStaysThere`: after `older()`, new generations do not change `current()`; `latest()` does.
   - `liveUsesTrainingFieldAndHistoryUsesTestField`: check both seeds.
   - `emptyRunHasNothingToShow`; `panelPaintsWithoutAnyGeneration` (headless image).
-- [ ] **Step 2:** `./gradlew test --tests '*Replay*'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command passes.
-- [ ] **Step 5:** Commit `feat: replay the best player of a generation`.
+- [x] **Step 2:** `./gradlew test --tests '*Replay*'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command passes.
+- [x] **Step 5:** Commit `feat: replay the best player of a generation`.
 
 ### Task 2: Chart
 
@@ -74,13 +74,13 @@ public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice 
 **Produces:** `ProgressChart extends JComponent` with `setHistory(List<GenerationRecord>)`, `add(GenerationRecord)`, `setSelected(int generation)`, `onSelect(IntConsumer)`.
 
 - Two lines, test score and average fitness, with a legend, axis labels and round tick values; the champion is marked. Before choosing colours, the implementer loads the `dataviz` skill. Dark background like the game.
-- With more generations than pixels, each column draws its minimum and maximum. Hovering shows generation and values; clicking selects the nearest generation.
+- With more generations than pixels, each column draws a pale band from its minimum to its maximum, and the line shows its average. Otherwise the noise of the test score would fill the chart. Hovering shows generation and values; clicking selects the nearest generation.
 
-- [ ] **Step 1: Write the failing tests:** `clickFindsTheNearestGeneration`; `ticksAreRound` (0 to 8,430 gives steps of 1, 2 or 5 times a power of ten); `emptyAndSingleGenerationArePainted`; `tenThousandGenerationsPaintQuickly` (below 100 ms after a warm-up).
-- [ ] **Step 2:** `./gradlew test --tests '*ProgressChartTest'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Same command passes. Save a sample picture and look at it.
-- [ ] **Step 5:** Commit `feat: show training progress as a chart`.
+- [x] **Step 1: Write the failing tests:** `clickFindsTheNearestGeneration`; `ticksAreRound` (0 to 8,430 gives steps of 1, 2 or 5 times a power of ten); `emptyAndSingleGenerationArePainted`; `tenThousandGenerationsPaintQuickly` (below 100 ms after a warm-up).
+- [x] **Step 2:** `./gradlew test --tests '*ProgressChartTest'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Same command passes. Save a sample picture and look at it.
+- [x] **Step 5:** Commit `feat: show training progress as a chart`.
 
 ### Task 3: History
 
@@ -91,11 +91,11 @@ public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice 
 - Columns: Generation, Test score, Average fitness, Network ("9 nodes, 31 links": hidden nodes and enabled connections). Sorted by generation, newest first; clicking a header of the first two columns sorts. The champion is marked. "Watch" or a double click watches the selected row.
 - New generations keep the selection and the scroll position.
 
-- [ ] **Step 1: Write the failing tests:** `newestFirstByDefault`, `sortsByTestScore`, `marksTheChampion`, `selectionSurvivesNewGenerations`, `describesTheNetwork`.
-- [ ] **Step 2:** `./gradlew test --tests '*HistoryTableModelTest'` fails.
-- [ ] **Step 3:** Implement with `JTable`.
-- [ ] **Step 4:** Same command passes.
-- [ ] **Step 5:** Commit `feat: list the best player of every generation`.
+- [x] **Step 1: Write the failing tests:** `newestFirstByDefault`, `sortsByTestScore`, `marksTheChampion`, `selectionSurvivesNewGenerations`, `describesTheNetwork`.
+- [x] **Step 2:** `./gradlew test --tests '*HistoryTableModelTest'` fails.
+- [x] **Step 3:** Implement with `JTable`.
+- [x] **Step 4:** Same command passes.
+- [x] **Step 5:** Commit `feat: list the best player of every generation`.
 
 ### Task 4: Training screen and menu
 
@@ -103,17 +103,20 @@ public final class ReplayPanel extends JPanel { public ReplayPanel(ReplayChoice 
 
 - **Menu:** Play, New training, Continue training, Quit.
 - **New training:** name (default "Training" with the date), seed (random, can be changed), population 150, games per player 5. Invalid input is shown next to the field. Creating the run opens its screen and starts training.
-- **Continue training:** name, generation and date, newest first; a note if there are none. Opening shows the run paused; Start continues it. Changed rules show the warning first.
-- **Screen:** replay on the left; network above chart or history on the right, switched with tabs. Below: "Training: gen 57, 312 of 750 games", Start or Pause, Older, Newer, Latest, Menu. While pausing, the button says "Pausing after this generation". A failed save shows a red line until saving works again.
+- **Continue training:** name, generation and date, newest first; a note if there are none. Opening shows the run paused; Start continues it. Changed rules show the warning first. It stays above the status line. Another balance than in `balance.json` is only mentioned there, because the run keeps its own.
+- **Screen:** replay on the left; network above chart or history on the right, switched with tabs. Below: "Training: gen 57, 312 of 750 games", Start or Pause, Older, Newer, Latest, Menu. While pausing, the text says "Pausing after this generation", and the button "Keep training" takes the pause back. A failed save shows a red line until saving works again.
 - Selecting a point in the chart selects the row in the history, and the other way round.
 - Menu and closing the window close the service in the background, showing "Saving...". Menu waits until the run is closed, so that it can be opened again. Closing the window gives up waiting after 2 seconds and exits; the run stays valid because saves are replaced in one move.
+- `Training` is what the screen needs from a run, so that tests can replace the final `TrainingService`.
+- Runs whose settings can't be read are named below the list, because `RunFolder.list` leaves them out.
+- The history of a damaged run can have gaps. Generations are found by their number, and damage found while opening is shown.
 - `--runs-dir PATH` also works when starting the window, default `RunFolder.defaultRoot()`.
 
-- [ ] **Step 1: Write the failing tests:** `rejectsBadInput` (empty name, population 1, letters as seed), `chartAndHistorySelectTogether`, `saveFailureIsShownAndCleared`, `emptyRunIsShown`, `closingDuringAGenerationReturnsQuickly`. Use a fake service where no real training is needed.
-- [ ] **Step 2:** `./gradlew test --tests 'lu.unreal.asteroids.ui.training.*'` fails.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `./gradlew build` passes.
-- [ ] **Step 5:** Commit `feat: watch players evolve in the training window`.
+- [x] **Step 1: Write the failing tests:** `rejectsBadInput` (empty name, population 1, letters as seed), `chartAndHistorySelectTogether`, `saveFailureIsShownAndCleared`, `emptyRunIsShown`, `closingDuringAGenerationReturnsQuickly`. Use a fake service where no real training is needed.
+- [x] **Step 2:** `./gradlew test --tests 'lu.unreal.asteroids.ui.training.*'` fails.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `./gradlew build` passes.
+- [x] **Step 5:** Commit `feat: watch players evolve in the training window`.
 
 ### Task 5: Check it as the owner would
 

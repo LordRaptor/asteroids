@@ -22,7 +22,7 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 ## Architecture
 
-**Entry point:** `lu.unreal.asteroids.Asteroids` parses the optional `WIDTHxHEIGHT` argument and opens `ui.GameWindow` with the start menu. Arguments that start with `--` go to `training.TrainCommand` instead, which must not load any window class.
+**Entry point:** `lu.unreal.asteroids.Asteroids` opens `ui.GameWindow` with the start menu if `WindowOptions` understands the arguments: an optional `WIDTHxHEIGHT` and `--runs-dir PATH`. All others go to `training.TrainCommand`, which must not load any window class.
 
 **World (`world`):** `World` holds one game and advances by exactly 1/60 s with `step(Controls)`. It has no clock, window, threads or mutable statics, so many worlds can run in parallel. The same seed and controls always give the same game with the same rules; raise `World.RULES_VERSION` when a change to the code changes that outcome, but not for a new balance value. Random numbers come only from `SeededRandom.derived`, and sine, cosine and the like from `StrictMath`. The playfield is always 1280x900 units and wraps at its edges: compare positions with `Field.deltaX` and `deltaY`.
 
@@ -34,6 +34,8 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Window (`ui`):** `GameWindow` shows one screen at a time. `PlayPanel` runs a game: a Swing timer asks `StepClock` how many steps are due, plays them and repaints. Everything happens on Swing's thread, so painting never sees a half-finished step; no other thread may touch a visible world. `WorldPainter` scales the playfield to the panel and keeps its shape. `TextMenu` is the list of entries shared by the start menu, pause and game over; it ignores Space on purpose, because players still hold the fire key when the game ends.
 
+**Training window (`ui.training`):** `TrainingScreen` shows a run that a `TrainingService` trains. The training only sends messages with `invokeLater` and never waits for the display; opening, creating, listing and closing runs goes through `Background`, never on Swing's thread. `ReplayChoice` decides which player is shown, without any Swing: the newest one in its first training game, or one from the history in `Seeds.test(0)`. `ReplayPanel` plays it with the rules of the run. `ProgressChart` and `HistoryPanel` must stay quick with thousands of generations. A history can have gaps, so a position in a list is not the number of a generation. `Look` holds the colours, `Problems` the error messages. Tests paint panels into images with `Records.paint` and use `FakeTraining` instead of a real run.
+
 ## Key Packages
 
 | Package | Purpose |
@@ -42,3 +44,4 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 | `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
 | `training/` | Evolving players: TrainingRun, TrainingService, RunFolder, TrainingGame, TrainCommand |
 | `ui/` | GameWindow, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
+| `ui/training/` | TrainingScreen, NewTrainingPanel, RunListPanel, ReplayPanel, ProgressChart, HistoryPanel |

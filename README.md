@@ -14,6 +14,10 @@ The classic game, and a neural network that learns to play it. You need Java 25.
 
 [Omnius](https://github.com/LordRaptor/omnius) evolves the players: the best of each generation have children, and those play the next one.
 
+Choose *New training* in the start menu. While it runs, the window shows the best player of the newest generation at work, its network and the progress of the run. *Older*, *Newer* and the history show earlier players, all in the same test game; *Latest* goes back to the newest. You can close the window at any time: *Continue training* opens the run again, and only the unfinished generation is repeated.
+
+### Without a window
+
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
 asteroids --evaluate NAME [--runs-dir PATH]
@@ -30,4 +34,4 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes.
 
-Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says. The best player of every generation is kept.
+Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says (also for the window: `asteroids --runs-dir PATH`). The best player of every generation is kept.

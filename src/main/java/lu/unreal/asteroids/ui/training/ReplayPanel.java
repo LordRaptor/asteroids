@@ -102,7 +102,7 @@ public final class ReplayPanel extends JPanel {
         clock.restart();
         title.setText("Generation " + next.record().generation());
         subtitle.setText(next.fromHistory() ? "Test game, the same for all generations"
-                : "Live: the newest player in its first training game");
+                : "Live: repeats its first training game");
         try {
             player = new BrainPlayer(next.record().best());
             game = newGame(next, player);
