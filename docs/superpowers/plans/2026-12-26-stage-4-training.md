@@ -89,6 +89,7 @@ public final class RunFolder implements AutoCloseable {
     public static RunFolder open(Path folder);              // throws RunLockedException, an IOException
     // list, create, open and close can throw IOException, also in TrainingRun
     public RunSettings settings(); public List<GenerationRecord> history();
+    public List<String> warnings(); public int nextGeneration();
     Optional<String> trainerJson();
     void save(GenerationRecord record, String trainerJson) throws IOException;
 }
@@ -105,7 +106,12 @@ public final class RunFolder implements AutoCloseable {
 
 - **Saving:** append the generation to the history and force it to disk. Write `trainer.json.tmp` and force it, move `trainer.json` to `.bak`, then move the new one into place (`ATOMIC_MOVE`). The history is therefore never behind the trainer.
 - **Retry:** 10 tries, waiting 50 ms and doubling up to 1 s. After a failure the records stay in memory; the next save writes them first, then the newest trainer.
-- **Opening:** read `trainer.json`; if missing or damaged, use the backup. Let G be its generation. Ignore a damaged last line and all records from G on, and cut them off at the next save. If a record below G is missing or damaged, try the backup, which needs one record less; if that does not help, opening fails and names the file and line; no file is changed. A file that stays locked is not a damaged one: opening fails instead of using the backup. A damaged `trainer.json` never replaces the backup. Without a usable trainer, only a history of at most one line starts again from the beginning.
+- **Opening:** opens with everything that can be used, changes no file, and puts what is wrong into `warnings()`. Let G be the generation of `trainer.json`, or of the backup if that is missing or damaged, or if only the backup has a complete history.
+  - Records from G on are ignored and cut off at the next save, because training makes them again.
+  - Records below G that are missing or damaged are lost, but training goes on exactly. `history()` then has gaps, and `nextGeneration()` counts. Damaged lines stay in the file, or are copied to `history.jsonl.old` before they are cut off.
+  - The run starts again from generation 0 only if there is no trainer and no backup, or if the very first save was not finished. If trainer files exist but all are damaged, opening fails and no file is changed.
+  - A file that stays locked is not a damaged one: opening fails. A damaged `trainer.json` never replaces the backup.
+- **While open:** a history file that somebody deletes or empties is written again from memory.
 - **Folder names:** the name with everything except letters, digits, space, `-` and `_` replaced by `_`, trimmed, at most 60 characters; reserved Windows names get a `_` in front; if taken, " 2", " 3" and so on. Empty names are rejected.
 
 - [x] **Step 1: Write the failing tests** (with `@TempDir`)
@@ -116,7 +122,7 @@ public final class RunFolder implements AutoCloseable {
   - `lockedFileIsRetried`: the injected operation fails 3 times, then works; nothing is reported.
   - `secondOpenIsRefused`; `closingReleasesTheLock`.
   - `namesBecomeSafeFolders`: `a/b:c`, `CON`, 100 characters, and the same name twice.
-  - `damagedHistoryIsReportedNotRepaired`: all files are byte for byte the same after the failed open.
+  - `damagedLineOnlyLosesItsOwnGeneration`, `deletedOrDamagedHistoryKeepsTheTrainer`: training goes on, with a warning.
 - [x] **Step 2:** `./gradlew test --tests '*RunFolderTest'` fails.
 - [x] **Step 3:** Implement.
 - [x] **Step 4:** Same command passes.
@@ -133,6 +139,8 @@ public final class TrainingRun implements AutoCloseable {
     public static TrainingRun create(Path root, RunSettings settings, int threads);
     public static TrainingRun open(Path folder, int threads);
     public RunSettings settings(); public boolean rulesChanged();   // saved version differs from World.RULES_VERSION
+    public List<String> warnings();                                 // damage found while opening, for the user
+    public int nextGeneration();                                    // also the number of finished generations
     public boolean balanceChanged();                                // stored rules differ from Rules.standard(); no error
     public List<GenerationRecord> history();                        // unmodifiable copy, safe from any thread
     public Optional<GenerationRecord> champion();                   // best test score, the earliest on a tie

@@ -50,6 +50,8 @@ class RunFolderTest {
             assertEquals(SETTINGS, run.settings());
             assertEquals(saved, run.history());
             assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+            assertEquals(50, run.nextGeneration());
+            assertEquals(List.of(), run.warnings());
         }
         assertEquals(50, saved.size());
     }
@@ -71,6 +73,7 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 4), run.history());
             assertEquals(backup, run.trainerJson().orElseThrow());
+            assertTrue(run.warnings().getFirst().contains("trainer.json"), run.warnings().toString());
             trainer = Trainer.fromJson(backup);
             saved.removeLast();
             saveNext(run);
@@ -305,23 +308,135 @@ class RunFolderTest {
     }
 
     @Test
-    void damagedHistoryIsReportedNotRepaired() throws IOException {
+    void deletedOrDamagedHistoryKeepsTheTrainer() throws IOException {
+        Path folder = createWith(5);
+        Path history = folder.resolve("history.jsonl");
+        List<String> lines = Files.readAllLines(history);
+        String half = lines.getFirst().substring(0, 40);
+        List<GenerationRecord> all = List.copyOf(saved);
+        Trainer original = trainer;
+        List<String> contents = Arrays.asList(null, "", half, lines.getFirst() + "\n",
+                half + "\n" + lines.get(1) + "\n");
+        for (String content : contents) {
+            Path copy = copy(folder, "copy");
+            Path file = copy.resolve("history.jsonl");
+            Files.delete(file);
+            if (content != null) {
+                Files.writeString(file, content);
+            }
+            Map<String, String> before = contents(copy);
+            trainer = Trainer.fromJson(original.toJson());
+            List<GenerationRecord> expected;
+            try (RunFolder run = RunFolder.open(copy)) {
+                assertEquals(5, run.nextGeneration());
+                assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+                assertEquals(1, run.warnings().size());
+                assertTrue(run.warnings().getFirst().contains("history.jsonl"), run.warnings().toString());
+                assertEquals(before, contents(copy));
+                expected = new ArrayList<>(run.history());
+                assertTrue(all.containsAll(expected));
+                saveNext(run);
+                expected.add(saved.getLast());
+                saveNext(run);
+                expected.add(saved.getLast());
+                assertEquals(expected, run.history());
+            }
+            try (RunFolder run = RunFolder.open(copy)) {
+                assertEquals(expected, run.history());
+                assertEquals(7, run.nextGeneration());
+            }
+            deleteRecursively(copy);
+        }
+    }
+
+    @Test
+    void damagedLineOnlyLosesItsOwnGeneration() throws IOException {
         Path folder = createWith(5);
         Path history = folder.resolve("history.jsonl");
         List<String> lines = new ArrayList<>(Files.readAllLines(history));
         lines.set(2, lines.get(2).substring(10));
         Files.write(history, lines);
-        assertOpenFailsWithoutChanges(folder, "history.jsonl", "line 3");
+        Map<String, String> before = contents(folder);
+        saved.remove(2);
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(saved, run.history());
+            assertTrue(run.warnings().getFirst().contains("line 3"), run.warnings().toString());
+            assertEquals(before, contents(folder));
+            saveNext(run);
+        }
+        // The damaged line stays, for somebody who wants to repair it.
+        assertEquals(lines, Files.readAllLines(history).subList(0, 5));
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(saved, run.history());
+        }
     }
 
     @Test
-    void missingRecordIsReported() throws IOException {
+    void damagedLinesAreCopiedBeforeTheyAreCutOff() throws IOException {
         Path folder = createWith(5);
         Path history = folder.resolve("history.jsonl");
-        List<String> lines = new ArrayList<>(Files.readAllLines(history));
-        lines.remove(1);
-        Files.write(history, lines);
-        assertOpenFailsWithoutChanges(folder, "history.jsonl", "line 2");
+        String damaged = Files.readString(history).replace("\"generation\"", "\"gen\"");
+        Files.writeString(history, damaged);
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(List.of(), run.history());
+            saveNext(run);
+            saveNext(run);
+        }
+        assertEquals(damaged, Files.readString(folder.resolve("history.jsonl.old")));
+        assertEquals(2, Files.readAllLines(history).size());
+    }
+
+    @Test
+    void longRestOfTheHistoryIsCutOff() throws IOException {
+        Path folder = createWith(2);
+        Path history = folder.resolve("history.jsonl");
+        String garbage = "x".repeat(100_000);
+        Files.writeString(history, Files.readString(history) + garbage);
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(List.of(), run.warnings());
+            saveNext(run);
+        }
+        assertFalse(Files.readString(history).contains("xxx"));
+        assertReopensWithEverything(folder, 3);
+    }
+
+    @Test
+    void deletedHistoryIsWrittenAgainWhileTheRunIsOpen() throws IOException {
+        Path history;
+        try (RunFolder run = RunFolder.create(root, SETTINGS)) {
+            history = onlyFolder().resolve("history.jsonl");
+            saveNext(run);
+            saveNext(run);
+            Files.delete(history);
+            saveNext(run);
+            Files.writeString(history, "");
+            saveNext(run);
+            saveNext(run);
+        }
+        assertReopensWithEverything(onlyFolder(), 5);
+    }
+
+    @Test
+    void trainerThatWasNeverSavedStartsAgain() throws IOException {
+        TestFiles files = new TestFiles();
+        Path folder;
+        RunFolder run = RunFolder.create(root, SETTINGS, files);
+        folder = onlyFolder();
+        files.unwritable = "trainer.json.tmp";
+        for (int i = 0; i < 3; i++) {
+            assertThrows(IOException.class, () -> saveNext(run));
+        }
+        assertThrows(IOException.class, run::close);
+        assertEquals(3, Files.readAllLines(folder.resolve("history.jsonl")).size());
+        try (RunFolder again = RunFolder.open(folder)) {
+            assertEquals(0, again.nextGeneration());
+            assertEquals(1, again.warnings().size());
+            createTrainer();
+            saved.clear();
+            saveNext(again);
+        }
+        assertReopensWithEverything(folder, 1);
+        assertEquals(3, Files.readAllLines(folder.resolve("history.jsonl.old")).size());
     }
 
     @Test
@@ -421,7 +536,8 @@ class RunFolderTest {
     private static Map<String, String> contents(Path folder) throws IOException {
         Map<String, String> contents = new TreeMap<>();
         try (Stream<Path> files = Files.list(folder)) {
-            for (Path file : files.toList()) {
+            // Nobody else can read the lock file while the run is open.
+            for (Path file : files.filter(file -> !file.endsWith("run.lock")).toList()) {
                 contents.put(file.getFileName().toString(),
                         new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1));
             }

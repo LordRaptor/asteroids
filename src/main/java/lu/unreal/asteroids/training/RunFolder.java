@@ -31,6 +31,7 @@ import lu.unreal.omnius.training.Trainer;
  * <ul>
  * <li>{@code run.json}: the settings, written once
  * <li>{@code history.jsonl}: one line for each generation with its best player
+ * <li>{@code history.jsonl.old}: a damaged history, copied before the damaged part was cut off
  * <li>{@code trainer.json}: the state of the Omnius trainer after the last generation
  * <li>{@code trainer.json.bak}: the one before
  * <li>{@code run.lock}: locked while the run is open
@@ -68,9 +69,13 @@ public final class RunFolder implements AutoCloseable {
     private final CopyOnWriteArrayList<GenerationRecord> records;
     /** The trainer state that was found when the run was opened. */
     private final String openedTrainer;
+    private final List<String> warnings;
+    private volatile int nextGeneration;
 
     /** The length of the part of the history file that is known to be good. The next save continues there. */
     private long historyLength;
+    /** The content of a damaged history file, until it is copied. */
+    private byte[] oldHistory;
     /** Whether {@code trainer.json} is good. If not, it must not replace the backup. */
     private boolean trainerIsGood;
     private int savedRecords;
@@ -88,6 +93,9 @@ public final class RunFolder implements AutoCloseable {
         historyLength = contents.historyLength;
         openedTrainer = contents.trainer;
         trainerIsGood = contents.trainerIsGood;
+        nextGeneration = contents.nextGeneration;
+        oldHistory = contents.oldHistory;
+        warnings = List.copyOf(contents.warnings);
     }
 
     /** The folder that holds the runs, unless the user chooses another one. */
@@ -174,7 +182,7 @@ public final class RunFolder implements AutoCloseable {
             Path temporary = folder.resolve(SETTINGS + TEMPORARY);
             retry(files, () -> files.write(temporary, content));
             retry(files, () -> files.replace(temporary, folder.resolve(SETTINGS)));
-            return new RunFolder(folder, files, lock, settings, new Contents(List.of(), 0, null, false));
+            return new RunFolder(folder, files, lock, settings, Contents.EMPTY);
         } catch (Throwable e) {
             closeAfter(e, lock);
             throw e;
@@ -201,8 +209,8 @@ public final class RunFolder implements AutoCloseable {
     }
 
     /**
-     * Opens a run. If the last save is damaged, the one before is used, and the next save repairs the files. Opening
-     * itself changes nothing.
+     * Opens a run. If files are damaged, it opens with everything that can still be used, see {@link #warnings()}.
+     * Opening itself changes nothing.
      *
      * @throws RunLockedException if the run is already open
      * @throws IOException if files can't be read, or are too damaged to continue; the message says what is wrong
@@ -295,51 +303,79 @@ public final class RunFolder implements AutoCloseable {
     /**
      * What the files of a run say.
      *
+     * @param nextGeneration the number of finished generations according to the trainer
+     * @param historyLength how much of the history file is kept by the next save
+     * @param oldHistory the whole history file, if the next save cuts off something that can't be made again
      * @param trainer the state of the trainer, or {@code null} at the start
      * @param trainerIsGood whether it comes from {@code trainer.json} and not from the backup
      */
-    private record Contents(List<GenerationRecord> records, long historyLength, String trainer,
-                            boolean trainerIsGood) {
+    private record Contents(List<GenerationRecord> records, int nextGeneration, long historyLength,
+                            byte[] oldHistory, String trainer, boolean trainerIsGood, List<String> warnings) {
+        static final Contents EMPTY = new Contents(List.of(), 0, 0, null, null, false, List.of());
+    }
+
+    /** A state of the trainer that was read without problems. */
+    private record SavedTrainer(String json, int generations, boolean current) {
     }
 
     private static Contents readContents(Path folder, RunSettings settings, FileOperations files)
             throws IOException {
-        History history = History.read(readIfThere(folder.resolve(HISTORY), files));
+        byte[] content = readIfThere(folder.resolve(HISTORY), files);
+        History history = History.read(content);
         List<String> problems = new ArrayList<>();
+        List<SavedTrainer> trainers = new ArrayList<>();
+        boolean damaged = false;
         for (String name : List.of(TRAINER, BACKUP)) {
-            Path file = folder.resolve(name);
-            byte[] content = readIfThere(file, files);
-            if (content == null) {
-                problems.add(file + " is missing");
+            byte[] trainer = readIfThere(folder.resolve(name), files);
+            if (trainer == null) {
+                problems.add(name + " is missing");
                 continue;
             }
-            String json = new String(content, StandardCharsets.UTF_8);
-            int generations;
+            String json = new String(trainer, StandardCharsets.UTF_8);
             try {
-                generations = finishedGenerations(json, settings);
+                trainers.add(new SavedTrainer(json, finishedGenerations(json, settings), name.equals(TRAINER)));
             } catch (RuntimeException e) {
-                problems.add(file + " is damaged: " + e.getMessage());
-                continue;
+                damaged = true;
+                problems.add(name + " is damaged: " + e.getMessage());
             }
-            if (generations <= history.records.size()) {
-                if (!problems.isEmpty()) {
-                    LOG.log(System.Logger.Level.WARNING, "Using the backup, which has " + generations
-                            + " generations: " + problems);
-                }
-                return new Contents(history.records.subList(0, generations), history.lengthOf(generations), json,
-                        name.equals(TRAINER));
-            }
-            problems.add(folder.resolve(HISTORY) + ", " + history.problem);
         }
+        if (trainers.isEmpty()) {
+            return startAgain(folder, content, history, damaged, problems);
+        }
+        // The backup is better if only the last record is lost, because training makes it again.
+        SavedTrainer trainer = trainers.stream().filter(one -> history.isComplete(one.generations)).findFirst()
+                .orElse(trainers.getFirst());
+        List<String> warnings = new ArrayList<>();
+        if (!trainer.current) {
+            warnings.add("The last save is damaged, so training goes on from the one before, after "
+                    + trainer.generations + " generations. " + (problems.isEmpty() ? HISTORY + ": " + history.problem()
+                            : String.join("; ", problems)));
+        }
+        List<GenerationRecord> records = history.before(trainer.generations);
+        int lost = trainer.generations - records.size();
+        if (lost > 0) {
+            warnings.add("The best players of " + lost + " generations are lost, because " + HISTORY + " is damaged: "
+                    + history.problem() + ". Training goes on exactly as before.");
+        }
+        int length = history.lengthOf(records.size());
+        boolean cutsDamagedLines = lost > 0 && content != null && content.length > length;
+        return new Contents(records, trainer.generations, length, cutsDamagedLines ? content : null, trainer.json,
+                trainer.current, warnings);
+    }
+
+    private static Contents startAgain(Path folder, byte[] content, History history, boolean damaged,
+                                       List<String> problems) throws IOException {
         if (history.lines <= 1) {
-            // The very first save was not finished.
-            return new Contents(List.of(), 0, null, false);
+            return Contents.EMPTY; // The very first save was not finished.
         }
-        if (history.records.size() == history.lines) {
-            problems.add("The history is complete, with " + history.lines + " generations. To train them again from"
-                    + " the start, move " + HISTORY + ", " + TRAINER + " and " + BACKUP + " away");
+        if (damaged) {
+            throw new IOException("This run can't be continued, and nothing was changed. " + folder + ": "
+                    + String.join("; ", problems) + ". The history has " + history.lines + " generations. To "
+                    + "train them again from the start, move " + TRAINER + " and " + BACKUP + " away");
         }
-        throw new IOException("This run can't be continued, and nothing was changed. " + String.join("; ", problems));
+        return new Contents(List.of(), 0, 0, content, null, false, List.of("The state of the training was never saved, "
+                + "or was deleted. The run starts again from generation 0, with the same results. The " + history.lines
+                + " generations of the old history will be kept in another file."));
     }
 
     /** Returns the number of generations in the state of a trainer, after checking all of it. */
@@ -352,20 +388,21 @@ public final class RunFolder implements AutoCloseable {
     }
 
     /**
-     * The usable start of the history file.
+     * The readable lines of the history file.
      *
+     * @param records in the order of their generations; some can be missing
      * @param ends where the line of each record ends
-     * @param lines the number of all lines, including unusable ones
-     * @param problem why the records end where they do
+     * @param lines the number of all lines, including unreadable ones
+     * @param damage what is wrong with the first unreadable line, or {@code null}
      */
-    private record History(List<GenerationRecord> records, List<Integer> ends, int lines, String problem) {
+    private record History(List<GenerationRecord> records, List<Integer> ends, int lines, String damage) {
         static History read(byte[] content) {
             if (content == null) {
                 return new History(List.of(), List.of(), 0, "the file is missing");
             }
             List<GenerationRecord> records = new ArrayList<>();
             List<Integer> ends = new ArrayList<>();
-            String problem = null;
+            String damage = null;
             int lines = 0;
             for (int start = 0; start < content.length; ) {
                 int end = start;
@@ -373,33 +410,45 @@ public final class RunFolder implements AutoCloseable {
                     end++;
                 }
                 lines++;
-                if (problem == null && end == content.length) {
-                    problem = "line " + lines + " is incomplete";
-                } else if (problem == null) {
-                    try {
-                        GenerationRecord record =
-                                toRecord(new String(content, start, end - start, StandardCharsets.UTF_8));
-                        if (record.generation() == records.size()) {
-                            records.add(record);
-                            ends.add(end + 1);
-                        } else {
-                            problem = "line " + lines + " has generation " + record.generation() + " instead of "
-                                    + records.size();
-                        }
-                    } catch (RuntimeException e) {
-                        problem = "line " + lines + " is damaged: " + e.getMessage();
+                try {
+                    if (end == content.length) {
+                        throw new IllegalArgumentException("it is incomplete");
+                    }
+                    GenerationRecord record = toRecord(new String(content, start, end - start, StandardCharsets.UTF_8));
+                    if (!records.isEmpty() && record.generation() <= records.getLast().generation()) {
+                        throw new IllegalArgumentException("generation " + record.generation()
+                                + " comes after generation " + records.getLast().generation());
+                    }
+                    records.add(record);
+                    ends.add(end + 1);
+                } catch (RuntimeException e) {
+                    if (damage == null) {
+                        damage = "line " + lines + ": " + e.getMessage();
                     }
                 }
                 start = end + 1;
             }
-            return new History(records, ends, lines,
-                    problem == null ? "line " + (lines + 1) + " is missing" : problem);
+            return new History(records, ends, lines, damage);
         }
 
-        long lengthOf(int generations) {
-            return generations == 0 ? 0 : ends.get(generations - 1);
+        String problem() {
+            return damage == null ? "lines are missing" : damage;
+        }
+
+        List<GenerationRecord> before(int generation) {
+            return records.stream().filter(record -> record.generation() < generation).toList();
+        }
+
+        boolean isComplete(int generations) {
+            return before(generations).size() == generations;
+        }
+
+        /** Returns where the line of the last of the given number of records ends. */
+        int lengthOf(int count) {
+            return count == 0 ? 0 : ends.get(count - 1);
         }
     }
+
 
     private static GenerationRecord toRecord(String line) {
         JsonObject json = JsonParser.parseString(line).getAsJsonObject();
@@ -432,7 +481,20 @@ public final class RunFolder implements AutoCloseable {
         return settings;
     }
 
-    /** All generations so far, also those that could not be saved yet. The list never changes. */
+    /** What was wrong with the files when the run was opened, in sentences for the user. Usually empty. */
+    public List<String> warnings() {
+        return warnings;
+    }
+
+    /** The number of the next generation, which is also the number of finished ones. */
+    public int nextGeneration() {
+        return nextGeneration;
+    }
+
+    /**
+     * All generations so far, also those that could not be saved yet. The list never changes. If the history file was
+     * damaged, generations can be missing, so a position in the list need not be the number of a generation.
+     */
     public List<GenerationRecord> history() {
         return List.copyOf(records);
     }
@@ -452,26 +514,59 @@ public final class RunFolder implements AutoCloseable {
         if (closed) {
             throw new IllegalStateException("the run is closed: " + folder);
         }
-        if (record.generation() != records.size()) {
-            throw new IllegalArgumentException("expected generation " + records.size() + ": " + record.generation());
+        if (record.generation() != nextGeneration) {
+            throw new IllegalArgumentException("expected generation " + nextGeneration + ": " + record.generation());
         }
         records.add(record);
+        nextGeneration++;
         unsavedTrainer = trainerJson;
         saveOpenChanges();
+    }
+
+    private void saveHistory() throws IOException {
+        Path file = folder.resolve(HISTORY);
+        if (oldHistory != null) {
+            Path copy = folder.resolve(HISTORY + ".old");
+            for (int number = 2; Files.exists(copy); number++) {
+                copy = folder.resolve(HISTORY + ".old" + number);
+            }
+            Path target = copy;
+            retry(files, () -> files.write(target, oldHistory));
+            oldHistory = null;
+        }
+        int count = records.size();
+        long[] length = new long[1];
+        retry(files, () -> {
+            if (files.size(file) < historyLength) {
+                // Somebody deleted or emptied it while the run was open.
+                byte[] everything = toLines(records.subList(0, count));
+                Path temporary = folder.resolve(HISTORY + TEMPORARY);
+                files.write(temporary, everything);
+                files.replace(temporary, file);
+                length[0] = everything.length;
+            } else {
+                byte[] lines = toLines(records.subList(savedRecords, count));
+                // Also cuts off lines that were ignored, or written only in part.
+                files.writeFrom(file, historyLength, lines);
+                length[0] = historyLength + lines.length;
+            }
+        });
+        historyLength = length[0];
+        savedRecords = count;
+    }
+
+    private static byte[] toLines(List<GenerationRecord> records) {
+        ByteArrayOutputStream lines = new ByteArrayOutputStream();
+        for (GenerationRecord record : records) {
+            lines.writeBytes(toLine(record).getBytes(StandardCharsets.UTF_8));
+        }
+        return lines.toByteArray();
     }
 
     /** Every step can fail and be repeated later, and the files can be opened after each of them. */
     private void saveOpenChanges() throws IOException {
         if (savedRecords < records.size()) {
-            int count = records.size();
-            ByteArrayOutputStream lines = new ByteArrayOutputStream();
-            for (GenerationRecord record : records.subList(savedRecords, count)) {
-                lines.writeBytes(toLine(record).getBytes(StandardCharsets.UTF_8));
-            }
-            // Also cuts off lines that were ignored, or written only in part.
-            retry(files, () -> files.writeFrom(folder.resolve(HISTORY), historyLength, lines.toByteArray()));
-            historyLength += lines.size();
-            savedRecords = count;
+            saveHistory();
         }
         if (unsavedTrainer != null) {
             byte[] content = unsavedTrainer.getBytes(StandardCharsets.UTF_8);

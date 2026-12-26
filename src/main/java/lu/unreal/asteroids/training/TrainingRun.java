@@ -42,7 +42,8 @@ public final class TrainingRun implements AutoCloseable {
                 .orElseGet(() -> NeatDefaults.newTrainer(folder.settings()));
         AtomicInteger number = new AtomicInteger();
         pool = Executors.newFixedThreadPool(threads, task -> {
-            Thread thread = new Thread(task, "training-game-" + number.incrementAndGet());
+            Thread thread = new Thread(task, "training-game-" + number.incrementAndGet() + " of "
+                    + folder.settings().name());
             thread.setDaemon(true);
             thread.setPriority(Thread.NORM_PRIORITY - 1);
             return thread;
@@ -124,7 +125,20 @@ public final class TrainingRun implements AutoCloseable {
         return settings().rulesVersion() != World.RULES_VERSION;
     }
 
-    /** All finished generations, as a list that never changes. */
+    /** What was wrong with the files when the run was opened, in sentences for the user. Usually empty. */
+    public List<String> warnings() {
+        return folder.warnings();
+    }
+
+    /** The number of the next generation, which is also the number of finished ones. */
+    public int nextGeneration() {
+        return folder.nextGeneration();
+    }
+
+    /**
+     * The finished generations in their order, as a list that never changes. If the history file was damaged, some
+     * can be missing, so a position in the list need not be the number of a generation.
+     */
     public List<GenerationRecord> history() {
         return folder.history();
     }
