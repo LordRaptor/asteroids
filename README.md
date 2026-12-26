@@ -1,6 +1,18 @@
 # Asteroids
 
-The classic game, and a neural network that learns to play it. You need Java 25.
+The classic game, and a neural network that learns to play it.
+
+## Play
+
+1. Install Java 25.
+2. Download `asteroids-<version>.zip` from the [latest release](https://github.com/LordRaptor/asteroids/releases/latest) and unpack it.
+3. In the unpacked folder, start `bin\asteroids.bat` on Windows, or `bin/asteroids` on Linux and macOS.
+
+To choose the size of the window, add it: `bin/asteroids 1024x768`.
+
+## Build from source
+
+You need Java 25 here too.
 
 ```bash
 ./gradlew run                       # play
