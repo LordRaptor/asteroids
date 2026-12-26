@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.LongSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -30,11 +31,15 @@ import lu.unreal.omnius.viewer.GenomeView;
 public final class ReplayPanel extends JPanel {
     private static final int TIMER_MILLIS = 10;
     private static final long BREAK_NANOS = 1_000_000_000;
+    /** After this time, a timer tick makes no more steps, so that Swing's thread stays free for the user. */
+    private static final long LONGEST_WORK_NANOS = 8_000_000;
+    static final int HIGHEST_SPEED = 16;
     private static final Color SHADE = new Color(0, 0, 0, 150);
 
     private final ReplayChoice choice;
     private final Rules rules;
     private final GenomeView networkView;
+    private final LongSupplier workClock;
     private final WorldPainter painter = new WorldPainter();
     private final StepClock clock = new StepClock();
     private final Timer timer = new Timer(TIMER_MILLIS, _ -> tick(System.nanoTime()));
@@ -51,6 +56,8 @@ public final class ReplayPanel extends JPanel {
     /** When the game ended. Only valid if {@link #inBreak}. */
     private long endedAt;
     private boolean inBreak;
+    /** How many times faster than real time the replays run. */
+    private int speed = 1;
 
     /**
      * Creates a panel that shows the current choice.
@@ -59,7 +66,13 @@ public final class ReplayPanel extends JPanel {
      * @param networkView shows the network of the player
      */
     public ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView) {
+        this(choice, rules, networkView, System::nanoTime);
+    }
+
+    /** @param workClock measures how long the steps of a tick take */
+    ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView, LongSupplier workClock) {
         super(new BorderLayout());
+        this.workClock = workClock;
         this.choice = choice;
         this.rules = rules;
         this.networkView = networkView;
@@ -88,6 +101,15 @@ public final class ReplayPanel extends JPanel {
         if (chosen != replay) {
             start(chosen);
         }
+    }
+
+    int speed() {
+        return speed;
+    }
+
+    /** Sets the speed of this and all following replays. It changes the time a game takes, but not the game. */
+    void setSpeed(int newSpeed) {
+        speed = Math.clamp(newSpeed, 1, HIGHEST_SPEED);
     }
 
     /** Sets what is shown before the first generation. */
@@ -147,9 +169,14 @@ public final class ReplayPanel extends JPanel {
             }
             return;
         }
-        int due = clock.dueSteps(nowNanos);
-        for (int i = 0; i < due; i++) {
+        int due = clock.dueSteps(nowNanos, speed);
+        long workStart = workClock.getAsLong();
+        for (int i = 0; i < due && !game.finished(); i++) {
             game.step();
+            if (workClock.getAsLong() - workStart > LONGEST_WORK_NANOS) {
+                // Too much for this computer: the other steps are dropped, and the replay runs slower.
+                break;
+            }
         }
         if (due > 0) {
             networkView.showBrain(player.brain());

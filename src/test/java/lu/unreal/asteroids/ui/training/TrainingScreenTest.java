@@ -16,8 +16,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingRun;
@@ -180,6 +182,46 @@ class TrainingScreenTest {
         assertEquals(Seeds.test(0), replaySeed());
         click("Latest");
         assertEquals(Seeds.training(training.settings().seed(), 19, 0), replaySeed());
+    }
+
+    @Test
+    void speedIsShownAndChangedByButtonsAndKeys() throws Exception {
+        training.history = Records.history(3);
+        create(false);
+        assertEquals("1\u00D7", speed());
+        assertFalse(enabled("slower"));
+        click("faster");
+        type('+');
+        assertEquals("4\u00D7", speed());
+        click("< Older");
+        click("Latest");
+        assertEquals("4\u00D7", speed());
+        type('-');
+        click("slower");
+        type('-');
+        assertEquals("1\u00D7", speed());
+        for (int i = 0; i < 6; i++) {
+            type('+');
+        }
+        assertEquals("16\u00D7", speed());
+        assertFalse(enabled("faster"));
+    }
+
+    private String speed() throws Exception {
+        String[] text = new String[1];
+        onSwingThread(() -> {
+            text[0] = find(screen, JLabel.class, "speed").getText();
+            assertEquals(part(ReplayPanel.class).speed() + "\u00D7", text[0]);
+        });
+        return text[0];
+    }
+
+    /** Does what Swing does with a key in the focused window. */
+    private void type(char key) throws Exception {
+        onSwingThread(() -> {
+            Object name = screen.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(KeyStroke.getKeyStroke(key));
+            screen.getActionMap().get(name).actionPerformed(null);
+        });
     }
 
     @Test

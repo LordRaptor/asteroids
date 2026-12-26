@@ -89,6 +89,60 @@ class ReplayPanelTest {
     }
 
     @Test
+    void everySpeedGivesTheSameGame() throws Exception {
+        onSwingThread(() -> {
+            GenerationRecord record = record(12);
+            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best()),
+                    () -> false);
+            int before = Integer.MAX_VALUE;
+            for (int speed = 1; speed <= ReplayPanel.HIGHEST_SPEED; speed *= 2) {
+                ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record)), RULES, new GenomeView(),
+                        () -> 0);
+                panel.setSpeed(speed);
+                TrainingGame game = panel.game().orElseThrow();
+                int ticks = tickUntilFinished(panel);
+                assertEquals(original, game.result(), "speed " + speed);
+                assertTrue(ticks < 0.7 * before, ticks + " ticks at speed " + speed);
+                before = ticks;
+            }
+        });
+    }
+
+    @Test
+    void speedStaysForTheNextReplays() throws Exception {
+        onSwingThread(() -> {
+            ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
+            ReplayPanel panel = new ReplayPanel(choice, RULES, new GenomeView(), () -> 0);
+            panel.setSpeed(8);
+            TrainingGame first = panel.game().orElseThrow();
+            tickUntilFinished(panel);
+            tick(panel, 60);
+            assertNotEquals(first, panel.game().orElseThrow());
+            choice.older();
+            panel.choiceChanged();
+            assertEquals(8, panel.speed());
+            tick(panel, 11);
+            assertEquals(96, panel.game().orElseThrow().world().steps(), 1);
+        });
+    }
+
+    @Test
+    void slowComputerDropsStepsInsteadOfPilingThemUp() throws Exception {
+        onSwingThread(() -> {
+            long[] work = new long[1];
+            // Every step takes 3 ms, so 3 of them fit into a tick.
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(12))), RULES, new GenomeView(),
+                    () -> work[0] += 3_000_000);
+            panel.setSpeed(16);
+            tick(panel, 11);
+            assertEquals(30, panel.game().orElseThrow().world().steps());
+            panel.setSpeed(1);
+            tick(panel, 5);
+            assertEquals(36, panel.game().orElseThrow().world().steps(), 1, "nothing is made up for later");
+        });
+    }
+
+    @Test
     void steppingSwitchesAtOnce() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
@@ -136,12 +190,14 @@ class ReplayPanelTest {
         onSwingThread(() -> assertEquals(steps[0], panel[0].game().orElseThrow().world().steps()));
     }
 
-    private void tickUntilFinished(ReplayPanel panel) {
+    private int tickUntilFinished(ReplayPanel panel) {
         TrainingGame game = panel.game().orElseThrow();
-        for (int i = 0; i < 100_000 && !game.finished(); i++) {
+        int ticks = 0;
+        for (; ticks < 100_000 && !game.finished(); ticks++) {
             tick(panel, 1);
         }
         assertTrue(game.finished());
+        return ticks;
     }
 
     private void tick(ReplayPanel panel, int times) {

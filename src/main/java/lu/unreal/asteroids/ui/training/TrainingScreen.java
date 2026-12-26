@@ -8,17 +8,21 @@ import java.awt.EventQueue;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.TrainingListener;
@@ -67,6 +71,9 @@ public final class TrainingScreen extends JPanel {
     private final JButton older = Look.button("< Older", () -> step(true));
     private final JButton newer = Look.button("Newer >", () -> step(false));
     private final JButton latest = Look.button("Latest", this::latest);
+    private final JButton slower = Look.button("\u2212", () -> changeSpeed(false));
+    private final JButton faster = Look.button("+", () -> changeSpeed(true));
+    private final JLabel speed = Look.label("", Font.PLAIN, 14, Look.TEXT);
     private final JButton menu = Look.button("Menu", this::menu);
     private final Timer timer = new Timer(TIMER_MILLIS, _ -> update());
 
@@ -199,12 +206,48 @@ public final class TrainingScreen extends JPanel {
         left.add(older);
         left.add(newer);
         left.add(latest);
+        left.add(speedControl());
         buttons.add(left, BorderLayout.WEST);
         buttons.add(menu, BorderLayout.EAST);
         for (JComponent part : List.of(progressLine, damage, rules, balance, problem, statusRow, buttons)) {
             footer.add(part);
         }
         return footer;
+    }
+
+    private JPanel speedControl() {
+        slower.setName("slower");
+        slower.setToolTipText("Slower replay (-)");
+        faster.setName("faster");
+        faster.setToolTipText("Faster replay (+)");
+        speed.setName("speed");
+        speed.setToolTipText("Speed of the replay. The training is not affected.");
+        speed.setHorizontalAlignment(SwingConstants.CENTER);
+        for (JButton button : List.of(slower, faster)) {
+            button.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
+        }
+        // The widest text, so that the buttons stay where they are.
+        speed.setText(ReplayPanel.HIGHEST_SPEED + "\u00D7");
+        speed.setPreferredSize(new Dimension(speed.getPreferredSize().width + 8, slower.getPreferredSize().height));
+        bind('-', "slower", false);
+        bind('+', "faster", true);
+        JPanel control = new JPanel(new BorderLayout());
+        control.setOpaque(false);
+        control.add(slower, BorderLayout.WEST);
+        control.add(speed);
+        control.add(faster, BorderLayout.EAST);
+        return control;
+    }
+
+    /** A typed character works on every keyboard layout and on the number pad. */
+    private void bind(char key, String name, boolean up) {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key), name);
+        getActionMap().put(name, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                changeSpeed(up);
+            }
+        });
     }
 
     private static JPanel row(int alignment) {
@@ -285,6 +328,11 @@ public final class TrainingScreen extends JPanel {
     private void latest() {
         choice.latest();
         replay.choiceChanged();
+        update();
+    }
+
+    private void changeSpeed(boolean up) {
+        replay.setSpeed(up ? replay.speed() * 2 : replay.speed() / 2);
         update();
     }
 
@@ -430,6 +478,9 @@ public final class TrainingScreen extends JPanel {
         newer.setEnabled(choice.hasNewer());
         latest.setEnabled(!records.isEmpty());
         latest.setForeground(choice.followingLatest() ? Look.TEXT : Look.CHAMPION);
+        speed.setText(replay.speed() + "\u00D7");
+        slower.setEnabled(replay.speed() > 1);
+        faster.setEnabled(replay.speed() < ReplayPanel.HIGHEST_SPEED);
         watch.setEnabled(selected >= 0);
         watch.setText(selected >= 0 ? "Watch generation " + Look.number(selected) : "Watch");
         menu.setEnabled(!closing || closed);
