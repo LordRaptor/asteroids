@@ -54,6 +54,7 @@ public final class ProgressChart extends JComponent {
     private int pointed = NONE;
     private IntConsumer onSelect = _ -> { };
     private String bestLabel = "Best so far";
+    private String fitnessLabel = "Average fitness";
 
     public ProgressChart() {
         setFont(Look.font(Font.PLAIN, 12));
@@ -106,9 +107,20 @@ public final class ProgressChart extends JComponent {
         repaint();
     }
 
+    /** Says that the fitness is not points, for runs in which the hit rate counts. */
+    void showThatHitRateCounts() {
+        fitnessLabel = "Average fitness \u00D7 hits";
+        repaint();
+    }
+
     /** What the star means. */
     String bestLabel() {
         return bestLabel;
+    }
+
+    /** What the average fitness is called. */
+    String fitnessLabel() {
+        return fitnessLabel;
     }
 
     private void bind(String key, int by) {
@@ -261,7 +273,7 @@ public final class ProgressChart extends JComponent {
         FontMetrics metrics = g.getFontMetrics();
         int x = left;
         x = paintKey(g, "Test score", Look.TEST_SCORE, x, metrics);
-        x = paintKey(g, "Average fitness", Look.AVERAGE_FITNESS, x, metrics);
+        x = paintKey(g, fitnessLabel, Look.AVERAGE_FITNESS, x, metrics);
         if (x + 16 + metrics.stringWidth(bestLabel) <= getWidth()) {
             paintStar(g, x + 6, 14, 6);
             g.setColor(Look.MUTED);
@@ -455,7 +467,7 @@ public final class ProgressChart extends JComponent {
         String average = Look.number(averages[pointed]);
         int numbers = Math.max(metrics.stringWidth(test), metrics.stringWidth(average));
         int width = 20 + Math.max(metrics.stringWidth(title),
-                20 + numbers + 8 + metrics.stringWidth("Average fitness"));
+                20 + numbers + 8 + metrics.stringWidth(fitnessLabel));
         int left = (int) (at + 12 + width <= getWidth() ? at + 12 : Math.max(0, at - 12 - width));
         g.setColor(Look.RAISED);
         g.fillRoundRect(left, TOP + 4, width, 62, 8, 8);
@@ -464,7 +476,7 @@ public final class ProgressChart extends JComponent {
         g.setColor(Look.TEXT);
         g.drawString(title, left + 10, TOP + 21);
         paintRow(g, test, "Test score", Look.TEST_SCORE, left + 10, TOP + 39, numbers);
-        paintRow(g, average, "Average fitness", Look.AVERAGE_FITNESS, left + 10, TOP + 56, numbers);
+        paintRow(g, average, fitnessLabel, Look.AVERAGE_FITNESS, left + 10, TOP + 56, numbers);
     }
 
     private static void paintRow(Graphics2D g, String number, String name, Color color, int x, int y, int numbers) {

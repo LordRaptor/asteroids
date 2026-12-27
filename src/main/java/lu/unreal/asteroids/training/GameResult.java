@@ -8,7 +8,10 @@ package lu.unreal.asteroids.training;
  *        {@link TrainingGame#mastered}. A game that is not over yet can still change it.
  */
 public record GameResult(int score, double seconds, long shotsFired, long shotsHit, boolean mastered) {
-    /** What evolution aims for: the points, plus one for every second survived. */
+    /**
+     * What evolution aims for: the points, plus one for every second survived. {@link HitRateReward} can make the
+     * hit rate count too, in all games of a player together.
+     */
     public double fitness() {
         return score + seconds;
     }

@@ -32,6 +32,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.Rules;
@@ -60,6 +61,7 @@ public final class NewTrainingPanel extends Form {
     private final Field addNode;
     private final Field addConnection;
     private final Field weightNudge;
+    private final Field hitRatePower;
     private final Field gameMinutes;
     private final JCheckBox risingLevels =
             Look.checkBox("risingLevels", "Also start at later levels, once the earlier ones are mastered");
@@ -88,6 +90,9 @@ public final class NewTrainingPanel extends Form {
                 String.valueOf(Evolution.DEFAULT.addConnection()));
         weightNudge = new Field(advanced, "weightNudge", "How far a child's weights move (0 to 5)",
                 String.valueOf(Evolution.DEFAULT.weightNudge()));
+        hitRatePower = new Field(advanced, "hitRatePower",
+                "Reward for aiming: power of the hit rate (0: off, 1: in proportion, 2: squared)",
+                String.valueOf(Evolution.DEFAULT.hitRateReward().power()));
         gameMinutes = new Field(advanced, "gameMinutes",
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
                 String.valueOf(RunSettings.DEFAULT_GAME_MINUTES));
@@ -333,7 +338,8 @@ public final class NewTrainingPanel extends Form {
                         () -> new Evolution(inputs, connections, usual.addNode(), addConnection.decimal(),
                                 usual.weightNudge()))
                 & weightNudge.check(() -> new Evolution(inputs, connections, usual.addNode(), 1,
-                        weightNudge.decimal()));
+                        weightNudge.decimal()))
+                & hitRatePower.check(() -> HitRateReward.ofPower(hitRatePower.decimal()));
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
                 () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, false, usual)));
         if (!advancedIsRight) {
@@ -347,7 +353,7 @@ public final class NewTrainingPanel extends Form {
                         false, usual)))
                 & checkGames();
         Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
-                        gameMinutes)
+                        hitRatePower, gameMinutes)
                 .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
@@ -371,7 +377,8 @@ public final class NewTrainingPanel extends Form {
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
                 gameMinutes.count(), risingLevels.isSelected(),
                 new Evolution(inputs, startConnections.count(), addNode.decimal(),
-                        addConnection.decimal(), weightNudge.decimal()));
+                        addConnection.decimal(), weightNudge.decimal(),
+                        HitRateReward.ofPower(hitRatePower.decimal())));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -407,7 +414,7 @@ public final class NewTrainingPanel extends Form {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
         for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
-                weightNudge, gameMinutes)) {
+                weightNudge, hitRatePower, gameMinutes)) {
             field.input.setEnabled(!busy);
         }
         risingLevels.setEnabled(!busy);

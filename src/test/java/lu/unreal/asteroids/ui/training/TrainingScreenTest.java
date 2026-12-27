@@ -30,6 +30,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -110,6 +111,26 @@ class TrainingScreenTest {
                 }
             }
         });
+    }
+
+    @Test
+    void rewardedFitnessIsNotCalledPoints() throws Exception {
+        assertEquals("Avg fitness", fitnessHeader());
+        training.hitRateReward = HitRateReward.ofPower(1);
+        assertEquals("Fitness \u00D7 hits", fitnessHeader());
+        assertEquals("Average fitness \u00D7 hits", find(screen, ProgressChart.class, null).fitnessLabel());
+        onSwingThread(() -> Records.paint(screen, 1280, 900));
+        training.risingStartLevels = true;
+        assertEquals("Start level", fitnessHeader());
+    }
+
+    private Object fitnessHeader() throws Exception {
+        training.history = Records.history(57);
+        create(true);
+        Object[] header = new Object[1];
+        onSwingThread(() -> header[0] = find(screen, HistoryPanel.class, null).table().getColumnModel()
+                .getColumn(HistoryTableModel.AVERAGE_FITNESS).getHeaderValue());
+        return header[0];
     }
 
     @Test

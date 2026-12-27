@@ -92,10 +92,22 @@ public final class HistoryPanel extends JPanel {
     /** Shows the start levels, for runs in which they rise. Call it before anything else. */
     void showStartLevels() {
         model.showStartLevels();
-        table.getColumnModel().getColumn(HistoryTableModel.AVERAGE_FITNESS)
-                .setHeaderValue(model.getColumnName(HistoryTableModel.AVERAGE_FITNESS));
+        updateHeader();
         table.setToolTipText("The test games start at level 1, and the star marks the best player in them. Start level:"
                 + " the highest one in training, and the points of the best player from there");
+    }
+
+    /** Says that the fitness is not points, for runs in which the hit rate counts. Call it before anything else. */
+    void showThatHitRateCounts() {
+        model.showThatHitRateCounts();
+        updateHeader();
+        table.setToolTipText("The test score is points. Fitness \u00D7 hits is not: it is the average of all players"
+                + " in training, where the hit rate counts too");
+    }
+
+    private void updateHeader() {
+        table.getColumnModel().getColumn(HistoryTableModel.AVERAGE_FITNESS)
+                .setHeaderValue(model.getColumnName(HistoryTableModel.AVERAGE_FITNESS));
     }
 
     /** Replaces all generations. They are in the order of their numbers. */

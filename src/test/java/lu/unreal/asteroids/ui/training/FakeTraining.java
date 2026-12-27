@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
@@ -35,6 +36,7 @@ final class FakeTraining implements Training {
     TrainingService.Limits limits = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
     int threads = 2;
     boolean risingStartLevels;
+    HitRateReward hitRateReward = HitRateReward.OFF;
     volatile int highestStartLevel = 1;
     final Session session = new Session(Path.of("runs"));
     private TrainingListener listener;
@@ -58,7 +60,8 @@ final class FakeTraining implements Training {
     @Override
     public RunSettings settings() {
         return new RunSettings(name, 42, 150, 5, 7, risingStartLevels, World.RULES_VERSION, Worlds.RULES,
-                new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5), Instant.EPOCH);
+                new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5, hitRateReward),
+                Instant.EPOCH);
     }
 
     @Override

@@ -29,7 +29,7 @@ public final class TrainCommand {
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
-                        [--inputs basic|danger]
+                        [--inputs basic|danger] [--hit-rate-power X]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
@@ -38,11 +38,14 @@ public final class TrainCommand {
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
             --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
             start at later levels once the players have mastered the earlier ones. --inputs says what the networks
-            sense: basic, or danger to also sense the next collision. These can only be chosen for a new run.
+            sense: basic, or danger to also sense the next collision. --hit-rate-power rewards aiming in training only:
+            the points in the fitness are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
+            These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs");
+            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs",
+            "--hit-rate-power");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -232,6 +235,7 @@ public final class TrainCommand {
         Optional<Double> addNode = decimal("--add-node", 1);
         Optional<Double> addConnection = decimal("--add-connection", 1);
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
+        Optional<Double> hitRatePower = decimal("--hit-rate-power", HitRateReward.LARGEST_POWER);
         Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
         Optional<Boolean> risingLevels = onOrOff("--rising-levels");
         TrainingLimit limit = new TrainingLimit(
@@ -260,7 +264,9 @@ public final class TrainCommand {
                     || start.isPresent() && !startsWith(saved.evolution(), start.get())
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
-                    || weightNudge.isPresent() && weightNudge.get() != saved.evolution().weightNudge()) {
+                    || weightNudge.isPresent() && weightNudge.get() != saved.evolution().weightNudge()
+                    || hitRatePower.isPresent()
+                    && hitRatePower.get() != saved.evolution().hitRateReward().power()) {
                 run.close();
                 err.println("This run was started with other settings, which can't be changed: " + describe(saved));
                 return WRONG_ARGUMENTS;
@@ -282,7 +288,8 @@ public final class TrainCommand {
             }
             Evolution evolution = new Evolution(sensed, connections,
                     addNode.orElse(Evolution.DEFAULT.addNode()), newConnection,
-                    weightNudge.orElse(Evolution.DEFAULT.weightNudge()));
+                    weightNudge.orElse(Evolution.DEFAULT.weightNudge()),
+                    hitRatePower.map(HitRateReward::ofPower).orElse(Evolution.DEFAULT.hitRateReward()));
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
@@ -302,6 +309,9 @@ public final class TrainCommand {
 
     private int train(TrainingRun run, TrainingLimit limit) {
         boolean rising = run.settings().risingStartLevels();
+        if (run.settings().evolution().hitRateReward().isOn()) {
+            out.println("The hit rate counts in the fitness, so fitness is not points. The test score is.");
+        }
         out.println(" generation  best fitness  average fitness  test score  species  seconds"
                 + (rising ? "  start level  score from there" : ""));
         Printer printer = new Printer(rising);
@@ -437,6 +447,8 @@ public final class TrainCommand {
                 + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
                 + ", weight nudge " + settings.evolution().weightNudge()
+                + (settings.evolution().hitRateReward().isOn()
+                ? ", hit rate power " + settings.evolution().hitRateReward().power() : "")
                 + (settings.risingStartLevels() ? ", rising start levels" : "");
     }
 

@@ -10,7 +10,8 @@ import lu.unreal.omnius.genome.Genome;
  *
  * @param generation its number, starting with 0
  * @param best the player with the highest fitness
- * @param bestFitness the fitness of that player, averaged over its games
+ * @param bestFitness the fitness of that player, averaged over its games. If the run has a {@link HitRateReward}, no
+ *        fitness can be compared with points.
  * @param averageFitness the average fitness of all players
  * @param testScore the average points of the best player in the test games
  * @param species the number of species

@@ -34,10 +34,12 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
+                    new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789, new HitRateReward(1.5, 4)),
+                    Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     private static final RunSettings RISING = new RunSettings("run", Long.MIN_VALUE + 1, 4, 3, 10, true, 7,
-            Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3), Instant.EPOCH);
+            Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3, new HitRateReward(2, 7)),
+            Instant.EPOCH);
 
     @TempDir
     private Path root;
@@ -78,13 +80,13 @@ class RunFolderTest {
         Path folder = createWith(3);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        assertTrue(good.startsWith("{\"format\":6,"), good);
-        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 5, "an older version", 7,
+        assertTrue(good.startsWith("{\"format\":7,"), good);
+        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 6, "an older version", 8,
                 "a newer version"));
         for (Map.Entry<Integer, String> version : versions.entrySet()) {
-            // Such as the formats before 6, which had fewer values.
-            Files.writeString(file, good.replace("\"format\":6", "\"format\":" + version.getKey())
-                    .replace("\"risingStartLevels\":false,", ""));
+            // Such as the formats before 7, which had fewer values.
+            Files.writeString(file, good.replace("\"format\":7", "\"format\":" + version.getKey())
+                    .replace(",\"hitRatePower\":1.5,\"extraMisses\":4", ""));
             Map<String, String> before = contents(folder);
             String message = assertThrows(RunVersionException.class, () -> RunFolder.open(folder)).getMessage();
             assertTrue(message.contains(version.getValue()) && message.endsWith("format " + version.getKey()), message);
@@ -118,13 +120,14 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(file.getParent())) {
             assertEquals(RISING, run.settings());
         }
-        assertRefused(file, good.replace("\"format\":6", "\"format\":6.9"), "format must be a whole number");
+        assertRefused(file, good.replace("\"format\":7", "\"format\":7.9"), "format must be a whole number");
         String evolution = "\"evolution\":{\"inputs\":\"DANGER\",\"startingConnections\":6,\"addNode\":0.1,"
-                + "\"addConnection\":0.2,\"weightNudge\":0.3}";
+                + "\"addConnection\":0.2,\"weightNudge\":0.3,\"hitRatePower\":2.0,\"extraMisses\":7}";
         assertTrue(good.contains(evolution), good);
         assertRefused(file, good.replace(evolution + ",", ""), "evolution is missing");
         assertRefused(file, good.replace(evolution, "\"evolution\":null"), "evolution is missing");
-        for (String name : List.of("startingConnections", "addNode", "addConnection", "weightNudge", "gameMinutes")) {
+        for (String name : List.of("startingConnections", "addNode", "addConnection", "weightNudge", "gameMinutes",
+                "hitRatePower", "extraMisses")) {
             for (String wrong : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
                 assertRefused(file, good.replaceFirst("\"" + name + "\":[0-9.]+", "\"" + name + "\":" + wrong),
                         name + " must be a number: " + wrong);
@@ -135,6 +138,8 @@ class RunFolderTest {
             assertRefused(file, good.replace("Connections\":6", "Connections\":" + wrong),
                     "startingConnections must be a whole number in the usual range: " + wrong);
         }
+        assertRefused(file, good.replace("Power\":2.0", "Power\":4"), "Must be from 0 to 3.0: 4.0");
+        assertRefused(file, good.replace("Misses\":7", "Misses\":0"), "extra misses must be from 1 to 1000: 0");
         for (int wrong : new int[] {0, 61}) {
             assertRefused(file, good.replace("\"gameMinutes\":10", "\"gameMinutes\":" + wrong), "from 1 to 60: " + wrong);
         }

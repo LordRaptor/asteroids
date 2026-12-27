@@ -43,7 +43,7 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
-                       [--rising-levels on|off] [--inputs basic|danger]
+                       [--rising-levels on|off] [--inputs basic|danger] [--hit-rate-power X]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -51,7 +51,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 | Column | Meaning |
 |---|---|
-| best fitness, average fitness | Points plus seconds survived in the training games. Every generation gets new games, so these values go up and down with luck. |
+| best fitness, average fitness | Points plus seconds survived in the training games. With `--hit-rate-power` the hit rate counts too, and fitness can't be compared with points. Every generation gets new games, so these values go up and down with luck. |
 | test score | The points of the generation's best player in 10 games that are always the same and start at level 1. Compare players by this one. |
 | start level, score from there | Only with `--rising-levels on`: the highest level at which training games of the generation started, and the average points of its best player in 10 more games from that level. Every generation gets other games, so this value goes up and down with luck. |
 
@@ -62,6 +62,8 @@ asteroids --evaluate NAME [--runs-dir PATH]
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
 
 With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. After each generation, its best player plays 10 more games from the highest start level, which count for nothing else. If it masters at least 5 of them, the highest start level rises by one. It masters a game if it clears the first level of the game or survives until the time limit; a game that ends after 20 seconds without a hit does not count. The training games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
+
+`--hit-rate-power` rewards aiming, in training only. The fitness of a new run is then the points, multiplied by the hit rate to this power, plus the seconds survived. `0` is off and the usual value, `1` counts the hit rate in proportion and is a good start, `2` squares it, and `3` is the highest. 10 misses are added for each game, so that a few lucky shots are no high hit rate. Test scores, the best player so far and `--evaluate` stay plain points. The window calls this fitness *Fitness × hits*. [hit-rate-reward.md](docs/benchmarks/hit-rate-reward.md) compares the values.
 
 `--inputs` says what the networks of a new run sense. A run keeps its inputs, because its networks would not understand others:
 
@@ -79,7 +81,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with a new name | *New training* |
 | `--train` with an existing name | *Continue training* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
-| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels` | *New training*, *Advanced* |
+| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power` | *New training*, *Advanced* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |
 | `--generations`, `--minutes` | *Options*, *Pause by itself* |
 | `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |

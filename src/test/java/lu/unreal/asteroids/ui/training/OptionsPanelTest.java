@@ -22,6 +22,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService.State;
 import org.junit.jupiter.api.Test;
@@ -157,7 +158,7 @@ class OptionsPanelTest {
         for (String part : new String[] {training.folder().toString(), "Seed: 42", "Players per generation: 150",
                 "Games per player: 5", "Longest game in minutes: 7", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds",
                 "first network: all", "new node: 0.125", "new connection: 0.25",
-                "Weight nudge: 0.5", "Inputs: basic, the nearest asteroids"}) {
+                "Weight nudge: 0.5", "Reward for aiming: off", "Inputs: basic, the nearest asteroids"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
     }
@@ -176,6 +177,17 @@ class OptionsPanelTest {
         }
         onSwingThread(() -> assertEquals("Test generation 7 (best from level 1)",
                 find(panel, JButton.class, "testBest").getText()));
+    }
+
+    @Test
+    void detailsSayThatRewardedFitnessIsNotPoints() throws Exception {
+        training.hitRateReward = HitRateReward.ofPower(1);
+        create((_, _, _, _) -> RESULT);
+        String text = text("details");
+        for (String part : new String[] {"Reward for aiming: hit rate to the power of 1.0",
+                "Best fitness \u00D7 hits, not points: 100", "Average fitness \u00D7 hits, not points: 50"}) {
+            assertTrue(text.contains(part), part + " in " + text);
+        }
     }
 
     private void create(OptionsPanel.Tester tester) throws Exception {

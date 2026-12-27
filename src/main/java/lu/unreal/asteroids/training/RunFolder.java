@@ -70,7 +70,7 @@ public final class RunFolder implements AutoCloseable {
      * Raise it whenever the files change in a way that this or an earlier version would misread. Only runs with this
      * format can be opened.
      */
-    private static final int FORMAT = 6;
+    private static final int FORMAT = 7;
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -243,6 +243,8 @@ public final class RunFolder implements AutoCloseable {
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
             evolution.addProperty("weightNudge", settings.evolution().weightNudge());
+            evolution.addProperty("hitRatePower", settings.evolution().hitRateReward().power());
+            evolution.addProperty("extraMisses", settings.evolution().hitRateReward().extraMisses());
             json.add("evolution", evolution);
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
@@ -373,7 +375,9 @@ public final class RunFolder implements AutoCloseable {
         }
         return new Evolution(readInputs(evolution, file), wholeNumber(evolution, "startingConnections"),
                 number(evolution, "addNode").doubleValue(), number(evolution, "addConnection").doubleValue(),
-                number(evolution, "weightNudge").doubleValue());
+                number(evolution, "weightNudge").doubleValue(),
+                new HitRateReward(number(evolution, "hitRatePower").doubleValue(),
+                        wholeNumber(evolution, "extraMisses")));
     }
 
     private static InputSet readInputs(JsonObject evolution, Path file) throws RunVersionException {

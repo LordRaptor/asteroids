@@ -128,6 +128,12 @@ public final class TrainingScreen extends JPanel {
             chart.showThatTestsStartAtLevel1();
             history.showStartLevels();
         }
+        if (training.settings().evolution().hitRateReward().isOn()) {
+            chart.showThatHitRateCounts();
+            if (!training.settings().risingStartLevels()) {
+                history.showThatHitRateCounts();
+            }
+        }
         chart.setHistory(records);
         history.setHistory(records);
         chart.onSelect(this::select);
