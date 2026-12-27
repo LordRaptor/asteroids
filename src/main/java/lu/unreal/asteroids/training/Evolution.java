@@ -18,8 +18,8 @@ public record Evolution(int startingConnections, double addNode, double addConne
     /** No weight is further from 0 than this. */
     public static final double LARGEST_NUDGE = 5;
 
-    /** What new runs use unless the user chooses something else. */
-    public static final Evolution DEFAULT = new Evolution(ALL_CONNECTIONS, 0.03, 0.05, 0.3);
+    /** What new runs use unless the user chooses something else. See {@code docs/benchmarks/training.md}. */
+    public static final Evolution DEFAULT = new Evolution(6, 0.1, 0.2, 0.6);
 
     /** What all runs used before the values were stored with them. It must never change. */
     static final Evolution BEFORE_STORED = new Evolution(ALL_CONNECTIONS, 0.03, 0.05, 0.3);
