@@ -10,6 +10,8 @@ The classic game, and a neural network that learns to play it.
 
 Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they enter flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
 
+Some asteroids leave a weapon or a shield behind. Fly over it to take it. That also gives points.
+
 To choose the size of the window, add it: `bin/asteroids 1024x768`.
 
 ## Build from source
@@ -55,7 +57,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
 
-A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared.
+A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it.
 
 | Command line | In the window |
 |---|---|

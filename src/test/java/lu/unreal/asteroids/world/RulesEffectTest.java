@@ -3,6 +3,7 @@ package lu.unreal.asteroids.world;
 import static lu.unreal.asteroids.world.Worlds.rulesWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -43,6 +44,23 @@ class RulesEffectTest {
             }
             assertTrue(shot.expired());
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void pickupPoints(PickupType type) {
+        Rules rules = rulesWith("pickups.weaponPoints = 41", "pickups.shieldPoints = 3");
+        int expected = type == PickupType.SHIELD ? 3 : 41;
+        Ship ship = new Ship(rules, 100, 100);
+        ship.takeShield(); // a pickup gives points even if the ship can't use it
+        World world = new World(1, 0, rules, ship, List.of(Worlds.resting(AsteroidSize.LARGE, 640, 450)), List.of(),
+                List.of(Worlds.pickup(type, 110, 100), Worlds.pickup(type, 300, 100)));
+        assertNull(world.lastPickupPoints());
+        Worlds.step(world, Controls.IDLE, 2);
+        assertEquals(expected, world.score());
+        assertEquals(new PickupPoints(type, 110, 100, expected, 1), world.lastPickupPoints());
+        assertEquals(1, world.pickups().size());
+        assertEquals(0, world.lastHitStep());
     }
 
     @Test
