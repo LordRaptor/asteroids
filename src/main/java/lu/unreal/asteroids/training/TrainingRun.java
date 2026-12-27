@@ -62,9 +62,10 @@ public final class TrainingRun implements AutoCloseable {
      * @param threads how many games are played at the same time
      */
     public static TrainingRun create(Path root, RunSettings settings, int threads) throws IOException {
-        return create(root, settings, threads, TrainingGame.MAX_STEPS, new FileOperations());
+        return create(root, settings, threads, settings.maxSteps(), new FileOperations());
     }
 
+    /** @param maxSteps the length of the games, instead of that in the settings, so that tests are quick */
     static TrainingRun create(Path root, RunSettings settings, int threads, int maxSteps, FileOperations files)
             throws IOException {
         checkThreads(threads);
@@ -79,7 +80,9 @@ public final class TrainingRun implements AutoCloseable {
      * @throws IOException if it can't be read, or is too damaged to continue
      */
     public static TrainingRun open(Path folder, int threads) throws IOException {
-        return open(folder, threads, TrainingGame.MAX_STEPS, new FileOperations());
+        checkThreads(threads);
+        RunFolder opened = RunFolder.open(folder);
+        return start(opened, threads, opened.settings().maxSteps());
     }
 
     static TrainingRun open(Path folder, int threads, int maxSteps, FileOperations files) throws IOException {

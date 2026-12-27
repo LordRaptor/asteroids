@@ -11,8 +11,6 @@ import lu.unreal.asteroids.world.World;
  * the original game did. Not thread-safe.
  */
 public final class TrainingGame {
-    /** The longest game: 3 minutes. */
-    public static final int MAX_STEPS = 10_800;
     /** The longest time without hitting an asteroid: 20 seconds. */
     public static final int MAX_STEPS_WITHOUT_HIT = 1_200;
 
@@ -23,12 +21,16 @@ public final class TrainingGame {
     private final int maxSteps;
     private final int maxStepsWithoutHit;
 
-    /** Starts a game and resets the player. */
-    public TrainingGame(long seed, Rules rules, Player player) {
-        this(seed, rules, player, MAX_STEPS, MAX_STEPS_WITHOUT_HIT);
+    /**
+     * Starts a game and resets the player.
+     *
+     * @param maxSteps when the game ends at the latest, see {@link RunSettings#maxSteps}
+     */
+    public TrainingGame(long seed, Rules rules, Player player, int maxSteps) {
+        this(seed, rules, player, maxSteps, MAX_STEPS_WITHOUT_HIT);
     }
 
-    /** Starts a game with other limits, for tests. */
+    /** Starts a game with another limit without hits, for tests. */
     TrainingGame(long seed, Rules rules, Player player, int maxSteps, int maxStepsWithoutHit) {
         world = new World(seed, 0, rules);
         this.player = player;
@@ -37,18 +39,28 @@ public final class TrainingGame {
         player.reset();
     }
 
+    /** The number of steps in some minutes. */
+    static int steps(int minutes) {
+        return minutes * 60 * 60;
+    }
+
     /**
      * Plays a whole game.
      *
      * @param cancelled asked before the game and every 10 seconds of game time
      * @throws CancellationException if the game was cancelled
      */
-    public static GameResult play(long seed, Rules rules, Player player, BooleanSupplier cancelled) {
-        return new TrainingGame(seed, rules, player).play(cancelled);
+    public static GameResult play(long seed, Rules rules, Player player, int maxSteps, BooleanSupplier cancelled) {
+        return new TrainingGame(seed, rules, player, maxSteps).play(cancelled);
     }
 
     GameResult play(BooleanSupplier cancelled) {
-        while (!finished()) {
+        return playUntil(maxSteps, cancelled);
+    }
+
+    /** Plays on to the given step, or to the end if that comes first. Returns the result so far. */
+    GameResult playUntil(int step, BooleanSupplier cancelled) {
+        while (!finished() && world.steps() < step) {
             if (world.steps() % STEPS_BETWEEN_CHECKS == 0 && cancelled.getAsBoolean()) {
                 throw new CancellationException("the game was cancelled");
             }
@@ -66,6 +78,11 @@ public final class TrainingGame {
     public boolean finished() {
         return world.gameOver() || world.steps() >= maxSteps
                 || world.steps() - world.lastHitStep() >= maxStepsWithoutHit;
+    }
+
+    /** Whether the time limit has ended the game. */
+    public boolean outOfTime() {
+        return !world.gameOver() && world.steps() >= maxSteps;
     }
 
     /** Lets the player make one step. Does nothing once the game is finished. */

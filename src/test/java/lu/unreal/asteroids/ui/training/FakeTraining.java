@@ -54,7 +54,7 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings(name, 42, 150, 5, World.RULES_VERSION, Worlds.RULES,
+        return new RunSettings(name, 42, 150, 5, 7, World.RULES_VERSION, Worlds.RULES,
                 new Evolution(Evolution.ALL_CONNECTIONS, 0.125, 0.25, 0.5), Instant.EPOCH);
     }
 

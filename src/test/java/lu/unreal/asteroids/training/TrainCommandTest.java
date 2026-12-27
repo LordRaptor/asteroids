@@ -80,6 +80,23 @@ class TrainCommandTest {
     }
 
     @Test
+    void aNewRunKeepsTheLengthOfItsGames() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--game-minutes", "1"),
+                err);
+        assertTrue(out.contains("minutes of a game 1,"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(1, run.settings().gameMinutes());
+        }
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertEquals(0, train("run", "--generations", "1", "--game-minutes", "1"), err);
+        assertEquals(2, train("run", "--generations", "1", "--game-minutes", "3"));
+        assertTrue(err.contains("minutes of a game 1,"), err);
+        assertEquals(0, run("--evaluate", "run", "--runs-dir", root.toString()), err);
+        assertTrue(out.contains("at most 1 minute, as in this run"), out);
+        assertTrue(out.contains("at most 3 minutes, to compare"), out);
+    }
+
+    @Test
     void aNewRunCanStartWithRandomConnections() throws IOException {
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--start-connections",
                 "6"), err);
@@ -111,6 +128,10 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--start-connections", "-1");
         assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.ALL_CONNECTIONS + 1));
         assertUsage("--train", "x", "--start-connections", "none", "--add-connection", "0");
+        assertUsage("--train", "x", "--game-minutes", "0");
+        assertUsage("--train", "x", "--game-minutes", "61");
+        assertUsage("--train", "x", "--game-minutes", "2.5");
+        assertUsage("--evaluate", "x", "--game-minutes", "10");
         assertUsage("--evaluate", "x", "--add-node", "0.1");
         assertUsage("--train", "x", "--seed", "1", "--seed", "2");
         assertUsage("--train", "x", "--evaluate", "x");
@@ -129,6 +150,8 @@ class TrainCommandTest {
         assertEquals(0, run("--evaluate", "run", "--runs-dir", root.toString()), err);
         assertTrue(out.contains("SpinAndFire"), out);
         assertTrue(out.contains("Hit rate"), out);
+        assertTrue(out.contains("at most 3 minutes, to compare"), out);
+        assertFalse(out.contains("as in this run"), out);
         GenerationRecord champion;
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
             champion = GenerationRecord.champion(run.history()).orElseThrow();
@@ -136,7 +159,7 @@ class TrainCommandTest {
         double points = 0;
         for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
             points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES, new BrainPlayer(champion.best()),
-                    () -> false).score();
+                    3 * 60 * 60, () -> false).score();
         }
         assertTrue(out.contains(String.format(Locale.ROOT, "%.1f", points / Seeds.EVALUATION_GAMES)), out);
         assertEquals(1, run("--evaluate", "other", "--runs-dir", root.toString()));
@@ -255,7 +278,8 @@ class TrainCommandTest {
     }
 
     private static RunSettings settings(String name, long seed) {
-        return new RunSettings(name, seed, 10, 1, World.RULES_VERSION, Worlds.RULES, Instant.now());
+        return new RunSettings(name, seed, 10, 1, 3, World.RULES_VERSION, Worlds.RULES, Evolution.DEFAULT,
+                Instant.now());
     }
 
     private void assertUsage(String... args) {

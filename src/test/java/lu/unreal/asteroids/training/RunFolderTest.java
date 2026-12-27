@@ -32,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RunFolderTest {
     private static final RunSettings SETTINGS =
-            new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
+            new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
                     new Evolution(0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
@@ -84,7 +84,7 @@ class RunFolderTest {
     @Test
     void theTrainerUsesTheStoredEvolution() {
         for (int connections : new int[] {0, 6, Evolution.ALL_CONNECTIONS}) {
-            Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 10, 1, 1, Worlds.RULES,
+            Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 10, 1, 3, 1, Worlds.RULES,
                     new Evolution(connections, 0.123, 0.456, 0.789), Instant.EPOCH));
             for (Genome genome : started.genomes()) {
                 assertEquals(connections, genome.connections().size());
@@ -98,19 +98,21 @@ class RunFolderTest {
 
     @Test
     void onlyNewSettingsNeedANewFormat() throws IOException {
-        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3);
-        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0, 0.3);
-        assertStored("{\"format\":2,", "\"startingConnections\":6", 6, 0.3);
-        assertStored("{\"format\":3,", "\"startingConnections\":6", 6, 0.6);
-        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.6);
-        assertStored("{\"format\":3,", "\"weightNudge\":0.6", 0, 0.6);
+        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3, 3);
+        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0, 0.3, 3);
+        assertStored("{\"format\":2,", "\"startingConnections\":6", 6, 0.3, 3);
+        assertStored("{\"format\":3,", "\"startingConnections\":6", 6, 0.6, 3);
+        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.6, 3);
+        assertStored("{\"format\":3,", "\"weightNudge\":0.6", 0, 0.6, 3);
+        assertStored("{\"format\":4,", "\"gameMinutes\":10", 6, 0.6, 10);
+        assertStored("{\"format\":4,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3, 2);
     }
 
     @Test
     void malformedEvolutionIsRefusedAndNothingChanges() throws IOException {
         String evolution = "\"evolution\":{\"startingConnections\":6,\"addNode\":0.1,\"addConnection\":0.2}";
         Path file;
-        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 7, Worlds.RULES,
+        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 3, 7, Worlds.RULES,
                 new Evolution(6, 0.1, 0.2, 0.3), Instant.EPOCH))) {
             file = run.folder().resolve("run.json");
         }
@@ -136,6 +138,25 @@ class RunFolderTest {
         assertRefused(file, good.replace("\"addNode\":0.1,", ""), "addNode must be a number");
     }
 
+    @Test
+    void malformedLengthOfGamesIsRefusedAndNothingChanges() throws IOException {
+        Path file;
+        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 10, 7, Worlds.RULES,
+                Evolution.DEFAULT, Instant.EPOCH))) {
+            file = run.folder().resolve("run.json");
+        }
+        String good = Files.readString(file);
+        String minutes = "\"gameMinutes\":10,";
+        assertTrue(good.contains(minutes) && good.contains("\"format\":4,"), good);
+        assertRefused(file, good.replace(minutes, ""), "gameMinutes must be a number: it is missing");
+        assertRefused(file, good.replace(minutes, "\"gameMinutes\":\"10\","), "gameMinutes must be a number");
+        assertRefused(file, good.replace(minutes, "\"gameMinutes\":2.5,"), "gameMinutes must be a whole number");
+        for (int wrong : new int[] {0, 61}) {
+            assertRefused(file, good.replace(minutes, "\"gameMinutes\":" + wrong + ","), "from 1 to 60: " + wrong);
+        }
+        assertRefused(file, good.replace("\"format\":4", "\"format\":3"), "gameMinutes needs format 4");
+    }
+
     private static void assertRefused(Path file, String content, String reason) throws IOException {
         Files.writeString(file, content);
         String message = assertThrows(IOException.class, () -> RunFolder.open(file.getParent())).getMessage();
@@ -143,18 +164,20 @@ class RunFolderTest {
         assertEquals(content, Files.readString(file));
     }
 
-    private void assertStored(String start, String part, int connections, double nudge)
+    private void assertStored(String start, String part, int connections, double nudge, int minutes)
             throws IOException {
         Evolution evolution = new Evolution(connections, 0.1, 0.2, nudge);
         Path folder;
         try (RunFolder run = RunFolder.create(root,
-                new RunSettings("run", 1, 4, 3, 7, Worlds.RULES, evolution, Instant.EPOCH))) {
+                new RunSettings("run", 1, 4, 3, minutes, 7, Worlds.RULES, evolution, Instant.EPOCH))) {
             folder = run.folder();
         }
         String json = Files.readString(folder.resolve("run.json"));
         assertTrue(json.startsWith(start) && json.contains(part), json);
+        assertEquals(minutes != 3, json.contains("gameMinutes"), json);
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(evolution, run.settings().evolution());
+            assertEquals(minutes, run.settings().gameMinutes());
         }
     }
 

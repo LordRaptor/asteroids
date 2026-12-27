@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
@@ -28,7 +29,9 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class OptionsPanelTest {
     private static final Evaluation RESULT =
-            new Evaluation(new Evaluation.Result(4500, 0.314), new Evaluation.Result(3000, 0.2));
+            new Evaluation(List.of(new Evaluation.Comparison(3, new Evaluation.Result(4500, 0.314),
+                    new Evaluation.Result(3000, 0.2)), new Evaluation.Comparison(10, new Evaluation.Result(9000, 0.4),
+                    new Evaluation.Result(3000, 0.2))));
 
     private final FakeTraining training = new FakeTraining();
     private final AtomicInteger threadsHeard = new AtomicInteger();
@@ -81,9 +84,9 @@ class OptionsPanelTest {
     @Test
     void testShowsItsProgressAndResult() throws Exception {
         CountDownLatch go = new CountDownLatch(1);
-        create((genome, rules, progress, _) -> {
+        create((genome, settings, progress, _) -> {
             assertSame(record(3).best(), genome);
-            assertEquals(training.settings().rules(), rules);
+            assertEquals(training.settings(), settings);
             progress.accept(120);
             awaitLatch(go);
             return RESULT;
@@ -97,9 +100,17 @@ class OptionsPanelTest {
         go.countDown();
         await(() -> enabled("testBest"));
         assertEquals("""
-                Generation 3: 4,500 points on average, 31% of its shots hit
+                Generation 3
+
+                Games of at most 3 minutes, to compare players of all runs:
+                Player: 4,500 points on average, 31% of its shots hit
                 Script: 3,000 points on average, 20% of its shots hit
-                The player has 1.50 times the points of the script.""", result());
+                The player has 1.50 times the points of the script.
+
+                Games of at most 10 minutes, as in this run:
+                Player: 9,000 points on average, 40% of its shots hit
+                Script: 3,000 points on average, 20% of its shots hit
+                The player has 3.00 times the points of the script.""", result());
         assertFalse(enabled("cancelTest"));
         assertEquals(State.PAUSED, training.state);
     }
@@ -133,7 +144,8 @@ class OptionsPanelTest {
     @Test
     void scriptWithoutPointsHasNoFactor() {
         String text = OptionsPanel.describe(3,
-                new Evaluation(new Evaluation.Result(10, 0), new Evaluation.Result(0, 0)));
+                new Evaluation(List.of(
+                        new Evaluation.Comparison(3, new Evaluation.Result(10, 0), new Evaluation.Result(0, 0)))));
         assertTrue(text.contains("no factor"), text);
     }
 
@@ -142,7 +154,7 @@ class OptionsPanelTest {
         create((_, _, _, _) -> RESULT);
         String text = text("details");
         for (String part : new String[] {training.folder().toString(), "Seed: 42", "Players per generation: 150",
-                "Games per player: 5", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds",
+                "Games per player: 5", "Longest game in minutes: 7", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds",
                 "first network: all", "new node: 0.125", "new connection: 0.25",
                 "Weight nudge: 0.5"}) {
             assertTrue(text.contains(part), part + " in " + text);
