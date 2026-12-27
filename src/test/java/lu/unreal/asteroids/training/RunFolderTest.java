@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
@@ -33,7 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    new Evolution(0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
+                    new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
     private Path root;
@@ -42,7 +43,8 @@ class RunFolderTest {
 
     @BeforeEach
     void createTrainer() {
-        trainer = Trainer.create(Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(),
+        trainer = Trainer.create(Neat.create(Settings.builder(InputSet.BASIC.count(), 1,
+                BrainKind.withoutMemory()).build(),
                 SETTINGS.seed()), TrainerSettings.builder().populationSize(4).build());
     }
 
@@ -83,9 +85,9 @@ class RunFolderTest {
 
     @Test
     void theTrainerUsesTheStoredEvolution() {
-        for (int connections : new int[] {0, 6, Evolution.ALL_CONNECTIONS}) {
+        for (int connections : new int[] {0, 6, Evolution.allConnections(InputSet.BASIC)}) {
             Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 10, 1, 3, 1, Worlds.RULES,
-                    new Evolution(connections, 0.123, 0.456, 0.789), Instant.EPOCH));
+                    new Evolution(InputSet.BASIC, connections, 0.123, 0.456, 0.789), Instant.EPOCH));
             for (Genome genome : started.genomes()) {
                 assertEquals(connections, genome.connections().size());
             }
@@ -98,14 +100,17 @@ class RunFolderTest {
 
     @Test
     void onlyNewSettingsNeedANewFormat() throws IOException {
-        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3, 3);
+        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.3, 3);
         assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0, 0.3, 3);
         assertStored("{\"format\":2,", "\"startingConnections\":6", 6, 0.3, 3);
         assertStored("{\"format\":3,", "\"startingConnections\":6", 6, 0.6, 3);
-        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.6, 3);
+        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.6, 3);
         assertStored("{\"format\":3,", "\"weightNudge\":0.6", 0, 0.6, 3);
         assertStored("{\"format\":4,", "\"gameMinutes\":10", 6, 0.6, 10);
-        assertStored("{\"format\":4,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3, 2);
+        assertStored("{\"format\":4,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.3, 2);
+        assertStored("{\"format\":5,", "\"inputs\":\"DANGER\"", new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.6), 3);
+        assertStored("{\"format\":5,", "\"startingConnections\":\"ALL\"",
+                new Evolution(InputSet.DANGER, Evolution.allConnections(InputSet.DANGER), 0.1, 0.2, 0.3), 10);
     }
 
     @Test
@@ -113,7 +118,7 @@ class RunFolderTest {
         String evolution = "\"evolution\":{\"startingConnections\":6,\"addNode\":0.1,\"addConnection\":0.2}";
         Path file;
         try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 3, 7, Worlds.RULES,
-                new Evolution(6, 0.1, 0.2, 0.3), Instant.EPOCH))) {
+                new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.3), Instant.EPOCH))) {
             file = run.folder().resolve("run.json");
         }
         String good = Files.readString(file);
@@ -142,7 +147,7 @@ class RunFolderTest {
     void malformedLengthOfGamesIsRefusedAndNothingChanges() throws IOException {
         Path file;
         try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 10, 7, Worlds.RULES,
-                Evolution.DEFAULT, Instant.EPOCH))) {
+                new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6), Instant.EPOCH))) {
             file = run.folder().resolve("run.json");
         }
         String good = Files.readString(file);
@@ -157,6 +162,34 @@ class RunFolderTest {
         assertRefused(file, good.replace("\"format\":4", "\"format\":3"), "gameMinutes needs format 4");
     }
 
+    @Test
+    void malformedInputsAreRefusedAndNothingChanges() throws IOException {
+        Path file;
+        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 3, 7, Worlds.RULES,
+                new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.6), Instant.EPOCH))) {
+            file = run.folder().resolve("run.json");
+        }
+        String good = Files.readString(file);
+        String inputs = "\"inputs\":\"DANGER\",";
+        assertTrue(good.contains(inputs) && good.contains("\"format\":5,"), good);
+        assertRefused(file, good.replace(inputs, ""), "inputs must be one of [BASIC, DANGER]: it is missing");
+        for (String wrong : List.of("\"danger\"", "31", "null", "[\"DANGER\"]")) {
+            assertRefused(file, good.replace(inputs, "\"inputs\":" + wrong + ","),
+                    "inputs must be one of [BASIC, DANGER]: " + wrong);
+        }
+        assertRefused(file, good.replace("\"format\":5", "\"format\":4"), "inputs needs format 5");
+    }
+
+    @Test
+    void trainerWithOtherInputsIsNotUsed() throws IOException {
+        Path folder = createWith(5);
+        Path file = folder.resolve("run.json");
+        Files.writeString(file, Files.readString(file).replaceFirst("\"format\":\\d", "\"format\":5")
+                .replace("\"gamesPerPlayer\"", "\"gameMinutes\":3,\"gamesPerPlayer\"")
+                .replace("\"startingConnections\"", "\"inputs\":\"DANGER\",\"startingConnections\""));
+        assertOpenFailsWithoutChanges(folder, "belongs to another run", "5 generations");
+    }
+
     private static void assertRefused(Path file, String content, String reason) throws IOException {
         Files.writeString(file, content);
         String message = assertThrows(IOException.class, () -> RunFolder.open(file.getParent())).getMessage();
@@ -166,7 +199,10 @@ class RunFolderTest {
 
     private void assertStored(String start, String part, int connections, double nudge, int minutes)
             throws IOException {
-        Evolution evolution = new Evolution(connections, 0.1, 0.2, nudge);
+        assertStored(start, part, new Evolution(InputSet.BASIC, connections, 0.1, 0.2, nudge), minutes);
+    }
+
+    private void assertStored(String start, String part, Evolution evolution, int minutes) throws IOException {
         Path folder;
         try (RunFolder run = RunFolder.create(root,
                 new RunSettings("run", 1, 4, 3, minutes, 7, Worlds.RULES, evolution, Instant.EPOCH))) {
@@ -174,7 +210,8 @@ class RunFolderTest {
         }
         String json = Files.readString(folder.resolve("run.json"));
         assertTrue(json.startsWith(start) && json.contains(part), json);
-        assertEquals(minutes != 3, json.contains("gameMinutes"), json);
+        assertEquals(minutes != 3 || evolution.inputs() != InputSet.BASIC, json.contains("gameMinutes"), json);
+        assertEquals(evolution.inputs() != InputSet.BASIC, json.contains("\"inputs\""), json);
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(evolution, run.settings().evolution());
             assertEquals(minutes, run.settings().gameMinutes());

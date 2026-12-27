@@ -149,10 +149,17 @@ public final class TrainCommand {
     private Optional<Integer> startingConnections() {
         String option = "--start-connections";
         return switch (options.get(option)) {
-            case "all" -> Optional.of(Evolution.ALL_CONNECTIONS);
+            case "all" -> Optional.of(Evolution.allConnections(Evolution.DEFAULT.inputs()));
             case "none" -> Optional.of(0);
-            case null, default -> number(option, 0, Evolution.ALL_CONNECTIONS).map(Long::intValue);
+            case null, default -> number(option, 0, Evolution.allConnections(Evolution.DEFAULT.inputs()))
+                    .map(Long::intValue);
         };
+    }
+
+    /** Whether a run starts as asked. The number of all connections can be another one in that run. */
+    private boolean startsWith(Evolution saved, int connections) {
+        return "all".equals(options.get("--start-connections")) ? saved.startsWithAll()
+                : saved.startingConnections() == connections;
     }
 
     private Path root() {
@@ -215,7 +222,7 @@ public final class TrainCommand {
                     || population.isPresent() && population.get() != saved.population()
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
                     || gameMinutes.isPresent() && gameMinutes.get() != saved.gameMinutes()
-                    || start.isPresent() && start.get() != saved.evolution().startingConnections()
+                    || start.isPresent() && !startsWith(saved.evolution(), start.get())
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
                     || weightNudge.isPresent() && weightNudge.get() != saved.evolution().weightNudge()) {
@@ -230,8 +237,9 @@ public final class TrainCommand {
             if (connections == 0 && newConnection == 0) {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
             }
-            Evolution evolution = new Evolution(connections, addNode.orElse(Evolution.DEFAULT.addNode()),
-                    newConnection, weightNudge.orElse(Evolution.DEFAULT.weightNudge()));
+            Evolution evolution = new Evolution(Evolution.DEFAULT.inputs(), connections,
+                    addNode.orElse(Evolution.DEFAULT.addNode()), newConnection,
+                    weightNudge.orElse(Evolution.DEFAULT.weightNudge()));
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),

@@ -243,7 +243,7 @@ public final class TrainingRun implements AutoCloseable {
             futures.add(pool.submit(() -> {
                 try {
                     GameResult result = new TrainingGame(game.seed, settings().rules(),
-                            new BrainPlayer(game.genome), maxSteps,
+                            new BrainPlayer(game.genome, settings().evolution().inputs()), maxSteps,
                             TrainingGame.MAX_STEPS_WITHOUT_HIT).play(stopped);
                     finished.incrementAndGet();
                     return result;

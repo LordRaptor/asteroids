@@ -56,7 +56,7 @@ class EvaluationTest {
 
     /** Plays the games one by one with only this length. */
     private static Evaluation.Comparison comparison(int minutes) {
-        return new Evaluation.Comparison(minutes, result(new BrainPlayer(GENOME), minutes),
+        return new Evaluation.Comparison(minutes, result(new BrainPlayer(GENOME, Evolution.DEFAULT.inputs()), minutes),
                 result(new SpinAndFirePlayer(), minutes));
     }
 

@@ -1,33 +1,37 @@
 package lu.unreal.asteroids.training;
 
+import java.util.Objects;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 
 /**
  * How the networks of a run start and grow. A run keeps these values, also when the ones for new runs change.
  *
+ * @param inputs what the networks sense
  * @param startingConnections how many connections from inputs or the bias to outputs each of the first networks has:
- *        random ones, different in each network, or {@link #ALL_CONNECTIONS}
+ *        random ones, different in each network, or all, see {@link #allConnections}
  * @param addNode the probability that a child gets a new hidden node, from 0 to 1
  * @param addConnection the probability that a child gets a new connection, from 0 to 1
  * @param weightNudge how far a mutation moves each weight: the standard deviation, from 0 to {@link #LARGEST_NUDGE}
  */
-public record Evolution(int startingConnections, double addNode, double addConnection, double weightNudge) {
-    /** The number of connections from every input and the bias to every output. */
-    public static final int ALL_CONNECTIONS = (Senses.INPUTS + 1) * Senses.OUTPUTS;
-
+public record Evolution(InputSet inputs, int startingConnections, double addNode, double addConnection,
+                        double weightNudge) {
     /** No weight is further from 0 than this. */
     public static final double LARGEST_NUDGE = 5;
 
     /** What new runs use unless the user chooses something else. See {@code docs/benchmarks/training.md}. */
-    public static final Evolution DEFAULT = new Evolution(6, 0.1, 0.2, 0.6);
+    public static final Evolution DEFAULT = new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6);
 
     /** What all runs used before the values were stored with them. It must never change. */
-    static final Evolution BEFORE_STORED = new Evolution(ALL_CONNECTIONS, 0.03, 0.05, 0.3);
+    static final Evolution BEFORE_STORED = new Evolution(InputSet.BASIC, allConnections(InputSet.BASIC), 0.03,
+            0.05, 0.3);
 
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public Evolution {
-        if (startingConnections < 0 || startingConnections > ALL_CONNECTIONS) {
-            throw new IllegalArgumentException("Must be from 0 to " + ALL_CONNECTIONS + ": " + startingConnections);
+        Objects.requireNonNull(inputs, "inputs");
+        if (startingConnections < 0 || startingConnections > allConnections(inputs)) {
+            throw new IllegalArgumentException("Must be from 0 to " + allConnections(inputs) + ": "
+                    + startingConnections);
         }
         checkProbability(addNode);
         checkProbability(addConnection);
@@ -37,6 +41,16 @@ public record Evolution(int startingConnections, double addNode, double addConne
         if (startingConnections == 0 && addConnection == 0) {
             throw new IllegalArgumentException("Must be more than 0 if networks start with none");
         }
+    }
+
+    /** The number of connections from every input and the bias to every output. */
+    public static int allConnections(InputSet inputs) {
+        return (inputs.count() + 1) * Senses.OUTPUTS;
+    }
+
+    /** Whether every input is connected to every output at the start. */
+    public boolean startsWithAll() {
+        return startingConnections == allConnections(inputs);
     }
 
     private static void checkProbability(double value) {

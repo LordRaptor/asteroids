@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.Trainer;
@@ -66,9 +67,9 @@ public final class RunFolder implements AutoCloseable {
     /**
      * A run gets the oldest format that has all its settings, so that earlier versions of the game refuse what they
      * would ignore. Format 2 has a number of random starting connections, and format 3 also the size of a weight nudge.
-     * Format 4 has the length of the games.
+     * Format 4 has the length of the games, and format 5 also the inputs of the networks.
      */
-    private static final int NEWEST_FORMAT = 4;
+    private static final int NEWEST_FORMAT = 5;
     /** Starting connections that are no number, because the number of all can change with the inputs. */
     private static final String ALL = "ALL";
     private static final String NONE = "NONE";
@@ -228,7 +229,7 @@ public final class RunFolder implements AutoCloseable {
         try {
             JsonObject json = new JsonObject();
             int connections = settings.evolution().startingConnections();
-            String name = connections == Evolution.ALL_CONNECTIONS ? ALL : connections == 0 ? NONE : null;
+            String name = settings.evolution().startsWithAll() ? ALL : connections == 0 ? NONE : null;
             int format = format(settings);
             json.addProperty("format", format);
             json.addProperty("name", settings.name());
@@ -241,6 +242,9 @@ public final class RunFolder implements AutoCloseable {
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
             JsonObject evolution = new JsonObject();
+            if (format >= 5) {
+                evolution.addProperty("inputs", settings.evolution().inputs().name());
+            }
             if (name == null) {
                 evolution.addProperty("startingConnections", connections);
             } else {
@@ -266,14 +270,16 @@ public final class RunFolder implements AutoCloseable {
 
     private static int format(RunSettings settings) {
         Evolution evolution = settings.evolution();
-        int connections = evolution.startingConnections();
+        if (evolution.inputs() != Evolution.BEFORE_STORED.inputs()) {
+            return 5;
+        }
         if (settings.gameMinutes() != RunSettings.GAME_MINUTES_BEFORE_STORED) {
             return 4;
         }
         if (evolution.weightNudge() != Evolution.BEFORE_STORED.weightNudge()) {
             return 3;
         }
-        return connections == Evolution.ALL_CONNECTIONS || connections == 0 ? 1 : 2;
+        return evolution.startsWithAll() || evolution.startingConnections() == 0 ? 1 : 2;
     }
 
     /** Makes a name that is allowed for a folder on Windows and Linux. */
@@ -399,18 +405,36 @@ public final class RunFolder implements AutoCloseable {
         if (!(run.get("evolution") instanceof JsonObject evolution)) {
             throw new IllegalArgumentException("evolution is missing or no object");
         }
+        InputSet inputs = readInputs(evolution, format);
         boolean named = format == 1 || format >= 3
                 && evolution.get("startingConnections") instanceof JsonPrimitive start && start.isString();
-        int connections = named ? namedConnections(evolution) : wholeNumber(evolution, "startingConnections");
-        return new Evolution(connections, number(evolution, "addNode").doubleValue(),
+        int connections = named ? namedConnections(evolution, inputs) : wholeNumber(evolution, "startingConnections");
+        return new Evolution(inputs, connections, number(evolution, "addNode").doubleValue(),
                 number(evolution, "addConnection").doubleValue(), format < 3 ? Evolution.BEFORE_STORED.weightNudge()
                         : number(evolution, "weightNudge").doubleValue());
     }
 
-    private static int namedConnections(JsonObject evolution) {
+    private static InputSet readInputs(JsonObject evolution, int format) {
+        JsonElement name = evolution.get("inputs");
+        if (format < 5) {
+            if (name != null) {
+                throw new IllegalArgumentException("inputs needs format 5");
+            }
+            return Evolution.BEFORE_STORED.inputs();
+        }
+        for (InputSet set : InputSet.values()) {
+            if (new JsonPrimitive(set.name()).equals(name)) {
+                return set;
+            }
+        }
+        throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
+                + (name == null ? "it is missing" : name));
+    }
+
+    private static int namedConnections(JsonObject evolution, InputSet inputs) {
         JsonElement name = evolution.get("startingConnections");
         if (new JsonPrimitive(ALL).equals(name)) {
-            return Evolution.ALL_CONNECTIONS;
+            return Evolution.allConnections(inputs);
         }
         if (new JsonPrimitive(NONE).equals(name)) {
             return 0;
@@ -535,7 +559,8 @@ public final class RunFolder implements AutoCloseable {
     /** Returns the number of generations in the state of a trainer, after checking all of it. */
     private static int finishedGenerations(String json, RunSettings settings) {
         Trainer trainer = Trainer.fromJson(json);
-        if (trainer.neat().seed() != settings.seed() || trainer.genomes().size() != settings.population()) {
+        if (trainer.neat().seed() != settings.seed() || trainer.genomes().size() != settings.population()
+                || trainer.neat().settings().inputs() != settings.evolution().inputs().count()) {
             throw new IllegalArgumentException("it belongs to another run");
         }
         return trainer.generation();

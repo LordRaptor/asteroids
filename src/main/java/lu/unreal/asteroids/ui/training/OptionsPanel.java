@@ -27,7 +27,6 @@ import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
 import lu.unreal.asteroids.training.Evaluation;
-import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
@@ -321,7 +320,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nGames per player: ").append(settings.gamesPerPlayer())
                 .append("\nLongest game in minutes: ").append(settings.gameMinutes())
                 .append("\nConnections of each first network: ")
-                .append(settings.evolution().startingConnections() == Evolution.ALL_CONNECTIONS ? "all"
+                .append(settings.evolution().startsWithAll() ? "all"
                         : settings.evolution().startingConnections())
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
                 .append("\nProbability of a new connection: ").append(settings.evolution().addConnection())

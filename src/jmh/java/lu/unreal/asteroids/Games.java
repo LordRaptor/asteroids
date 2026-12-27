@@ -1,5 +1,6 @@
 package lu.unreal.asteroids;
 
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.Senses;
@@ -28,13 +29,13 @@ final class Games {
 
     /** A player with a network of a typical size. Every call gives the same network. */
     static BrainPlayer brainPlayer() {
-        Neat neat = Neat.create(Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
+        Neat neat = Neat.create(Settings.builder(InputSet.BASIC.count(), Senses.OUTPUTS, BrainKind.withoutMemory())
                 .outputActivation(Activation.TANH).build(), 1);
         Genome genome = neat.newGenome();
         for (int i = 0; i < 50; i++) {
             genome = neat.mutate(genome);
         }
-        return new BrainPlayer(genome);
+        return new BrainPlayer(genome, InputSet.BASIC);
     }
 
     private void startNext() {

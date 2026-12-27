@@ -22,8 +22,9 @@ final class NeatDefaults {
 
     static Trainer newTrainer(RunSettings run) {
         int connections = run.evolution().startingConnections();
-        boolean all = connections == Evolution.ALL_CONNECTIONS;
-        Settings settings = Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
+        boolean all = run.evolution().startsWithAll();
+        Settings settings = Settings.builder(run.evolution().inputs().count(), Senses.OUTPUTS,
+                        BrainKind.withoutMemory())
                 .outputActivation(Activation.TANH)
                 .hiddenActivations(List.of(Activation.TANH, Activation.RELU))
                 .initialConnections(all ? InitialConnections.ALL : InitialConnections.NONE)

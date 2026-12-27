@@ -1,5 +1,6 @@
 package lu.unreal.asteroids;
 
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
@@ -25,8 +26,10 @@ public class GameBenchmark {
     private final Player spinner = new SpinAndFirePlayer();
     private final Games spinAndFireGames = new Games(new SpinAndFirePlayer());
     private final Games brainGames = new Games(Games.brainPlayer());
-    private final Senses senses = new Senses();
-    private final double[] inputs = new double[Senses.INPUTS];
+    private final Senses senses = new Senses(InputSet.BASIC);
+    private final double[] inputs = new double[InputSet.BASIC.count()];
+    private final Senses dangerSenses = new Senses(InputSet.DANGER);
+    private final double[] dangerInputs = new double[InputSet.DANGER.count()];
     private final World[] crowdedWorlds = new World[CROWDED_WORLDS];
     private int next;
 
@@ -66,6 +69,14 @@ public class GameBenchmark {
         next = (next + 1) % CROWDED_WORLDS;
         senses.read(crowdedWorlds[next], inputs);
         return inputs;
+    }
+
+    /** The same with the inputs about the most urgent danger. */
+    @Benchmark
+    public double[] sensesWithDanger() {
+        next = (next + 1) % CROWDED_WORLDS;
+        dangerSenses.read(crowdedWorlds[next], dangerInputs);
+        return dangerInputs;
     }
 
     private World playCrowded(long seed, int steps) {

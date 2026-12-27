@@ -66,7 +66,7 @@ class TrainCommandTest {
                 growth[2], growth[3], growth[4], growth[5], growth[6], growth[7]), err);
         assertTrue(out.contains("starting connections 0, new node 0.25, new connection 1.0, weight nudge 0.75"), out);
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
-            assertEquals(new Evolution(0, 0.25, 1, 0.75), run.settings().evolution());
+            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 0, 0.25, 1, 0.75), run.settings().evolution());
             assertEquals(0, run.history().getFirst().best().connections().size());
         }
         assertEquals(2, train("run", "--generations", "1", "--start-connections", "all"));
@@ -126,7 +126,8 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--weight-nudge", "5.1");
         assertUsage("--train", "x", "--start-connections", "some");
         assertUsage("--train", "x", "--start-connections", "-1");
-        assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.ALL_CONNECTIONS + 1));
+        assertUsage("--train", "x", "--start-connections",
+                String.valueOf(Evolution.allConnections(Evolution.DEFAULT.inputs()) + 1));
         assertUsage("--train", "x", "--start-connections", "none", "--add-connection", "0");
         assertUsage("--train", "x", "--game-minutes", "0");
         assertUsage("--train", "x", "--game-minutes", "61");
@@ -158,7 +159,8 @@ class TrainCommandTest {
         }
         double points = 0;
         for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
-            points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES, new BrainPlayer(champion.best()),
+            points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES,
+                    new BrainPlayer(champion.best(), Evolution.DEFAULT.inputs()),
                     3 * 60 * 60, () -> false).score();
         }
         assertTrue(out.contains(String.format(Locale.ROOT, "%.1f", points / Seeds.EVALUATION_GAMES)), out);
@@ -284,9 +286,18 @@ class TrainCommandTest {
 
     private void assertUsage(String... args) {
         List<String> all = new ArrayList<>(List.of(args));
+        if (args.length % 2 == 0 && args[0].equals("--train")) {
+            // Whatever is not refused must not end up in the usual folder.
+            all.addAll(List.of("--runs-dir", root.toString()));
+        }
         assertEquals(2, run(all.toArray(String[]::new)), String.join(" ", args));
         assertTrue(err.contains("Usage"), err);
         assertEquals("", out);
+    }
+
+    @Test
+    void testsHaveAHomeOfTheirOwn() {
+        assertTrue(RunFolder.defaultRoot().toString().contains("test-home"), RunFolder.defaultRoot().toString());
     }
 
     private int train(String name, String... options) {

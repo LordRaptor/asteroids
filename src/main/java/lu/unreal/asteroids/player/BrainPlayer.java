@@ -10,21 +10,24 @@ import lu.unreal.omnius.genome.Genome;
 public final class BrainPlayer implements Player {
     private static final double TURN_THRESHOLD = 0.3;
 
-    private final Senses senses = new Senses();
-    private final double[] inputs = new double[Senses.INPUTS];
+    private final Senses senses;
+    private final double[] inputs;
     private final double[] outputs = new double[Senses.OUTPUTS];
     private final Brain brain;
 
     /**
      * Creates a player.
      *
-     * @throws IllegalArgumentException if the genome has other inputs or outputs than {@link Senses} describes
+     * @param set what the network senses
+     * @throws IllegalArgumentException if the genome has another number of inputs or outputs
      */
-    public BrainPlayer(Genome genome) {
-        if (genome.inputs() != Senses.INPUTS || genome.outputs() != Senses.OUTPUTS) {
-            throw new IllegalArgumentException("genome must have " + Senses.INPUTS + " inputs and "
+    public BrainPlayer(Genome genome, InputSet set) {
+        if (genome.inputs() != set.count() || genome.outputs() != Senses.OUTPUTS) {
+            throw new IllegalArgumentException("genome must have " + set.count() + " inputs and "
                     + Senses.OUTPUTS + " outputs: " + genome.inputs() + " and " + genome.outputs());
         }
+        senses = new Senses(set);
+        inputs = new double[set.count()];
         brain = Brain.of(genome);
     }
 

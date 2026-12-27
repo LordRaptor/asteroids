@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.RandomPlayer;
 import lu.unreal.asteroids.player.Senses;
@@ -59,6 +60,10 @@ final class GoldenGames {
             games.add(play(seed, "random-crowded", new RandomPlayer(seed),
                     Worlds.crowded(seed, CROWDED_LEVEL, PLENTY_OF_SHIPS, rules)));
         }
+        for (int seed = 1; seed <= CROWDED_SEEDS; seed++) {
+            games.add(play(seed, "random-crowded-danger", new RandomPlayer(seed),
+                    Worlds.crowded(seed, CROWDED_LEVEL, PLENTY_OF_SHIPS, rules), InputSet.DANGER));
+        }
         return games;
     }
 
@@ -73,8 +78,12 @@ final class GoldenGames {
     }
 
     private static String play(long seed, String name, Player player, World world) {
-        Senses senses = new Senses();
-        double[] inputs = new double[Senses.INPUTS];
+        return play(seed, name, player, world, InputSet.BASIC);
+    }
+
+    private static String play(long seed, String name, Player player, World world, InputSet set) {
+        Senses senses = new Senses(set);
+        double[] inputs = new double[set.count()];
         long hash = 0;
         int shieldHits = 0;
         while (!world.gameOver() && world.steps() < MAX_STEPS) {

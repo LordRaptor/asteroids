@@ -181,7 +181,7 @@ class TrainingRunTest {
             assertTrue(run.balanceChanged());
             assertFalse(run.rulesChanged());
             GenerationRecord record = run.trainGeneration(NEVER);
-            BrainPlayer player = new BrainPlayer(record.best());
+            BrainPlayer player = new BrainPlayer(record.best(), Evolution.DEFAULT.inputs());
             GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), rules, player, steps, NEVER);
             GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), rules, player, steps, NEVER);
             assertEquals(60, Math.max(first.seconds(), second.seconds()), 1e-6, "no game reached the limit");
@@ -193,7 +193,8 @@ class TrainingRunTest {
             }
             assertEquals(points / Seeds.TEST_GAMES, record.testScore());
             // A replay repeats the first training game.
-            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), rules, new BrainPlayer(record.best()),
+            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), rules,
+                    new BrainPlayer(record.best(), Evolution.DEFAULT.inputs()),
                     steps, NEVER));
         }
     }

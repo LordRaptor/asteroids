@@ -231,7 +231,8 @@ class TrainingServiceTest {
         // Networks that don't fit the game.
         RunSettings settings = settings(4, 2);
         Trainer trainer = Trainer.create(
-                Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), settings.seed()),
+                Neat.create(Settings.builder(Evolution.DEFAULT.inputs().count(), 1, BrainKind.withoutMemory()).build(),
+                        settings.seed()),
                 TrainerSettings.builder().populationSize(4).build());
         GenerationReport report = trainer.evolve((genome, random) -> 1);
         try (RunFolder folder = RunFolder.create(root, settings)) {

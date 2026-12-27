@@ -71,7 +71,8 @@ public record Evaluation(List<Comparison> comparisons) {
      */
     public static Evaluation of(Genome genome, RunSettings settings, IntConsumer progress, BooleanSupplier cancelled) {
         int[] minutes = IntStream.of(COMMON_MINUTES, settings.gameMinutes()).sorted().distinct().toArray();
-        List<Result> player = play(new BrainPlayer(genome), settings, minutes, 0, progress, cancelled);
+        List<Result> player = play(new BrainPlayer(genome, settings.evolution().inputs()), settings, minutes, 0,
+                progress, cancelled);
         List<Result> spinAndFire = play(new SpinAndFirePlayer(), settings, minutes, Seeds.EVALUATION_GAMES, progress,
                 cancelled);
         return new Evaluation(IntStream.range(0, minutes.length)

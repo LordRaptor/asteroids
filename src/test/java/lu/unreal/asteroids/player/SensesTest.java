@@ -28,12 +28,12 @@ class SensesTest {
     private static final int NEAREST = 16;
     private static final int PICKUP = 25;
 
-    private final Senses senses = new Senses();
+    private final Senses senses = new Senses(InputSet.DANGER);
 
     @Test
     void everyInputAndOutputHasItsOwnLabel() {
-        assertEquals(28, Senses.INPUTS);
-        assertEquals(Senses.INPUTS, new HashSet<>(Senses.INPUT_LABELS).size());
+        assertEquals(28, InputSet.BASIC.count());
+        assertEquals(InputSet.BASIC.count(), new HashSet<>(InputSet.BASIC.labels()).size());
         assertEquals(List.of("turn", "thrust", "fire"), Senses.OUTPUT_LABELS);
         assertEquals(Senses.OUTPUTS, Senses.OUTPUT_LABELS.size());
     }
@@ -275,17 +275,17 @@ class SensesTest {
 
     @Test
     void forgetsWhatItReadBefore() {
-        double[] inputs = new double[Senses.INPUTS];
+        double[] inputs = new double[InputSet.DANGER.count()];
         Arrays.fill(inputs, 7);
         senses.read(Worlds.with(0, Worlds.unshieldedShip(640, 450)), inputs);
-        double[] expected = new double[Senses.INPUTS];
+        double[] expected = new double[InputSet.DANGER.count()];
         expected[24] = 1;
         assertArrayEquals(expected, inputs, 0);
     }
 
     @Test
     void allInputsAreWithinOne() {
-        double[] inputs = new double[Senses.INPUTS];
+        double[] inputs = new double[InputSet.DANGER.count()];
         for (int seed = 0; seed < 50; seed++) {
             World world = new World(seed, 1000, Worlds.RULES);
             SeededRandom random = new SeededRandom(seed);
@@ -293,7 +293,7 @@ class SensesTest {
                 senses.read(world, inputs);
                 for (int i = 0; i < inputs.length; i++) {
                     if (!(inputs[i] >= -1 && inputs[i] <= 1)) {
-                        throw new AssertionError(Senses.INPUT_LABELS.get(i) + " is " + inputs[i]);
+                        throw new AssertionError(InputSet.DANGER.labels().get(i) + " is " + inputs[i]);
                     }
                 }
                 world.step(Controls.of(Turn.values()[random.nextInt(3)], random.nextBoolean(), true));
@@ -304,7 +304,7 @@ class SensesTest {
     @Test
     void readingCreatesNoObjectsOfItsOwn() {
         World world = new World(1, 0, Worlds.RULES);
-        double[] inputs = new double[Senses.INPUTS];
+        double[] inputs = new double[InputSet.DANGER.count()];
         ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         senses.read(world, inputs);
         threads.getCurrentThreadAllocatedBytes();
@@ -318,7 +318,7 @@ class SensesTest {
     }
 
     private double[] read(World world) {
-        double[] inputs = new double[Senses.INPUTS];
+        double[] inputs = new double[InputSet.DANGER.count()];
         senses.read(world, inputs);
         return inputs;
     }

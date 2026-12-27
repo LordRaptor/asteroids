@@ -78,7 +78,7 @@ public final class ReplayPanel extends JPanel {
         this.networkView = networkView;
         title.setName("title");
         subtitle.setName("subtitle");
-        networkView.setInputLabels(Senses.INPUT_LABELS);
+        networkView.setInputLabels(settings.evolution().inputs().labels());
         networkView.setOutputLabels(Senses.OUTPUT_LABELS);
         setBackground(Color.BLACK);
         JPanel text = new JPanel(new BorderLayout());
@@ -128,7 +128,7 @@ public final class ReplayPanel extends JPanel {
         subtitle.setText(next.fromHistory() ? "Test game, the same for all generations"
                 : "Live: repeats its first training game");
         try {
-            player = new BrainPlayer(next.record().best());
+            player = new BrainPlayer(next.record().best(), settings.evolution().inputs());
             game = newGame(next, player);
             networkView.showBrain(player.brain());
         } catch (IllegalArgumentException e) {

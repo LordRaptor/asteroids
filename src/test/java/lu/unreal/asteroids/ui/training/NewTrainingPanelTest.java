@@ -178,7 +178,7 @@ class NewTrainingPanelTest {
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(6, 0.25, 0.5, 0.75), run.settings().evolution());
+            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75), run.settings().evolution());
             assertEquals(10, run.settings().gameMinutes());
         }
     }
