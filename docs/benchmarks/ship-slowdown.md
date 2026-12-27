@@ -41,7 +41,10 @@ Measured on 2026-12-27: 200 games with new seeds, one ship, at most 3 minutes, t
 - The scripts were not changed for the slowdown. Both that move can still get out of the way of armour, also when it flies at 200 units per second from level 1 (200 more games): 11,503 points without and 12,196 with 1 second for the one that steps aside, 18,744 and 18,855 for the collector.
 - The evolved players lose 9 to 18% of their points and meet armour more often, because they drifted out of its way. They hit with 24% instead of 23%: slower flight alone does not make them aim.
 
+## Training with it
+
+Eight runs with 1.5 seconds did not end with better players than eight without. One learned to stop and aim, but not to avoid armoured asteroids, and lost it again: see [training settings](training.md).
+
 ## Not checked
 
-- Whether networks that are trained with slowdown learn to stop and aim.
 - The value of 1.5 seconds with the scripts and players above.

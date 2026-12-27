@@ -1,8 +1,86 @@
 # Training settings
 
-All results here are from before the ship [slowed down by itself](ship-slowdown.md). Then, drifting was free.
+## Do later start levels or a ship that slows down help?
+
+Measured on 2026-12-27 with `basic` inputs. Three groups of runs, 800 million steps each, 150 players, 5 games of at most 3 minutes, with armoured asteroids and points for pickups:
+
+- **level 1:** seeds 601 to 608, all games start at level 1, no slowdown (commit c462202).
+- **rising:** seeds 601 to 604, the same with `--rising-levels on`. Stopped after 4 seeds to save time: the partial runs with seeds 605 and 606 (22% and 14% of the steps) were not looked at.
+- **slowdown:** seeds 601 to 608, the same as "level 1" but with the [slowdown](ship-slowdown.md) of 1.5 seconds (commit 693219a). Nothing else that affects training had changed.
+
+Every group was measured with the rules it was trained with, in the same 200 games from level 1 that nothing else uses. Two choices of players are shown, because they can be very different ones:
+
+- **Best so far:** the player with the highest score in the 10 test games, from any generation. This is the one that the game shows as the best.
+- **Last 10 generations:** the best players of these generations, 20 of the 200 games each. Only this shows what a run can do in the end.
+
+| Group | Best so far, points for each seed | Average | Last 10 generations, points for each seed | Average |
+|---|---|---|---|---|
+| level 1 | 5584, 6043, 6090, 5698, 7104, 5218, 7117, 5460 | 6039 | 6000, 6174, 5731, 5340, 5693, 4324, 6339, 5758 | 5670 |
+| rising | 5773, 6286, 6431, 5260 | 5938 | 5995, 5974, 5847, 5687 | 5876 |
+| slowdown | 5739, 6436, 4737, 7029, 6081, 5334, 5315, 5250 | 5740 | 5748, 4683, 5161, 6133, 4838, 5102, 5257, 4983 | 5238 |
+| script that stands still | | 2972 | | |
+| script that steps aside from armour | | 16353, with slowdown 16073 | | |
+
+- **Rising start levels: no benefit seen.** With the same four seeds, "level 1" has 5854 and 5811 points. From level 4, the best so far have 3441 points with rising levels and 3820 without. The start level reached 3 or 4 and stayed there.
+- **Slowdown: no benefit in points.** In the last 10 generations, 6 of 8 seeds have fewer points than without, on average 8%. That can be chance (29% in a sign test).
+
+### What the players do
+
+Averages of the last 10 generations:
+
+| Group | Ship lost | to armour, of all games | Armour on collision course avoided | Hit rate | Aims ahead of a moving target (50% is chance) | Slower than 20 units per second |
+|---|---|---|---|---|---|---|
+| level 1 | 59% | 15% | 85% | 23% | 50% | 4% |
+| rising | 55% | 17% | 85% | 23% | 50% | 4% |
+| slowdown | 63% | 19% | 84% | 23% | 48% | 7% |
+
+- **All 20 runs learn to keep moving**, and with it to leave the way of most armour.
+- **Some runs learn to collect pickups**, now that these give points. In the last 10 generations, these take at least 1.5 times as many as imaginary pickups on the opposite side of the ship: level 1 with seeds 602, 603 and 607, rising with 603, and slowdown with 603 and 604. The strongest is level 1 with 602: 2.2 per game against 0.5. Others learn it and lose it again. Level 1 with 605 has a best so far that takes 2.7 (generation 156), but only 0.8 against 0.6 in the end.
+- **No run aims in the end.**
+- With slowdown, seeds 606 and 608 are slow for 12 and 18% of the time, but don't hit better then.
+
+### Aiming appears, and is lost again
+
+The best player of every generation played 40 games. A "standing aimer" here hits with at least 40% and is within 100 units of where it was 5 seconds before in at least 30% of the time:
+
+| Run | Generations with a standing aimer as the best | First to last |
+|---|---|---|
+| level 1, 602 | 13 of 211 (6%) | 3 to 16 |
+| level 1, 603 and 606 | 1 each | 18, and 0 |
+| level 1, the other five | 0 | |
+| slowdown, 604 | 43 of 192 (22%) | 16 to 81 |
+| slowdown, 608 | 1 of 180 | 3 |
+| slowdown, the other six | 0 | |
+
+The runs with rising levels are not independent here: until the level rises, they are the same as those with the same seed in "level 1". So seed 602 has the same 13 generations (of 262) and seed 603 the same one; 601 and 604 have none.
+
+In the run with slowdown and seed 604, generation 47 hits with 50%, 74% of its shots lead the target, and it is the best so far. But it avoids only 27% of the armour on collision course, which ends 75% of its games. From generation 44 to 81, such players and restless ones take turns as the best, with similar points. Then the aimers are gone; in the end the run hits with 22% and collects pickups.
+
+**In none of the measured generations does the best player both hit with 35% or more and avoid at least half of the armour.** The highest is 44%. One run with slowdown kept aimers for longer, but one run is too little to say that the slowdown was the reason. Aiming also appeared without it.
+
+### Generations worth watching
+
+Runs are only readable by a version with their format, so those of "level 1" need a build of commit c462202 and those with slowdown one of commit 693219a.
+
+| Run | Generation | What it does |
+|---|---|---|
+| slowdown, 604 | 42, 47, 57 | stand and aim |
+| slowdown, 604 | 45 | restless, between the aimers |
+| slowdown, 604 | 191 | the end: restless, collects pickups |
+| level 1, 602 | 13 | stands and aims, hits with 64% |
+| level 1, 602 | 166 | collects pickups |
+| level 1, 605 | 156 | collects pickups |
+| level 1, 607 | 174 | collects pickups |
+
+### Not checked
+
+- Whether aimers stay in the population while others are the best. The files only keep the best player of each generation.
+- Whether chance or the points for pickups made the aimers disappear.
+- Runs longer than 800 million steps, and rising levels together with the slowdown.
 
 ## Do players learn to move when armoured asteroids come?
+
+Without the [slowdown of the ship](ship-slowdown.md), like everything below.
 
 Measured on 2026-12-27. **New runs keep the `basic` inputs**, although players with the `danger` inputs get more points: these inputs work out the next collision for the network, and the goal is to watch networks discover such things themselves. `--inputs danger` and the choice in the window are there for everyone who wants to compare.
 
@@ -52,7 +130,7 @@ At 21 points of each run, the best players of 3 generations in a row played 40 o
 - For every pickup, an imaginary one is put on the opposite side of the ship, equally far away. Players take as many of those, so they collect pickups by accident.
 - "Avoided" also counts collision courses that a ship leaves by accident because it always moves. The script that stands still avoids none and the one that steps aside 94%.
 
-So moving is learned within the first 5% of the training. In 15 of the 16 runs, aiming and collecting pickups are not learned at all, and little changes after that.
+So moving is learned within the first 5% of the training. In 15 of the 16 runs, none of these points shows aiming or collecting pickups, and little changes after the first 5%. Generations between the points were not looked at; later runs showed that aiming can appear there for a short time.
 
 **Seed 505 with `basic` inputs is the exception**. At 3 minutes it has the highest result of all 16, by 11 points; at 10 minutes, all `danger` players have more. Its players aim: the final one hits with 59%, and 83% of the shots led the moving target after only 5% of the steps. But they never learned to avoid armour, which ends 64% of the final player's games. No run learned both.
 
@@ -79,7 +157,7 @@ Stopped early, because the rules changed. **These results are partial and were n
 
 ### Not checked
 
-- The same comparison with points for pickups, or with start levels that rise.
+- The same comparison with points for pickups. Later runs with those, and with start levels that rise, only had the `basic` inputs.
 - Whether runs longer than 800 million steps get away from always moving.
 - Whether longer games make it harder to choose the best player. Points vary much more in them: by about 18,000 from game to game for one good player without armour, instead of 7,000.
 
