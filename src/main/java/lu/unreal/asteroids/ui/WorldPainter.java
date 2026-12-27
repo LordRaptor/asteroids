@@ -34,7 +34,7 @@ public final class WorldPainter {
     private static final Stroke PICKUP_RING = new BasicStroke(2);
     private static final Stroke PICKUP_ARC = new BasicStroke(2.5f);
     /** The same corners as the hull in the rules. */
-    private static final Path2D HULL = polygon(0, 10, -6, -10, 0, -6, 6, -10);
+    static final Path2D HULL = polygon(0, 10, -6, -10, 0, -6, 6, -10);
     private static final Path2D FLAME = polygon(-5, -12, 0, -25, 5, -12);
     private static final Path2D STARS = stars();
 
@@ -214,7 +214,7 @@ public final class WorldPainter {
     }
 
     /** Builds a closed polygon from x, y, x, y and so on. */
-    private static Path2D polygon(double... corners) {
+    static Path2D polygon(double... corners) {
         Path2D path = new Path2D.Double();
         path.moveTo(corners[0], corners[1]);
         for (int i = 2; i < corners.length; i += 2) {
