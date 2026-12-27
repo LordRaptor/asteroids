@@ -37,6 +37,10 @@
       "spread": 25
     }
   },
+  "pickups": {
+    "weaponPoints": 500,
+    "shieldPoints": 500
+  },
   "ship": {
     "turnRadiansPerSecond": 4.0,
     "thrust": 400,

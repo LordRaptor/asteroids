@@ -91,6 +91,27 @@ class WorldPainterTest {
         return count;
     }
 
+    @Test
+    void pointsForAPickupAreShownForAMoment() {
+        assertTrue(redAboveTheShip(500, 0) > 50);
+        assertTrue(redAboveTheShip(500, 30) > 50);
+        assertEquals(0, redAboveTheShip(500, 60));
+        assertEquals(0, redAboveTheShip(0, 0));
+    }
+
+    /** Counts the pixels in the colour of a gatling gun above a ship that took one some steps ago. */
+    private static int redAboveTheShip(int points, int steps) {
+        BufferedImage image = paint(Worlds.afterPickup(PickupType.GATLING, 640, 450, points, steps), 1280, 900);
+        int count = 0;
+        for (int x = 610; x < 670; x++) {
+            for (int y = 390; y < 431; y++) {
+                Color color = new Color(image.getRGB(x, y));
+                count += color.getRed() > color.getBlue() + 50 ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
     /** Thin lines need at least the contrast that small text needs: 4.5 to 1. */
     @Test
     void everythingStandsOutFromTheBackground() {

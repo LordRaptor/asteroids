@@ -17,6 +17,7 @@ import lu.unreal.asteroids.world.Asteroid;
 import lu.unreal.asteroids.world.AsteroidSize;
 import lu.unreal.asteroids.world.Field;
 import lu.unreal.asteroids.world.Pickup;
+import lu.unreal.asteroids.world.PickupPoints;
 import lu.unreal.asteroids.world.PickupType;
 import lu.unreal.asteroids.world.Ship;
 import lu.unreal.asteroids.world.Shot;
@@ -34,6 +35,9 @@ public final class WorldPainter {
     private static final double THINNEST_ARMOUR = 0.08;
     private static final double MORE_ARMOUR = 0.37;
     private static final Font STATUS_FONT = new Font(Font.DIALOG, Font.PLAIN, 12);
+    private static final Font POINTS_FONT = new Font(Font.DIALOG, Font.BOLD, 18);
+    /** How long the points for a pickup are shown, in steps of the game. */
+    private static final int POINTS_STEPS = 60;
     private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
             new float[] {3, 3}, 0);
     private static final Stroke HELD_SHIELD_RING = new BasicStroke(2.5f);
@@ -71,6 +75,11 @@ public final class WorldPainter {
         }
         Ship ship = world.ship();
         atEveryEdge(field, ship.x(), ship.y(), 26, at -> paint(at, ship, world.lastControls().thrust()));
+        PickupPoints points = world.lastPickupPoints();
+        if (points != null && points.points() > 0 && world.steps() - points.step() < POINTS_STEPS) {
+            double age = (double) (world.steps() - points.step()) / POINTS_STEPS;
+            atEveryEdge(field, points.x(), points.y(), 60, at -> paint(at, points, age));
+        }
         return field;
     }
 
@@ -203,6 +212,15 @@ public final class WorldPainter {
                 g.fill(circle(0, 0, 2));
             }
         }
+    }
+
+    /** Paints points that rise from where the pickup was, above the ship, and fade. */
+    private static void paint(Graphics2D g, PickupPoints points, double age) {
+        Color color = color(points.type());
+        g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), (int) (255 * (1 - age * age))));
+        g.setFont(POINTS_FONT);
+        String text = "+" + points.points();
+        g.drawString(text, -g.getFontMetrics().stringWidth(text) / 2f, (float) (-20 - 25 * age));
     }
 
     private static Color color(PickupType type) {

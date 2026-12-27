@@ -10,6 +10,8 @@ The classic game, and a neural network that learns to play it.
 
 Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they enter flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
 
+Some asteroids leave a weapon or a shield behind. Fly over it to take it. That also gives points.
+
 To choose the size of the window, add it: `bin/asteroids 1024x768`.
 
 ## Build from source
@@ -59,7 +61,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. Once the best players of two generations in a row master the highest start level, it rises by one: they clear that level, or survive in it until the time limit, in their last training game. The games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
 
-A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared.
+A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it. The same is true if a version stores runs in another format.
 
 | Command line | In the window |
 |---|---|

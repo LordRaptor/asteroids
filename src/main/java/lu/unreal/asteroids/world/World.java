@@ -58,6 +58,7 @@ public final class World {
     private long shotsFired;
     private long shotsHit;
     private long lastHitStep;
+    private PickupPoints lastPickupPoints;
 
     /** Starts a game with level 1 and the {@linkplain Rules#standard() standard rules}. */
     public World(long seed, int extraShips) {
@@ -238,6 +239,9 @@ public final class World {
             double y = Field.deltaY(ship.y(), pickup.y());
             if (x * x + y * y < PICKUP_DISTANCE * PICKUP_DISTANCE) {
                 pickup.type().giveTo(ship);
+                int points = rules.points(pickup.type());
+                score += points;
+                lastPickupPoints = new PickupPoints(pickup.type(), pickup.x(), pickup.y(), points, steps);
                 iterator.remove();
             }
         }
@@ -367,6 +371,11 @@ public final class World {
     /** The value of {@link #steps()} after the step with the last hit, or 0 before the first hit. */
     public long lastHitStep() {
         return lastHitStep;
+    }
+
+    /** The points for the pickup that was taken last, or {@code null} before the first one. */
+    public PickupPoints lastPickupPoints() {
+        return lastPickupPoints;
     }
 
     /** The current ship, never {@code null}. After game over it is the lost ship as it was at the end. */

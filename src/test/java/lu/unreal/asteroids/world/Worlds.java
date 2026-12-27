@@ -52,6 +52,10 @@ public final class Worlds {
                   "spread": 25
                 }
               },
+              "pickups": {
+                "weaponPoints": 40,
+                "shieldPoints": 30
+              },
               "ship": {
                 "turnRadiansPerSecond": 4.0,
                 "thrust": 400,
@@ -139,6 +143,15 @@ public final class Worlds {
     public static World crowded(long seed, int level, int extraShips, Rules rules) {
         return new World(seed, extraShips, rules, new Ship(rules, Level.START_X, Level.START_Y),
                 Level.create(rules, seed, level), List.of(), List.of());
+    }
+
+    /** A resting ship took a pickup at its place, which gave some points, and then rested for some steps. */
+    public static World afterPickup(PickupType type, double x, double y, int points, int steps) {
+        Rules rules = rulesWith("pickups.weaponPoints = " + points, "pickups.shieldPoints = " + points);
+        World world = new World(1, 0, rules, new Ship(rules, x, y), List.of(resting(AsteroidSize.TINY, 1000, 800)),
+                List.of(), List.of(pickup(type, x, y)));
+        step(world, Controls.IDLE, 1 + steps);
+        return world;
     }
 
     /** Raises the shield of a new ship again. */
