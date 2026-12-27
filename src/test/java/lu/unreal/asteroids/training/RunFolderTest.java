@@ -150,7 +150,7 @@ class RunFolderTest {
             assertRefused(file, good.replace(rising, "\"risingStartLevels\":" + wrong + ","),
                     "risingStartLevels must be true or false: " + wrong);
         }
-        assertRefused(file, good.replace("\"gamesPerPlayer\":3", "\"gamesPerPlayer\":1"), "at least 2 games");
+        assertRefused(file, good.replace("\"gamesPerPlayer\":3", "\"gamesPerPlayer\":1"), "at least 2 to also start at later levels");
     }
 
     @Test
@@ -298,6 +298,24 @@ class RunFolderTest {
         Files.write(history, Arrays.copyOf(content, content.length - 20));
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 3), run.history());
+        }
+    }
+
+    @Test
+    void theBackupHasItsOwnStartLevel() throws IOException {
+        trainer = NeatDefaults.newTrainer(RISING);
+        Path folder;
+        try (RunFolder run = RunFolder.create(root, RISING)) {
+            folder = run.folder();
+            for (int highest : new int[] {1, 2}) { // It rises after the last generation.
+                saveNext(run, new StartLevels(highest));
+            }
+        }
+        Path history = folder.resolve("history.jsonl");
+        Files.writeString(history, Files.readAllLines(history).getFirst() + "\n");
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(1, run.nextGeneration());
+            assertEquals(new StartLevels(1), run.startLevels());
         }
     }
 
@@ -722,11 +740,15 @@ class RunFolderTest {
     }
 
     private void saveNext(RunFolder run) throws IOException {
+        saveNext(run, StartLevels.FIRST);
+    }
+
+    private void saveNext(RunFolder run, StartLevels next) throws IOException {
         GenerationReport report = trainer.evolve((genome, random) -> random.nextDouble());
         GenerationRecord record = new GenerationRecord(report.generation(), report.best(), report.bestScore(),
                 report.averageScore(), report.bestScore() / 3, report.species().size());
         saved.add(record);
-        run.save(record, trainer.toJson(), StartLevels.FIRST);
+        run.save(record, trainer.toJson(), next);
     }
 
     private void assertReopensWithEverything(Path folder, int generations) throws IOException {

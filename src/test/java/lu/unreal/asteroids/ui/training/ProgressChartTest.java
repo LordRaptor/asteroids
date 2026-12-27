@@ -13,6 +13,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import lu.unreal.asteroids.training.GenerationRecord;
@@ -70,6 +71,21 @@ class ProgressChartTest {
             chart.moveSelection(1);
             assertEquals(4, chart.selected());
             assertTrue(chart.getInputMap().get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0)) != null);
+        });
+    }
+
+    @Test
+    void theStarSaysThatTestsStartAtLevel1() throws Exception {
+        onSwingThread(() -> {
+            ProgressChart chart = new ProgressChart();
+            chart.setHistory(Records.history(5));
+            assertEquals("Best so far", chart.bestLabel());
+            BufferedImage usual = Records.paint(chart, 500, 300);
+            chart.showThatTestsStartAtLevel1();
+            assertEquals("Best from level 1", chart.bestLabel());
+            BufferedImage rising = Records.paint(chart, 500, 300);
+            // The legend is in the first lines.
+            assertFalse(Arrays.equals(usual.getRGB(0, 0, 500, 24, null, 0, 500), rising.getRGB(0, 0, 500, 24, null, 0, 500)));
         });
     }
 

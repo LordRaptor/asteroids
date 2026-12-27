@@ -26,7 +26,7 @@ import lu.unreal.asteroids.training.GenerationRecord;
 /** Lists the best player of every generation. New generations don't move what the user looks at. */
 @SuppressWarnings("serial") // never serialized
 public final class HistoryPanel extends JPanel {
-    private static final int[] WIDTHS = {50, 90, 85, 145, 58};
+    private static final int[] WIDTHS = {50, 90, 95, 135, 58};
 
     private final HistoryTableModel model = new HistoryTableModel();
     private final JTable table = new JTable(model);

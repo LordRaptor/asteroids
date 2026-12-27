@@ -241,9 +241,18 @@ class NewTrainingPanelTest {
             assertTrue(panel.check());
             find(panel, JCheckBox.class, "risingLevels").doClick(0);
             assertFalse(panel.check());
-            assertTrue(error(panel, "games").contains("at least 2 games"), error(panel, "games"));
+            assertEquals("The games per player must be at least 2 to also start at later levels: 1",
+                    error(panel, "games"));
+            find(panel, JCheckBox.class, "risingLevels").doClick(0);
+            assertEquals(" ", error(panel, "games"));
+            find(panel, JCheckBox.class, "risingLevels").doClick(0);
+            assertFalse(panel.check());
             type(panel, "games", "2");
             assertTrue(panel.check());
+            type(panel, "games", "0");
+            assertFalse(panel.check());
+            find(panel, JCheckBox.class, "risingLevels").doClick(0);
+            assertTrue(error(panel, "games").contains("from 1 to 100: 0"), "other mistakes stay");
         });
     }
 
