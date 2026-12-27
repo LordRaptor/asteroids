@@ -47,6 +47,11 @@ final class RulesReader {
         return new IllegalArgumentException("Balance value " + key + " " + problem);
     }
 
+    /** Whether there is a value in the given group that was not read yet. */
+    boolean hasAny(String group) {
+        return values.keySet().stream().anyMatch(key -> key.startsWith(group + "."));
+    }
+
     double decimal(String key, double min, double max) {
         String value = take(key);
         double number = Double.parseDouble(value);

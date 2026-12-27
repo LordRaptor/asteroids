@@ -49,7 +49,8 @@
     "large": { "hitPoints": 75, "points": 75 },
     "medium": { "hitPoints": 40, "points": 100 },
     "small": { "hitPoints": 25, "points": 125 },
-    "tiny": { "hitPoints": 10, "points": 150 }
+    "tiny": { "hitPoints": 10, "points": 150 },
+    "armoured": { "hitPoints": 600, "points": 75 }
   },
   "levels": {
     "largeAsteroids": {
@@ -62,6 +63,14 @@
       "levelsPerAsteroid": 3,
       "max": 3,
       "startSpeed": 50
+    },
+    "armouredAsteroids": {
+      "firstLevel": 1,
+      "perLevel": 2,
+      "startSpeed": 100,
+      "firstAfterSeconds": 15,
+      "secondsBetween": 30,
+      "safeDistance": 350
     },
     "speedGrowthPerLevel": 0.1,
     "maxSpeedFactor": 2.0,

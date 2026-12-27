@@ -24,10 +24,13 @@ final class GoldenGames {
 
     /** The balance to play with. It stays the same when someone tunes the game. */
     private static final String RULES_FILE = "/golden/rules.json";
+    /** The same with armoured asteroids. They have few hit points, so that players without aim break them too. */
+    private static final String ARMOURED_RULES_FILE = "/golden/rules-armoured.json";
     private static final int EXTRA_SHIPS = 3;
     private static final int SEEDS = 20;
     /** Games with the asteroids of a late level, because the others hardly get beyond level 1. */
     private static final int CROWDED_SEEDS = 5;
+    private static final int ARMOURED_SEEDS = 10;
     private static final int CROWDED_LEVEL = 9;
     private static final int PLENTY_OF_SHIPS = 1_000_000;
     private static final int MAX_STEPS = 7_200;
@@ -63,6 +66,13 @@ final class GoldenGames {
         for (int seed = 1; seed <= CROWDED_SEEDS; seed++) {
             games.add(play(seed, "random-crowded-danger", new RandomPlayer(seed),
                     Worlds.crowded(seed, CROWDED_LEVEL, PLENTY_OF_SHIPS, rules), InputSet.DANGER));
+        }
+        Rules armoured = Rules.fromJson(read(ARMOURED_RULES_FILE));
+        for (int seed = 1; seed <= ARMOURED_SEEDS; seed++) {
+            games.add(play(seed, "spin-armoured", new SpinAndFirePlayer(),
+                    new World(seed, PLENTY_OF_SHIPS, armoured)));
+            games.add(play(seed, "random-armoured", new RandomPlayer(seed),
+                    new World(seed, PLENTY_OF_SHIPS, armoured), InputSet.DANGER));
         }
         return games;
     }

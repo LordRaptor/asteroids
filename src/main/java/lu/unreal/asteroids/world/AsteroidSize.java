@@ -17,6 +17,11 @@ public enum AsteroidSize {
         return radius;
     }
 
+    /** The largest possible distance of a corner from the centre. */
+    double largestRadius() {
+        return 1.5 * radius;
+    }
+
     /** The size of the two parts it breaks into, or {@code null} if it leaves none. */
     public AsteroidSize smaller() {
         return this == TINY ? null : ALL[ordinal() + 1];

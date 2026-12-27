@@ -3,7 +3,9 @@ package lu.unreal.asteroids.world;
 import static lu.unreal.asteroids.world.Worlds.RULES;
 import static lu.unreal.asteroids.world.Worlds.rulesWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +33,23 @@ class RulesTest {
         assertEquals(1.0E-7, copy.thrust);
         assertEquals(17, copy.extraShips());
         assertNotEquals(RULES, copy);
+    }
+
+    /** Trainings from before there were armoured asteroids have stored such rules. */
+    @Test
+    void rulesWithoutArmouredAsteroidsStayAsTheyAre() {
+        assertNull(RULES.armoured);
+        assertFalse(RULES.toJson().contains("armoured"));
+        Rules armoured = Worlds.armouredRules();
+        assertNotEquals(RULES, armoured);
+        assertEquals(armoured, Rules.fromJson(armoured.toJson()));
+    }
+
+    @Test
+    void someValuesOfArmouredAsteroidsAreNotEnough() {
+        assertRejected("levels.armouredAsteroids.firstLevel is missing", "asteroids.armoured.hitPoints = 600",
+                "asteroids.armoured.points = 5");
+        assertRejected("asteroids.armoured.hitPoints is missing", "levels.armouredAsteroids.perLevel = 0");
     }
 
     @Test

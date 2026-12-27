@@ -3,6 +3,7 @@ package lu.unreal.asteroids.world;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
+import java.util.stream.Stream;
 import lu.unreal.omnius.neat.SeededRandom;
 
 /** Helps tests to build and compare worlds, also from other packages. */
@@ -95,11 +96,30 @@ public final class Worlds {
             String[] path = keyAndValue[0].split("\\.");
             JsonObject parent = root;
             for (int i = 0; i < path.length - 1; i++) {
+                if (!parent.has(path[i])) {
+                    parent.add(path[i], new JsonObject());
+                }
                 parent = parent.getAsJsonObject(path[i]);
             }
             parent.add(path[path.length - 1], JsonParser.parseString(keyAndValue[1]));
         }
         return Rules.fromJson(root.toString());
+    }
+
+    /** The test rules with armoured asteroids, and with some values replaced like in {@link #rulesWith}. */
+    public static Rules armouredRules(String... changes) {
+        return rulesWith(Stream.concat(Stream.of("asteroids.armoured.hitPoints = 600",
+                "asteroids.armoured.points = 77", "levels.armouredAsteroids.firstLevel = 1",
+                "levels.armouredAsteroids.perLevel = 2", "levels.armouredAsteroids.startSpeed = 100",
+                "levels.armouredAsteroids.firstAfterSeconds = 1", "levels.armouredAsteroids.secondsBetween = 2",
+                "levels.armouredAsteroids.safeDistance = 350"), Stream.of(changes)).toArray(String[]::new));
+    }
+
+    /** A resting armoured asteroid that has already taken some damage. */
+    public static Asteroid armoured(double x, double y, int damage) {
+        Asteroid asteroid = Asteroid.armoured(armouredRules(), x, y, 0, 0, 0, new SeededRandom(1));
+        asteroid.damage(damage);
+        return asteroid;
     }
 
     /** A world in which the asteroids are the only objects besides the ship. */
@@ -204,7 +224,7 @@ public final class Worlds {
     public static String describe(List<Asteroid> asteroids) {
         StringBuilder text = new StringBuilder();
         for (Asteroid asteroid : asteroids) {
-            text.append(asteroid.size())
+            text.append(asteroid.armoured() ? "armoured " : "").append(asteroid.size())
                     .append(' ').append(asteroid.x()).append(' ').append(asteroid.y())
                     .append(' ').append(asteroid.velocityX()).append(' ').append(asteroid.velocityY())
                     .append(' ').append(asteroid.angle());
