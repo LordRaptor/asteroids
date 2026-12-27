@@ -4,7 +4,7 @@
 
 Measured in the night to 2026-12-27 with rules version 3, population 150 and 5 games per player. New runs now start with 6 random connections instead of all 87, and use larger probabilities of a new node (0.1 instead of 0.03) and a new connection (0.2 instead of 0.05) and a larger `weightNudge` (0.6 instead of 0.3).
 
-**Method:** all runs in a table had the same seeds and the same number of game steps. The points are the average of the best player, chosen by the 10 test games, in the 100 evaluation games. "Good" means at least 12,000 points. That line was drawn after the first results, because nearly all runs end in one of two groups: players that hit with about 13% of their shots and get about 6,000 points, or players that hit with about 44% and get about 20,000. A run jumps from the first group to the second within a few generations, or not at all. So count the good runs; an average mixes the two groups.
+**Method:** all runs in a table had the same seeds and the same number of game steps. The points are the average of the best player, chosen by the 10 test games, in the 100 evaluation games. "Good" means at least 12,000 points. That line was drawn after the first results, because most runs end in one of two groups: players that hit with about 13% of their shots and get about 6,000 points, or players that hit with about 44% and get about 20,000. Of all 204 runs, 77 ended below 7,000 points, 89 above 17,000 and 38 in between. So look at the number of good runs too; an average mixes the two groups.
 
 ### Confirmation
 
@@ -28,7 +28,7 @@ The same runs in more detail, as averages:
 | 6 random, 0.3 | 7987, 11028, 13291, 14995 | 90 | 6.6, 26 | 569 |
 | none, 0.6 | 7553, 11098, 14796, 15822 | 102 | 6.5, 22 | 560 |
 
-The number of species still swings between 1 and 150, with a median of 10 in all four variants. With few connections, 17 to 19% of the generations had a single species, before 6%.
+The number of species still swings widely, with a median of 10 in all four variants. The highest numbers were 95 before and 62 with no starting connections. With 6 random ones, all 150 players of generation 0 can be a species of their own; after that there were at most 87. With few connections, 17 to 19% of the generations had a single species, before 6%.
 
 ### One hour with the game itself
 
@@ -71,7 +71,7 @@ The same seeds, new node 0.1 and new connection 0.2 unless stated:
 | 6 random | 18942, 19863, 18610 | 19138 | 3 of 3 |
 | 12 random | 5639, 21030, 18777 | 15148 | 2 of 3 |
 
-Early on, more connections are better. Average fitness of the generation, averaged over the three seeds:
+Early on, starting with none is slowest, and starting with all 87 is fastest up to generation 10. There is no clear order among 3, 6 and 12. Average fitness of the generation, averaged over the three seeds:
 
 | Starting connections | Generation 5 | 10 | 20 | 40 |
 |---|---|---|---|---|
@@ -112,7 +112,9 @@ None of these changes beats the others by more than chance, so apart from the fo
 
 ### Not checked
 
-- Whether the limit of 3 minutes for a training game holds the good players back now. In the confirmation they lasted 130 to 156 of 180 seconds on average, so it probably does.
+- Why the new settings level off at about 20,000 points. The limit of 3 minutes for a training game is one idea, but nothing here supports or excludes it.
+- For networks with few connections, whether the larger probabilities of a new node (0.1) and a new connection (0.2) are better than the old 0.03 and 0.05. They were never compared.
+- Other games for the scores. All runs, also those of the confirmation, were scored in the same 100 evaluation games. So the confirmation is independent in its training seeds, but not in the games that give the points.
 - Other numbers of players or games per player, networks with memory, other functions of hidden nodes, and the elite size.
 - The four new values one by one against all 87 connections. Only more nodes and connections, and a smaller nudge, were tried there.
 
