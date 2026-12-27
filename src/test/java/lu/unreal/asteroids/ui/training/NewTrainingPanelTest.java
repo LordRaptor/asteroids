@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
@@ -187,6 +189,30 @@ class NewTrainingPanelTest {
     }
 
     @Test
+    void theInputsCanBeChosen() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            assertTrue(choice(panel, Evolution.DEFAULT.inputs()).isSelected());
+            choice(panel, InputSet.BASIC).doClick(0);
+            type(panel, "startConnections", "96");
+            assertFalse(panel.check());
+            choice(panel, InputSet.DANGER).doClick(0);
+            assertEquals(" ", error(panel, "startConnections"));
+            assertFalse(choice(panel, InputSet.BASIC).isSelected());
+            choice(panel, InputSet.BASIC).doClick(0);
+            assertEquals("87", find(panel, JTextField.class, "startConnections").getText(), "still all of them");
+            choice(panel, InputSet.DANGER).doClick(0);
+            Records.paint(panel, 1280, 900);
+            click(panel, "Start training");
+            assertFalse(choice(panel, InputSet.BASIC).isEnabled());
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(InputSet.DANGER, run.settings().evolution().inputs());
+            assertTrue(run.settings().evolution().startsWithAll());
+        }
+    }
+
+    @Test
     void unchangedAdvancedFieldsGiveTheDefaults() throws Exception {
         onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }),
                 "Start training"));
@@ -304,8 +330,7 @@ class NewTrainingPanelTest {
             Records.paint(panel[0], 640, 480);
         });
         onSwingThread(() -> {
-            assertInView(panel[0], "addNode");
-            assertInView(panel[0], "addConnection");
+            assertInView(panel[0], "startConnections");
             type(panel[0], "seed", "x");
             type(panel[0], "addConnection", "x");
             click(panel[0], "Start training");
@@ -342,6 +367,10 @@ class NewTrainingPanelTest {
 
     private static void type(NewTrainingPanel panel, String field, String text) {
         find(panel, JTextField.class, field).setText(text);
+    }
+
+    private static JRadioButton choice(NewTrainingPanel panel, InputSet set) {
+        return find(panel, JRadioButton.class, "inputs " + set.label());
     }
 
     private static String error(NewTrainingPanel panel, String field) {

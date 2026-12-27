@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
@@ -27,6 +29,7 @@ public final class TrainCommand {
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
+                        [--inputs basic|danger]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
@@ -34,12 +37,12 @@ public final class TrainCommand {
             or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
             --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
-            start at later levels once the players have mastered the earlier ones. These can only be chosen for a new
-            run.
+            start at later levels once the players have mastered the earlier ones. --inputs says what the networks
+            sense: basic, or danger to also sense the next collision. These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels");
+            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -157,13 +160,24 @@ public final class TrainCommand {
         };
     }
 
-    private Optional<Integer> startingConnections() {
+    private Optional<InputSet> inputs() {
+        String value = options.get("--inputs");
+        if (value == null) {
+            return Optional.empty();
+        }
+        List<String> labels = Stream.of(InputSet.values()).map(InputSet::label).toList();
+        if (!labels.contains(value)) {
+            throw new UsageException("--inputs must be one of " + String.join(", ", labels) + ": " + value);
+        }
+        return Optional.of(InputSet.values()[labels.indexOf(value)]);
+    }
+
+    private Optional<Integer> startingConnections(InputSet inputs) {
         String option = "--start-connections";
         return switch (options.get(option)) {
-            case "all" -> Optional.of(Evolution.allConnections(Evolution.DEFAULT.inputs()));
+            case "all" -> Optional.of(Evolution.allConnections(inputs));
             case "none" -> Optional.of(0);
-            case null, default -> number(option, 0, Evolution.allConnections(Evolution.DEFAULT.inputs()))
-                    .map(Long::intValue);
+            case null, default -> number(option, 0, Evolution.allConnections(inputs)).map(Long::intValue);
         };
     }
 
@@ -214,7 +228,7 @@ public final class TrainCommand {
         Optional<Long> seed = number("--seed", Long.MIN_VALUE, Long.MAX_VALUE);
         Optional<Long> population = number("--population", 2, 10_000);
         Optional<Long> games = number("--games", 1, 100);
-        Optional<Integer> start = startingConnections();
+        Optional<InputSet> inputs = inputs();
         Optional<Double> addNode = decimal("--add-node", 1);
         Optional<Double> addConnection = decimal("--add-connection", 1);
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
@@ -230,11 +244,19 @@ public final class TrainCommand {
         if (existing.isPresent()) {
             run = TrainingRun.open(existing.get(), threads);
             RunSettings saved = run.settings();
+            Optional<Integer> start;
+            try {
+                start = startingConnections(inputs.orElse(saved.evolution().inputs()));
+            } catch (UsageException e) {
+                run.close();
+                throw e;
+            }
             if (seed.isPresent() && seed.get() != saved.seed()
                     || population.isPresent() && population.get() != saved.population()
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
                     || gameMinutes.isPresent() && gameMinutes.get() != saved.gameMinutes()
                     || risingLevels.isPresent() && risingLevels.get() != saved.risingStartLevels()
+                    || inputs.isPresent() && inputs.get() != saved.evolution().inputs()
                     || start.isPresent() && !startsWith(saved.evolution(), start.get())
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
@@ -248,7 +270,8 @@ public final class TrainCommand {
                 out.println("The next games start at levels 1 to " + run.startLevels().highest() + ".");
             }
         } else {
-            int connections = start.orElse(Evolution.DEFAULT.startingConnections());
+            InputSet sensed = inputs.orElse(Evolution.DEFAULT.inputs());
+            int connections = startingConnections(sensed).orElse(Evolution.DEFAULT.startingConnections());
             double newConnection = addConnection.orElse(Evolution.DEFAULT.addConnection());
             if (connections == 0 && newConnection == 0) {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
@@ -257,7 +280,7 @@ public final class TrainCommand {
             if (risingLevels.orElse(false) && gamesPerPlayer < 2) {
                 throw new UsageException("--rising-levels on needs at least 2 --games");
             }
-            Evolution evolution = new Evolution(Evolution.DEFAULT.inputs(), connections,
+            Evolution evolution = new Evolution(sensed, connections,
                     addNode.orElse(Evolution.DEFAULT.addNode()), newConnection,
                     weightNudge.orElse(Evolution.DEFAULT.weightNudge()));
             run = TrainingRun.create(root, new RunSettings(name,
@@ -410,6 +433,7 @@ public final class TrainCommand {
     private static String describe(RunSettings settings) {
         return "seed " + settings.seed() + ", population " + settings.population() + ", games per player "
                 + settings.gamesPerPlayer() + ", minutes of a game " + settings.gameMinutes()
+                + ", inputs " + settings.evolution().inputs().label()
                 + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
                 + ", weight nudge " + settings.evolution().weightNudge()

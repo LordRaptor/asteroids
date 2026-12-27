@@ -319,6 +319,8 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nPlayers per generation: ").append(Look.number(settings.population()))
                 .append("\nGames per player: ").append(settings.gamesPerPlayer())
                 .append("\nLongest game in minutes: ").append(settings.gameMinutes())
+                .append("\nInputs: ").append(settings.evolution().inputs().label()).append(", ")
+                .append(settings.evolution().inputs().description())
                 .append("\nConnections of each first network: ")
                 .append(settings.evolution().startsWithAll() ? "all"
                         : settings.evolution().startingConnections())

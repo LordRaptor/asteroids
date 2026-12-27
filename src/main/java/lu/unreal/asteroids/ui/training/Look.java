@@ -12,12 +12,14 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.util.Locale;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -104,13 +106,20 @@ final class Look {
     }
 
     static JCheckBox checkBox(String name, String text) {
-        JCheckBox box = new JCheckBox(text);
-        box.setName(name);
-        box.setFont(font(Font.PLAIN, 14));
-        box.setForeground(MUTED);
-        box.setOpaque(false);
-        box.setBorder(BorderFactory.createEmptyBorder());
-        return box;
+        return plain(new JCheckBox(text), name);
+    }
+
+    static JRadioButton radioButton(String name, String text) {
+        return plain(new JRadioButton(text), name);
+    }
+
+    private static <T extends AbstractButton> T plain(T button, String name) {
+        button.setName(name);
+        button.setFont(font(Font.PLAIN, 14));
+        button.setForeground(MUTED);
+        button.setOpaque(false);
+        button.setBorder(BorderFactory.createEmptyBorder());
+        return button;
     }
 
     static JButton button(String text, Runnable action) {
