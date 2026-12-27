@@ -200,12 +200,6 @@ class RunFolderTest {
     }
 
     @Test
-    void onlyRisingStartLevelsNeverStopSpecies() {
-        assertTrue(NeatDefaults.newTrainer(SETTINGS).toJson().contains("\"speciesStagnationLimit\":30,"));
-        assertTrue(NeatDefaults.newTrainer(RISING).toJson().contains("\"speciesStagnationLimit\":0,"));
-    }
-
-    @Test
     void trainerWithOtherInputsIsNotUsed() throws IOException {
         Path folder = createWith(5);
         Path file = folder.resolve("run.json");
