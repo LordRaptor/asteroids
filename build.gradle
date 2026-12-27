@@ -50,6 +50,8 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // A home of their own, so that no test can ever reach the runs of whoever starts them.
+    systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.path
     // Test classes run side by side, one thread per core; the tests within a class run one after another.
     systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
     systemProperty 'junit.jupiter.execution.parallel.mode.default', 'same_thread'
