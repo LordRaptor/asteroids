@@ -1,6 +1,89 @@
 # Training settings
 
+## Do players learn to move when armoured asteroids come?
+
+Measured on 2026-12-27. **New runs keep the `basic` inputs**, although players with the `danger` inputs get more points: these inputs work out the next collision for the network, and the goal is to watch networks discover such things themselves. `--inputs danger` and the choice in the window are there for everyone who wants to compare.
+
+**Method:** 8 seeds (501 to 508) that were not used before, 800 million steps for each run, population 150, 5 games of at most 3 minutes per player. The best player by the 10 test games then played 200 games that nothing else uses. The rules are those of commit 0fd3251: version 3 with armoured asteroids, but **before pickups gave points**. So the points can't be compared with those of later runs.
+
+| Inputs | Points for each seed, games of 3 minutes | Average | Average, 10 minutes | Lost its ship in 3 minutes | to armour, of all games | Hit rate |
+|---|---|---|---|---|---|---|
+| `basic` | 5833, 4180, 4681, 4980, 8460, 4803, 5053, 5615 | 5450 | 6734 | 63% | 22% | 28% |
+| `danger` | 7770, 6937, 8171, 7703, 8038, 8449, 7257, 7741 | 7758 | 11395 | 31% | 6% | 25% |
+| script that stands still and leads its targets | | 2983 | 2983 | 100% | 94% | 63% |
+| the same, but steps aside 2 seconds ahead of armour | | 15766 | 20224 | 54% | 3% | 56% |
+
+A difference like that between the two sets would be chance in about 1% of cases at 3 minutes, and in less than 0.1% at 10 minutes (Mann-Whitney test, two-sided).
+
+The players trained without armoured asteroids that got about 20,000 points then get 2,690 to 4,383 in the same games now.
+
+### Movement
+
+In the same games of 3 minutes, as the range over the seeds:
+
+| Player | Time within 100 units of where it was 5 seconds before | Time with thrust | Units per second |
+|---|---|---|---|
+| `basic`, without seed 505 | 8 to 12% | 14 to 61% | 74 to 101 |
+| `basic`, seed 505 | 18% | 1% | 44 |
+| `danger` | 3 to 17% | 1 to 5% | 47 to 289 |
+| script that stands still | 100% | 0% | 0 |
+| script that steps aside | 83% | 2% | 9 |
+
+So none of the 16 players stands still any more. They don't step aside for an asteroid as the script does either: they are nearly always on the move.
+
+### What is learned when
+
+At 21 points of each run, the best players of 3 generations in a row played 40 other games each. These games had the later rules with points for pickups, so only the behaviour is shown. Averages over 7 seeds with `basic` inputs, without the exception 505 below, and over all 8 with `danger` inputs:
+
+| Inputs, part of the steps | Within 100 units of 5 s before | Hit rate | Aims ahead of a moving target | Armour on collision course avoided | Pickups taken | Imaginary pickups taken |
+|---|---|---|---|---|---|---|
+| `basic`, first generation | 27% | 26% | 45% | 51% | 0.1 | 0.1 |
+| 5% | 10% | 24% | 50% | 82% | 0.5 | 0.5 |
+| 50% | 10% | 23% | 50% | 85% | 0.6 | 0.6 |
+| 100% | 9% | 23% | 49% | 85% | 0.6 | 0.6 |
+| `danger`, first generation | 20% | 24% | 52% | 61% | 0.6 | 0.6 |
+| 5% | 14% | 23% | 50% | 76% | 1.2 | 1.2 |
+| 50% | 12% | 24% | 49% | 81% | 1.7 | 1.6 |
+| 100% | 11% | 23% | 48% | 83% | 1.8 | 1.8 |
+
+- "Aims ahead" counts shots for which it matters whether they go to where the target is or to where it will be. 50% is chance; `SpinAndFirePlayer`, which doesn't aim, has 48%, and the scripts that lead have 89 and 90%.
+- For every pickup, an imaginary one is put on the opposite side of the ship, equally far away. Players take as many of those, so they collect pickups by accident.
+- "Avoided" also counts collision courses that a ship leaves by accident because it always moves. The script that stands still avoids none and the one that steps aside 94%.
+
+So moving is learned within the first 5% of the training. In 15 of the 16 runs, aiming and collecting pickups are not learned at all, and little changes after that.
+
+**Seed 505 with `basic` inputs is the exception**. At 3 minutes it has the highest result of all 16, by 11 points; at 10 minutes, all `danger` players have more. Its players aim: the final one hits with 59%, and 83% of the shots led the moving target after only 5% of the steps. But they never learned to avoid armour, which ends 64% of the final player's games. No run learned both.
+
+A likely reason is that a ship that always moves escapes most armour, but finds it hard to aim. A network would have to give up one to learn the other. That was not tested.
+
+### What limits the danger inputs
+
+The danger inputs show nothing for an asteroid that overlaps the ship's circle but moves away, and a ship can still be lost to such a one. That is how 12% of the 685 losses of the final `danger` players in games of 10 minutes happened, or 3 to 24% depending on the seed. A shield that ended in the last second before played a part in at most 2%. So this isn't what limits them most.
+
+### Without armoured asteroids: longer games
+
+Stopped early, because the rules changed. **These results are partial and were not confirmed.** Same method, seeds 401 to 405, rules of c992e42 without armoured asteroids. Points in the 200 games:
+
+| Training games, inputs | After 3 minutes | Average | After 10 minutes | Average |
+|---|---|---|---|---|
+| 3 minutes, `basic` | 17541, 19797, 21725, 19814, 19994 | 19774 | 27331, 28751, 32091, 29209, 28788 | 29234 |
+| 10 minutes, `basic` | 14250, 15480, 18718, 18085, 13610 | 16028 | 21652, 21867, 25697, 25082, 19677 | 22795 |
+| 10 minutes, `danger` | 7968, 20176, 6773 | 11639 | 13950, 39867, 9242 | 21019 |
+| 3 minutes, `danger` | 7338, 23390, 18566 | 16431 | 10260, 49255, 26333 | 28616 |
+
+- With `basic` inputs, all runs with games of 10 minutes were worse than the run with the same seed and games of 3 minutes, also when scored after 10 minutes. With five pairs, that would be chance in 6% of cases. So the default stays at 3 minutes.
+- With `danger` inputs the results differ much more. Three of the six runs did not learn to aim and hit with 16 to 21%, while one reached 49,255 points. All ten runs with `basic` inputs got more than 12,000 points and hit with 31 to 49%, nine of them while standing still.
+- Seed 404 with `danger` inputs is missing because both runs were stopped to save time, not because of their results. With games of 10 minutes it was at 61% of the steps, and its best player so far had 7,231 points after 3 minutes and 10,962 after 10. With games of 3 minutes it was at 54%, with 10,774 and 16,012.
+
+### Not checked
+
+- The same comparison with points for pickups, or with start levels that rise.
+- Whether runs longer than 800 million steps get away from always moving.
+- Whether longer games make it harder to choose the best player. Points vary much more in them: by about 18,000 from game to game for one good player without armour, instead of 7,000.
+
 ## Starting connections decide whether players learn to aim
+
+These runs had no armoured asteroids.
 
 Measured in the night to 2026-12-27 with rules version 3, population 150 and 5 games per player. New runs now start with 6 random connections instead of all 87, and use larger probabilities of a new node (0.1 instead of 0.03) and a new connection (0.2 instead of 0.05) and a larger `weightNudge` (0.6 instead of 0.3).
 
@@ -112,7 +195,7 @@ None of these changes beats the others by more than chance, so apart from the fo
 
 ### Not checked
 
-- Why the new settings level off at about 20,000 points. The limit of 3 minutes for a training game is one idea, but nothing here supports or excludes it.
+- Why the new settings level off at about 20,000 points. The limit of 3 minutes for a training game was one idea. Later runs with 10 minutes were worse, see above.
 - For networks with few connections, whether the larger probabilities of a new node (0.1) and a new connection (0.2) are better than the old 0.03 and 0.05. They were never compared.
 - Other games for the scores. All runs, also those of the confirmation, were scored in the same 100 evaluation games. So the confirmation is independent in its training seeds, but not in the games that give the points.
 - Other numbers of players or games per player, networks with memory, other functions of hidden nodes, and the elite size.

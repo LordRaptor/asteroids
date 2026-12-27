@@ -43,6 +43,6 @@ The script that steps aside turns away from the line of an armoured asteroid, th
 
 ## Not checked
 
-- Whether evolution learns to step aside. In one short trial (seed 301, 8 minutes on 2 threads, 120 generations, basic inputs) it had not: the best player got 3,458 points in the evaluation and there was no clear progress after generation 17. Without armoured asteroids, the same seed had 19,542 after 5 minutes. The networks can't sense the armour, and the basic inputs don't say either which asteroid is on course for the ship.
+- Whether evolution learns to step aside, when this was written. Later and longer runs learned to keep moving, but not to aim at the same time: see [training settings](training.md). In one short trial (seed 301, 8 minutes on 2 threads, 120 generations, basic inputs) it had not: the best player got 3,458 points in the evaluation and there was no clear progress after generation 17. Without armoured asteroids, the same seed had 19,542 after 5 minutes. The networks can't sense the armour, and the basic inputs don't say either which asteroid is on course for the ship.
 - How people do. The scripts react at exactly the stated time, and only to armour.
 - Late levels on their own. At level 11 and later, armoured asteroids are twice as fast.
