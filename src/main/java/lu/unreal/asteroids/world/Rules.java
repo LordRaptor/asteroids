@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
  */
 public final class Rules {
     private static final String FILE = "/balance.json";
+    private static final String ARMOURED = "asteroids.armoured";
+    private static final String ARMOURED_LEVELS = "levels.armouredAsteroids";
     // Nothing may cross half of the playfield in one step, or finding hits and the shortest way across an edge fails.
     private static final double MAX_SPEED = 10_000;
     private static final double MAX_ASTEROID_SPEED = 1000;
@@ -38,6 +40,8 @@ public final class Rules {
     final double speedGrowth;
     final double maxSpeedFactor;
     final double safeDistance;
+    /** The asteroids that make it dangerous to stay in one place, or {@code null} if the game has none. */
+    final ArmouredRules armoured;
 
     private final int extraShips;
     private final WeaponRules basic;
@@ -58,6 +62,20 @@ public final class Rules {
 
     /** The values of one size of asteroids. */
     record AsteroidRules(int hp, int points) {
+    }
+
+    /**
+     * The values of armoured asteroids.
+     *
+     * @param firstLevel the first level that has them
+     * @param perLevel how many enter during a level at most
+     * @param speed in the first level of the game
+     * @param firstStep the step of a level in which the first one enters
+     * @param stepsBetween the steps from one to the next
+     * @param safeDistance how far from the ship they enter at least
+     */
+    record ArmouredRules(AsteroidRules asteroid, int firstLevel, int perLevel, double speed, long firstStep,
+                         long stepsBetween, double safeDistance) {
     }
 
     /** Loads the shipped rules when they are first needed. */
@@ -110,6 +128,8 @@ public final class Rules {
         maxSpeedFactor = reader.decimal("levels.maxSpeedFactor", 1, 10);
         // Much more would leave no place for a huge asteroid.
         safeDistance = reader.decimal("levels.safeDistance", 0, 500);
+        // Trainings from before there were armoured asteroids have rules without them, and go on without them.
+        armoured = reader.hasAny(ARMOURED) || reader.hasAny(ARMOURED_LEVELS) ? armoured(reader) : null;
         json = reader.finish();
     }
 
@@ -127,6 +147,18 @@ public final class Rules {
                     "must be a multiple of " + type.shotsPerVolley() + ", the shots of a volley: " + ammo);
         }
         return new WeaponRules(cooldown, damage, shotSeconds, shotSpeed, ammo);
+    }
+
+    private static ArmouredRules armoured(RulesReader reader) {
+        return new ArmouredRules(asteroid(reader, ARMOURED),
+                reader.whole(ARMOURED_LEVELS + ".firstLevel", 1, MAX_AMOUNT),
+                reader.whole(ARMOURED_LEVELS + ".perLevel", 0, 1000),
+                reader.decimal(ARMOURED_LEVELS + ".startSpeed", 0, MAX_ASTEROID_SPEED),
+                Math.round(reader.decimal(ARMOURED_LEVELS + ".firstAfterSeconds", 0, MAX_SECONDS)
+                        / World.STEP_SECONDS),
+                Math.round(reader.decimal(ARMOURED_LEVELS + ".secondsBetween", 0, MAX_SECONDS) / World.STEP_SECONDS),
+                // Much more would leave no place on the edges.
+                reader.decimal(ARMOURED_LEVELS + ".safeDistance", 0, 500));
     }
 
     private static AsteroidRules asteroid(RulesReader reader, String key) {

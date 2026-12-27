@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
@@ -27,6 +28,11 @@ public final class WorldPainter {
     private static final Color START_SHIELD = new Color(200, 240, 255);
     private static final Color HELD_SHIELD = new Color(100, 180, 255);
     private static final Color HELD_SHIELD_INSIDE = new Color(100, 180, 255, 70);
+    private static final Color ARMOUR = new Color(255, 170, 90);
+    private static final Color ARMOUR_INSIDE = new Color(150, 85, 40);
+    /** How much of the way to the centre armour covers when it is almost broken, and how much more when intact. */
+    private static final double THINNEST_ARMOUR = 0.08;
+    private static final double MORE_ARMOUR = 0.37;
     private static final Font STATUS_FONT = new Font(Font.DIALOG, Font.PLAIN, 12);
     private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
             new float[] {3, 3}, 0);
@@ -112,10 +118,24 @@ public final class WorldPainter {
             corners[2 * i] = asteroid.cornerX(i);
             corners[2 * i + 1] = asteroid.cornerY(i);
         }
-        g.setColor(color(asteroid.size()));
+        Path2D outline = polygon(corners);
+        if (asteroid.armoured()) {
+            paintArmour(g, outline, asteroid.hitPointShare());
+        }
+        g.setColor(asteroid.armoured() ? ARMOUR : color(asteroid.size()));
         // In a small window, a line below one pixel would be too dark.
         g.setStroke(new BasicStroke((float) Math.max(1, 1.2 / g.getTransform().getScaleX())));
-        g.draw(polygon(corners));
+        g.draw(outline);
+    }
+
+    /** Fills a band along the inside of the outline. It gets thinner with every hit. */
+    private static void paintArmour(Graphics2D g, Path2D outline, double hitPointShare) {
+        Path2D band = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+        band.append(outline, false);
+        double inside = 1 - THINNEST_ARMOUR - MORE_ARMOUR * hitPointShare;
+        band.append(AffineTransform.getScaleInstance(inside, inside).createTransformedShape(outline), false);
+        g.setColor(ARMOUR_INSIDE);
+        g.fill(band);
     }
 
     private static Color color(AsteroidSize size) {

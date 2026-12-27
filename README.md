@@ -8,6 +8,8 @@ The classic game, and a neural network that learns to play it.
 2. Download `asteroids-<version>.zip` from the [latest release](https://github.com/LordRaptor/asteroids/releases/latest) and unpack it.
 3. In the unpacked folder, start `bin\asteroids.bat` on Windows, or `bin/asteroids` on Linux and macOS.
 
+Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they enter flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
+
 To choose the size of the window, add it: `bin/asteroids 1024x768`.
 
 ## Build from source
@@ -53,7 +55,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
 
-A run keeps the balance values from `balance.json` that it was started with, also when the file changes.
+A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared.
 
 | Command line | In the window |
 |---|---|

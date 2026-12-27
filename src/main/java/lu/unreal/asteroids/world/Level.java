@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import lu.unreal.omnius.neat.SeededRandom;
 
-/** Decides which asteroids a level starts with. That depends on the rules, the seed and the level's number only. */
+/**
+ * Decides which asteroids a level starts with, and where an armoured one enters later. The start depends on the rules,
+ * the seed and the level's number only.
+ */
 final class Level {
     /** Where the ship starts. */
     static final double START_X = Field.WIDTH / 2;
@@ -49,6 +52,26 @@ final class Level {
             asteroid.moveTo(random.nextDouble() * Field.WIDTH, random.nextDouble() * Field.HEIGHT);
         } while (distanceFromStart(asteroid) < rules.safeDistance + asteroid.outerRadius());
         return asteroid;
+    }
+
+    /**
+     * Creates an armoured asteroid on a random place of the playfield's edge that is far enough from the ship. It
+     * flies straight at the place where the ship is now, the shortest way, which may lead across an edge.
+     */
+    static Asteroid armoured(Rules rules, int level, Ship ship, SeededRandom random) {
+        double nearest = rules.armoured.safeDistance() + Asteroid.ARMOURED_SIZE.largestRadius();
+        double x;
+        double y;
+        Vector toShip;
+        do {
+            // Opposite edges are the same place, so there are only two.
+            double place = random.nextDouble() * (Field.WIDTH + Field.HEIGHT);
+            x = place < Field.WIDTH ? place : 0;
+            y = place < Field.WIDTH ? 0 : place - Field.WIDTH;
+            toShip = new Vector(Field.deltaX(x, ship.x()), Field.deltaY(y, ship.y()));
+        } while (toShip.length() < nearest);
+        Vector velocity = toShip.times(rules.armoured.speed() * speedFactor(rules, level) / toShip.length());
+        return Asteroid.armoured(rules, x, y, velocity.x(), velocity.y(), Asteroid.between(random, -1, 1), random);
     }
 
     private static double distanceFromStart(Asteroid asteroid) {

@@ -67,6 +67,30 @@ class WorldPainterTest {
         assertEquals(held, coloured(holding));
     }
 
+    @Test
+    void armourIsFilledAndGetsThinner() {
+        int intact = brown(0);
+        int damaged = brown(300);
+        int nearlyBroken = brown(599);
+        assertTrue(intact > damaged && damaged > nearlyBroken && nearlyBroken > 500,
+                intact + ", " + damaged + ", " + nearlyBroken);
+        checkContrast("armoured", 410, Worlds.with(0, Worlds.ship(100, 100), Worlds.armoured(640, 450, 599)));
+    }
+
+    /** Counts the pixels in the colours of armour. */
+    private static int brown(int damage) {
+        BufferedImage image = paint(Worlds.with(0, Worlds.ship(100, 100), Worlds.armoured(640, 450, damage)),
+                1280, 900);
+        int count = 0;
+        for (int x = 540; x < 740; x++) {
+            for (int y = 350; y < 550; y++) {
+                Color color = new Color(image.getRGB(x, y));
+                count += color.getRed() > color.getBlue() + 50 ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
     /** Thin lines need at least the contrast that small text needs: 4.5 to 1. */
     @Test
     void everythingStandsOutFromTheBackground() {

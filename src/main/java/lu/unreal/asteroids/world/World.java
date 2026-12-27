@@ -24,6 +24,7 @@ public final class World {
     // Stream 1 belongs to Level.
     private static final long PICKUP_STREAM = 2;
     private static final long SPLIT_STREAM = 3;
+    private static final long ARMOURED_STREAM = 4;
 
     private static final double PICKUP_DISTANCE = 25;
 
@@ -31,6 +32,7 @@ public final class World {
     private final long seed;
     private final SeededRandom pickupRandom;
     private final SeededRandom splitRandom;
+    private final SeededRandom armouredRandom;
     private final List<Asteroid> asteroids;
     private final List<Shot> shots;
     private final List<Pickup> pickups;
@@ -47,6 +49,10 @@ public final class World {
     private boolean gameOver;
     private int extraShips;
     private int level = 1;
+    /** The value of {@link #steps} when the level started. */
+    private long levelStart;
+    /** How many armoured asteroids have entered in this level. */
+    private int armouredEntered;
     private int score;
     private long steps;
     private long shotsFired;
@@ -87,6 +93,7 @@ public final class World {
         pickupsView = Collections.unmodifiableList(this.pickups);
         pickupRandom = SeededRandom.derived(seed, PICKUP_STREAM);
         splitRandom = SeededRandom.derived(seed, SPLIT_STREAM);
+        armouredRandom = SeededRandom.derived(seed, ARMOURED_STREAM);
     }
 
     private static Ship newShip(Rules rules) {
@@ -121,6 +128,17 @@ public final class World {
         }
         if (asteroids.isEmpty()) {
             startNextLevel();
+        } else {
+            letArmouredEnter();
+        }
+    }
+
+    private void letArmouredEnter() {
+        Rules.ArmouredRules armoured = rules.armoured;
+        if (armoured != null && level >= armoured.firstLevel() && armouredEntered < armoured.perLevel()
+                && steps - levelStart >= armoured.firstStep() + armouredEntered * armoured.stepsBetween()) {
+            armouredEntered++;
+            asteroids.add(Level.armoured(rules, level, ship, armouredRandom));
         }
     }
 
@@ -274,6 +292,8 @@ public final class World {
 
     private void startNextLevel() {
         level++;
+        levelStart = steps;
+        armouredEntered = 0;
         shots.clear();
         pickups.clear();
         asteroids.addAll(Level.create(rules, seed, level));

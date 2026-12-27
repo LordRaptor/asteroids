@@ -68,6 +68,9 @@ public final class WorldHash {
             hash = mix(hash, asteroid.cornerX(i));
             hash = mix(hash, asteroid.cornerY(i));
         }
+        if (asteroid.armoured()) { // Not for others, so that games recorded earlier keep their hash.
+            hash = mix(hash, asteroid.hitPointShare());
+        }
         return hash;
     }
 
