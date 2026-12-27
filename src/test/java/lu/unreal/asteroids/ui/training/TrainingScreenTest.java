@@ -450,8 +450,9 @@ class TrainingScreenTest {
         assertEquals(1, training.session.threads());
     }
 
-    /** Plays the real games of a test. */
+    /** Plays 200 real games on a thread with the lowest priority, which hardly runs while other programs are busy. */
     @Test
+    @Timeout(value = 600, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void testingAPlayerLeavesTheTrainingAlone() throws Exception {
         training.history = Records.history(3);
         create(true);
