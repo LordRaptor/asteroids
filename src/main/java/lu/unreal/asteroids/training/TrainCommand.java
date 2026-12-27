@@ -26,17 +26,18 @@ public final class TrainCommand {
               asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N]
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
-                        [--weight-nudge X]
+                        [--weight-nudge X] [--game-minutes N]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
             --minutes sets an end. --start-connections says how many random connections each of the first networks has,
             or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
-            node or connection. --weight-nudge says how far a child's weights move, from 0 to 5. These can only be chosen for a new run.
+            node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
+            --game-minutes is the longest time of a game, from 1 to 60. These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection", "--weight-nudge");
+            "--add-connection", "--weight-nudge", "--game-minutes");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -199,6 +200,7 @@ public final class TrainCommand {
         Optional<Double> addNode = decimal("--add-node", 1);
         Optional<Double> addConnection = decimal("--add-connection", 1);
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
+        Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
         TrainingLimit limit = new TrainingLimit(
                 number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
                 number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
@@ -212,6 +214,7 @@ public final class TrainCommand {
             if (seed.isPresent() && seed.get() != saved.seed()
                     || population.isPresent() && population.get() != saved.population()
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
+                    || gameMinutes.isPresent() && gameMinutes.get() != saved.gameMinutes()
                     || start.isPresent() && start.get() != saved.evolution().startingConnections()
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
@@ -233,6 +236,7 @@ public final class TrainCommand {
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
                     games.orElse((long) RunSettings.DEFAULT_GAMES_PER_PLAYER).intValue(),
+                    gameMinutes.orElse((long) RunSettings.DEFAULT_GAME_MINUTES).intValue(),
                     World.RULES_VERSION, Rules.standard(), evolution, Instant.now()), threads);
             out.println("New run: " + run.folder());
         }
@@ -335,13 +339,18 @@ public final class TrainCommand {
             return FAILED;
         }
         warnAboutRules(settings.rulesVersion() != World.RULES_VERSION);
-        Evaluation evaluation = Evaluation.of(champion.get().best(), settings.rules(), game -> { }, () -> false);
+        Evaluation evaluation = Evaluation.of(champion.get().best(), settings, game -> { }, () -> false);
         out.println("Average of " + Seeds.EVALUATION_GAMES + " games that training has never used");
-        out.println(format("%-24s  %8s  %8s", "", "Score", "Hit rate"));
-        print("Best, from generation " + champion.get().generation(), evaluation.player());
-        print("SpinAndFirePlayer", evaluation.spinAndFire());
-        out.println(evaluation.ratio().isEmpty() ? "Ratio: none, because SpinAndFirePlayer has no points"
-                : format("Ratio: %.2f", evaluation.ratio().getAsDouble()));
+        for (Evaluation.Comparison games : evaluation.comparisons()) {
+            out.println();
+            out.println("Games of at most " + games.minutes() + (games.minutes() == 1 ? " minute" : " minutes")
+                    + (games.isCommon() ? ", to compare players of all runs" : ", as in this run"));
+            out.println(format("%-24s  %8s  %8s", "", "Score", "Hit rate"));
+            print("Best, from generation " + champion.get().generation(), games.player());
+            print("SpinAndFirePlayer", games.spinAndFire());
+            out.println(games.ratio().isEmpty() ? "Ratio: none, because SpinAndFirePlayer has no points"
+                    : format("Ratio: %.2f", games.ratio().getAsDouble()));
+        }
         return DONE;
     }
 
@@ -363,8 +372,8 @@ public final class TrainCommand {
 
     private static String describe(RunSettings settings) {
         return "seed " + settings.seed() + ", population " + settings.population() + ", games per player "
-                + settings.gamesPerPlayer() + ", starting connections "
-                + settings.evolution().startingConnections() + ", new node "
+                + settings.gamesPerPlayer() + ", minutes of a game " + settings.gameMinutes()
+                + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
                 + ", weight nudge " + settings.evolution().weightNudge();
     }

@@ -33,7 +33,6 @@ import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService;
-import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
 
 /** What a training rarely needs: limits, the load on the computer, a test of its players, and where it is stored. */
@@ -46,7 +45,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
 
     /** Plays the games of a test, see {@link Evaluation#of}. */
     interface Tester {
-        Evaluation test(Genome genome, Rules rules, IntConsumer progress, BooleanSupplier cancelled);
+        Evaluation test(Genome genome, RunSettings settings, IntConsumer progress, BooleanSupplier cancelled);
     }
 
     private final Training training;
@@ -109,7 +108,9 @@ final class OptionsPanel extends JPanel implements Scrollable {
         add(heading("Test a player"));
         add(paragraph("Compares a player with a simple script that only spins and fires, in " + Seeds.EVALUATION_GAMES
                 + " games that training never uses. Training can go on meanwhile, and the run stays as it is. Select a"
-                + " generation in the chart or the history to test that one."));
+                + " generation in the chart or the history to test that one. Longer games give more"
+                + " points, so compare players of different trainings by the games of " + Evaluation.COMMON_MINUTES
+                + " minutes."));
         testBest.setName("testBest");
         testSelected.setName("testSelected");
         cancel.setName("cancelTest");
@@ -227,11 +228,12 @@ final class OptionsPanel extends JPanel implements Scrollable {
     private void test(GenerationRecord record) {
         Test started = new Test(record.generation(), new AtomicInteger(), new AtomicBoolean());
         test = started;
-        Rules rules = training.settings().rules();
+        RunSettings settings = training.settings();
         Background.run("testing a player", () -> {
             Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
             try {
-                return Optional.of(tester.test(record.best(), rules, started.finishedGames::set, started.cancelled::get));
+                return Optional.of(tester.test(record.best(), settings,
+                        started.finishedGames::set, started.cancelled::get));
             } catch (CancellationException e) {
                 return Optional.<Evaluation>empty();
             }
@@ -259,11 +261,18 @@ final class OptionsPanel extends JPanel implements Scrollable {
     }
 
     static String describe(int generation, Evaluation evaluation) {
-        String factor = evaluation.ratio().isEmpty() ? "The script has no points, so there is no factor."
-                : String.format(Locale.ENGLISH, "The player has %.2f times the points of the script.",
-                evaluation.ratio().getAsDouble());
-        return "Generation " + Look.number(generation) + ": " + describe(evaluation.player()) + "\nScript: "
-                + describe(evaluation.spinAndFire()) + "\n" + factor;
+        StringBuilder text = new StringBuilder("Generation " + Look.number(generation));
+        for (Evaluation.Comparison games : evaluation.comparisons()) {
+            text.append("\n\nGames of at most ").append(games.minutes())
+                    .append(games.minutes() == 1 ? " minute" : " minutes")
+                    .append(games.isCommon() ? ", to compare players of all runs:" : ", as in this run:")
+                    .append("\nPlayer: ").append(describe(games.player()))
+                    .append("\nScript: ").append(describe(games.spinAndFire())).append("\n")
+                    .append(games.ratio().isEmpty() ? "The script has no points, so there is no factor."
+                            : String.format(Locale.ENGLISH, "The player has %.2f times the points of the script.",
+                                    games.ratio().getAsDouble()));
+        }
+        return text.toString();
     }
 
     private static String describe(Evaluation.Result result) {
@@ -310,6 +319,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nSeed: ").append(settings.seed())
                 .append("\nPlayers per generation: ").append(Look.number(settings.population()))
                 .append("\nGames per player: ").append(settings.gamesPerPlayer())
+                .append("\nLongest game in minutes: ").append(settings.gameMinutes())
                 .append("\nConnections of each first network: ")
                 .append(settings.evolution().startingConnections() == Evolution.ALL_CONNECTIONS ? "all"
                         : settings.evolution().startingConnections())

@@ -66,8 +66,9 @@ public final class RunFolder implements AutoCloseable {
     /**
      * A run gets the oldest format that has all its settings, so that earlier versions of the game refuse what they
      * would ignore. Format 2 has a number of random starting connections, and format 3 also the size of a weight nudge.
+     * Format 4 has the length of the games.
      */
-    private static final int NEWEST_FORMAT = 3;
+    private static final int NEWEST_FORMAT = 4;
     /** Starting connections that are no number, because the number of all can change with the inputs. */
     private static final String ALL = "ALL";
     private static final String NONE = "NONE";
@@ -228,12 +229,15 @@ public final class RunFolder implements AutoCloseable {
             JsonObject json = new JsonObject();
             int connections = settings.evolution().startingConnections();
             String name = connections == Evolution.ALL_CONNECTIONS ? ALL : connections == 0 ? NONE : null;
-            json.addProperty("format", settings.evolution().weightNudge() != Evolution.BEFORE_STORED.weightNudge() ? 3
-                    : name == null ? 2 : 1);
+            int format = format(settings);
+            json.addProperty("format", format);
             json.addProperty("name", settings.name());
             json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
             json.addProperty("population", settings.population());
             json.addProperty("gamesPerPlayer", settings.gamesPerPlayer());
+            if (format >= 4) {
+                json.addProperty("gameMinutes", settings.gameMinutes());
+            }
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
             JsonObject evolution = new JsonObject();
@@ -244,7 +248,7 @@ public final class RunFolder implements AutoCloseable {
             }
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
-            if (json.get("format").getAsInt() >= 3) {
+            if (format >= 3) {
                 evolution.addProperty("weightNudge", settings.evolution().weightNudge());
             }
             json.add("evolution", evolution);
@@ -258,6 +262,18 @@ public final class RunFolder implements AutoCloseable {
             closeAfter(e, lock);
             throw e;
         }
+    }
+
+    private static int format(RunSettings settings) {
+        Evolution evolution = settings.evolution();
+        int connections = evolution.startingConnections();
+        if (settings.gameMinutes() != RunSettings.GAME_MINUTES_BEFORE_STORED) {
+            return 4;
+        }
+        if (evolution.weightNudge() != Evolution.BEFORE_STORED.weightNudge()) {
+            return 3;
+        }
+        return connections == Evolution.ALL_CONNECTIONS || connections == 0 ? 1 : 2;
     }
 
     /** Makes a name that is allowed for a folder on Windows and Linux. */
@@ -354,6 +370,7 @@ public final class RunFolder implements AutoCloseable {
             if (format <= NEWEST_FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
+                        readGameMinutes(json, format),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
                         readEvolution(json, format),
                         Instant.parse(json.get("created").getAsString()));
@@ -362,6 +379,16 @@ public final class RunFolder implements AutoCloseable {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
         throw new RunVersionException(file + " was written by a newer version of the game: format " + format, null);
+    }
+
+    private static int readGameMinutes(JsonObject run, int format) {
+        if (format >= 4) {
+            return wholeNumber(run, "gameMinutes");
+        }
+        if (run.has("gameMinutes")) {
+            throw new IllegalArgumentException("gameMinutes needs format 4");
+        }
+        return RunSettings.GAME_MINUTES_BEFORE_STORED;
     }
 
     /** Runs of format 1 have the names of all or no connections, or no evolution at all if they are older than it. */

@@ -123,7 +123,7 @@ The owner gave full freedom to rewrite the game as long as it stays playable. Cl
 - Each player controls its own world. All players of a generation play the same 5 seeds, derived from the run's seed,
   the generation number and the game number. The next generation gets new ones.
 - Training games give the player one ship, and end after 3 minutes of game time or after 20 seconds without hitting an
-  asteroid. **(call)**
+  asteroid. **(call)** The 3 minutes are only the default since longer games can be chosen for a run.
 - Fitness is the average over the games of the points scored plus one point per second survived. **(call)**
 - Players sense only what a human could see: asteroids by direction, distance and closing speed, their own motion,
   shield, weapon readiness and pickups. Directions are relative to the ship and take the screen edges into account. The

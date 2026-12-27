@@ -52,6 +52,7 @@ public final class NewTrainingPanel extends Form {
     private final Field addNode;
     private final Field addConnection;
     private final Field weightNudge;
+    private final Field gameMinutes;
     private final JButton start = Look.button("Start training", this::create);
     private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
@@ -77,6 +78,9 @@ public final class NewTrainingPanel extends Form {
                 String.valueOf(Evolution.DEFAULT.addConnection()));
         weightNudge = new Field(advanced, "weightNudge", "How far a child's weights move (0 to 5)",
                 String.valueOf(Evolution.DEFAULT.weightNudge()));
+        gameMinutes = new Field(advanced, "gameMinutes",
+                "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
+                String.valueOf(RunSettings.DEFAULT_GAME_MINUTES));
         showAdvanced(false);
         JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         toggle.setOpaque(false);
@@ -260,15 +264,16 @@ public final class NewTrainingPanel extends Form {
     }
 
     private static RunSettings settings(String name, long seed, int population, int games,
-                                        Evolution evolution) {
-        return new RunSettings(name, seed, population, games, World.RULES_VERSION, Rules.standard(), evolution,
-                Instant.now());
+                                        int gameMinutes, Evolution evolution) {
+        return new RunSettings(name, seed, population, games, gameMinutes, World.RULES_VERSION, Rules.standard(),
+                evolution, Instant.now());
     }
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */
     boolean check() {
         int players = RunSettings.DEFAULT_POPULATION;
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
+        int length = RunSettings.DEFAULT_GAME_MINUTES;
         Evolution usual = Evolution.DEFAULT;
         boolean startIsRight = startConnections.check(() -> startConnections.checkCount(
                 count -> new Evolution(count, usual.addNode(), 1, usual.weightNudge())));
@@ -278,15 +283,18 @@ public final class NewTrainingPanel extends Form {
                 & addConnection.check(
                         () -> new Evolution(connections, usual.addNode(), addConnection.decimal(), usual.weightNudge()))
                 & weightNudge.check(() -> new Evolution(connections, usual.addNode(), 1, weightNudge.decimal()));
-        if (!growthIsRight) {
+        boolean advancedIsRight = growthIsRight & gameMinutes.check(
+                () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, usual)));
+        if (!advancedIsRight) {
             showAdvanced(true); // Otherwise nobody would see what is wrong.
         }
         // No short circuit: every field shows its own error.
-        boolean right = growthIsRight & name.check(() -> settings(name.text(), 0, players, plays, usual))
+        boolean right = advancedIsRight & name.check(() -> settings(name.text(), 0, players, plays, length, usual))
                 & seed.check(seed::seed)
-                & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, usual)))
-                & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, usual)));
-        Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge)
+                & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, length, usual)))
+                & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, length, usual)));
+        Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
+                        gameMinutes)
                 .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
@@ -297,6 +305,7 @@ public final class NewTrainingPanel extends Form {
             return;
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
+                gameMinutes.count(),
                 new Evolution(startConnections.count(), addNode.decimal(), addConnection.decimal(),
                         weightNudge.decimal()));
         boolean proposed = settings.name().equals(proposedName);
@@ -325,7 +334,7 @@ public final class NewTrainingPanel extends Form {
             throw new NameTakenException();
         }
         RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
-                settings.gamesPerPlayer(), settings.evolution());
+                settings.gamesPerPlayer(), settings.gameMinutes(), settings.evolution());
         return TrainingRun.create(root, named, threads);
     }
 
@@ -333,7 +342,7 @@ public final class NewTrainingPanel extends Form {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
         for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
-                weightNudge)) {
+                weightNudge, gameMinutes)) {
             field.input.setEnabled(!busy);
         }
     }

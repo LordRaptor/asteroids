@@ -17,10 +17,10 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Senses;
+import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingGame;
 import lu.unreal.asteroids.ui.StepClock;
 import lu.unreal.asteroids.ui.WorldPainter;
-import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.viewer.GenomeView;
 
 /**
@@ -37,7 +37,7 @@ public final class ReplayPanel extends JPanel {
     private static final Color SHADE = new Color(0, 0, 0, 150);
 
     private final ReplayChoice choice;
-    private final Rules rules;
+    private final RunSettings settings;
     private final GenomeView networkView;
     private final LongSupplier workClock;
     private final WorldPainter painter = new WorldPainter();
@@ -62,19 +62,19 @@ public final class ReplayPanel extends JPanel {
     /**
      * Creates a panel that shows the current choice.
      *
-     * @param rules the rules of the run, which can differ from those of a normal game
+     * @param settings those of the run, whose rules can differ from those of a normal game
      * @param networkView shows the network of the player
      */
-    public ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView) {
-        this(choice, rules, networkView, System::nanoTime);
+    public ReplayPanel(ReplayChoice choice, RunSettings settings, GenomeView networkView) {
+        this(choice, settings, networkView, System::nanoTime);
     }
 
     /** @param workClock measures how long the steps of a tick take */
-    ReplayPanel(ReplayChoice choice, Rules rules, GenomeView networkView, LongSupplier workClock) {
+    ReplayPanel(ReplayChoice choice, RunSettings settings, GenomeView networkView, LongSupplier workClock) {
         super(new BorderLayout());
         this.workClock = workClock;
         this.choice = choice;
-        this.rules = rules;
+        this.settings = settings;
         this.networkView = networkView;
         title.setName("title");
         subtitle.setName("subtitle");
@@ -142,7 +142,7 @@ public final class ReplayPanel extends JPanel {
 
     /** The only place where replays start, so that they all use the rules and limits of the training. */
     private TrainingGame newGame(Replay replay, BrainPlayer player) {
-        return new TrainingGame(replay.seed(), rules, player);
+        return new TrainingGame(replay.seed(), settings.rules(), player, settings.maxSteps());
     }
 
     /** The running game. */
@@ -203,7 +203,7 @@ public final class ReplayPanel extends JPanel {
         if (game.world().gameOver()) {
             return "Ship destroyed";
         }
-        return game.world().steps() >= TrainingGame.MAX_STEPS ? "Time is up" : "Stopped: too long without a hit";
+        return game.outOfTime() ? "Time is up" : "Stopped: too long without a hit";
     }
 
     @Override

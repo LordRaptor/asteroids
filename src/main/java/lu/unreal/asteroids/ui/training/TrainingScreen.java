@@ -118,7 +118,7 @@ public final class TrainingScreen extends JPanel {
         choice = new ReplayChoice(training.settings().seed(), records);
         network.setBackground(Look.BACKGROUND);
         network.setForeground(Look.TEXT);
-        replay = new ReplayPanel(choice, training.settings().rules(), network);
+        replay = new ReplayPanel(choice, training.settings(), network);
         options = new OptionsPanel(training, session::setThreads, Evaluation::of);
         optionsView = Look.scrollable(options);
         // The width must not depend on the height of the text, which depends on the width.

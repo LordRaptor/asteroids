@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import lu.unreal.asteroids.player.Player;
@@ -17,22 +18,25 @@ import org.junit.jupiter.api.Test;
 
 class TrainingGameTest {
     private static final Player IDLE = world -> Controls.IDLE;
+    private static final int STEPS = settings(3).maxSteps();
 
     @Test
-    void gamesLastAtMostThreeMinutes() {
+    void gamesLastAtMostAsLongAsTheSettingsSay() {
         // The ship cannot be lost, and there is always something to hit.
         Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600", "asteroids.large.hitPoints = 1000000");
-        TrainingGame game = new TrainingGame(1, rules, new SpinAndFirePlayer());
+        TrainingGame game = new TrainingGame(1, rules, new SpinAndFirePlayer(), settings(4).maxSteps());
         finish(game);
         assertFalse(game.world().gameOver());
-        assertEquals(180, game.world().seconds(), 1e-6);
+        assertTrue(game.outOfTime());
+        assertEquals(240, game.world().seconds(), 1e-6);
     }
 
     @Test
     void gamesEndTwentySecondsAfterTheLastHit() {
         Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600");
-        TrainingGame game = new TrainingGame(1, rules, IDLE);
+        TrainingGame game = new TrainingGame(1, rules, IDLE, STEPS);
         finish(game);
+        assertFalse(game.outOfTime());
         assertEquals(20, game.world().seconds(), 1e-6);
     }
 
@@ -40,7 +44,7 @@ class TrainingGameTest {
     void idlePlayerEndsAtTheLimitWithoutHits() {
         int full = 0;
         for (long seed = 0; seed < 20; seed++) {
-            TrainingGame game = new TrainingGame(seed, Worlds.RULES, IDLE);
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, IDLE, STEPS);
             finish(game);
             assertTrue(game.world().steps() <= TrainingGame.MAX_STEPS_WITHOUT_HIT);
             if (!game.world().gameOver()) {
@@ -79,7 +83,7 @@ class TrainingGameTest {
 
     @Test
     void thePlayerHasOneShip() {
-        assertEquals(0, new TrainingGame(1, Worlds.RULES, IDLE).world().extraShips());
+        assertEquals(0, new TrainingGame(1, Worlds.RULES, IDLE, STEPS).world().extraShips());
     }
 
     @Test
@@ -89,13 +93,13 @@ class TrainingGameTest {
 
     @Test
     void resultDescribesTheGame() {
-        TrainingGame game = new TrainingGame(3, Worlds.RULES, new SpinAndFirePlayer());
+        TrainingGame game = new TrainingGame(3, Worlds.RULES, new SpinAndFirePlayer(), STEPS);
         finish(game);
         World world = game.world();
         assertTrue(world.shotsHit() > 0);
         GameResult expected = new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit());
         assertEquals(expected, game.result());
-        assertEquals(expected, TrainingGame.play(3, Worlds.RULES, new SpinAndFirePlayer(), () -> false));
+        assertEquals(expected, TrainingGame.play(3, Worlds.RULES, new SpinAndFirePlayer(), STEPS, () -> false));
     }
 
     @Test
@@ -111,7 +115,7 @@ class TrainingGameTest {
             public void reset() {
                 resets.incrementAndGet();
             }
-        });
+        }, STEPS);
         assertEquals(1, resets.get());
     }
 
@@ -122,11 +126,30 @@ class TrainingGameTest {
             decisions.incrementAndGet();
             return Controls.IDLE;
         };
-        assertThrows(CancellationException.class, () -> TrainingGame.play(1, Worlds.RULES, counting, () -> true));
+        assertThrows(CancellationException.class, () -> TrainingGame.play(1, Worlds.RULES, counting, STEPS, () -> true));
         assertEquals(0, decisions.get());
         assertThrows(CancellationException.class,
-                () -> TrainingGame.play(1, Worlds.RULES, counting, () -> decisions.get() > 0));
+                () -> TrainingGame.play(1, Worlds.RULES, counting, STEPS, () -> decisions.get() > 0));
         assertTrue(decisions.get() <= 600);
+    }
+
+    @Test
+    void resultsOnTheWayAreThoseOfShorterGames() {
+        int later = 0;
+        for (long seed = 0; seed < 20; seed++) {
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), STEPS);
+            for (int steps : new int[] {900, 1800, STEPS}) {
+                GameResult shorter = TrainingGame.play(seed, Worlds.RULES, new SpinAndFirePlayer(), steps, () -> false);
+                assertEquals(shorter, game.playUntil(steps, () -> false));
+            }
+            later += game.world().steps() > 1800 ? 1 : 0;
+        }
+        assertTrue(later > 0, "no game was long enough");
+    }
+
+    private static RunSettings settings(int gameMinutes) {
+        return new RunSettings("run", 1, 10, 1, gameMinutes, World.RULES_VERSION, Worlds.RULES, Evolution.DEFAULT,
+                Instant.EPOCH);
     }
 
     private static void finish(TrainingGame game) {

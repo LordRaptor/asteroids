@@ -168,8 +168,11 @@ class TrainingRunTest {
     @Test
     void scoresAreTheAveragesOfTheGamesOfTheBest() throws IOException {
         // Rules that differ from the standard ones, to see that the run uses its own.
-        Rules rules = Worlds.rulesWith("asteroids.large.points = 7777", "weapons.basic.cooldownSeconds = 0.1");
-        RunSettings settings = new RunSettings("full", 11, 10, 2, World.RULES_VERSION, rules, Instant.now());
+        Rules rules = Worlds.rulesWith("asteroids.large.points = 7777", "weapons.basic.cooldownSeconds = 0.1",
+                "ship.startShieldSeconds = 3600");
+        RunSettings settings = new RunSettings("full", 11, 10, 2, 1, World.RULES_VERSION, rules, Evolution.DEFAULT,
+                Instant.now());
+        int steps = 60 * 60;
         try (TrainingRun run = TrainingRun.create(root, settings, 4)) {
             run.trainGeneration(NEVER);
         }
@@ -179,17 +182,19 @@ class TrainingRunTest {
             assertFalse(run.rulesChanged());
             GenerationRecord record = run.trainGeneration(NEVER);
             BrainPlayer player = new BrainPlayer(record.best());
-            GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), rules, player, NEVER);
-            GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), rules, player, NEVER);
+            GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), rules, player, steps, NEVER);
+            GameResult second = TrainingGame.play(Seeds.training(11, 1, 1), rules, player, steps, NEVER);
+            assertEquals(60, Math.max(first.seconds(), second.seconds()), 1e-6, "no game reached the limit");
             assertEquals((first.fitness() + second.fitness()) / 2, record.bestFitness());
             assertTrue(record.averageFitness() <= record.bestFitness());
             double points = 0;
             for (int game = 0; game < Seeds.TEST_GAMES; game++) {
-                points += TrainingGame.play(Seeds.test(game), rules, player, NEVER).score();
+                points += TrainingGame.play(Seeds.test(game), rules, player, steps, NEVER).score();
             }
             assertEquals(points / Seeds.TEST_GAMES, record.testScore());
             // A replay repeats the first training game.
-            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), rules, new BrainPlayer(record.best()), NEVER));
+            assertEquals(first, TrainingGame.play(Seeds.training(11, 1, 0), rules, new BrainPlayer(record.best()),
+                    steps, NEVER));
         }
     }
 
