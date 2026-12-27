@@ -41,7 +41,7 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
-                       [--rising-levels on|off]
+                       [--rising-levels on|off] [--inputs basic|danger]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -55,11 +55,18 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 `--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
 
-`--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` (or 87) connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
+`--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
 
 With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. After each generation, its best player plays 10 more games from the highest start level, which count for nothing else. If it masters at least 5 of them, the highest start level rises by one. It masters a game if it clears the first level of the game or survives until the time limit; a game that ends after 20 seconds without a hit does not count. The training games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
+
+`--inputs` says what the networks of a new run sense. A run keeps its inputs, because its networks would not understand others:
+
+| Inputs | What the networks sense |
+|---|---|
+| `basic` (usual) | 28 values: the nearest asteroids all around, the ship itself and the nearest pickup |
+| `danger` | The same, and where the next collision comes from and how soon |
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it. The same is true if a version stores runs in another format.
 
@@ -71,6 +78,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with an existing name | *Continue training* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
 | `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels` | *New training*, *Advanced* |
+| `--inputs` | *New training*, *Advanced*, *What the networks sense* |
 | `--generations`, `--minutes` | *Options*, *Pause by itself* |
 | `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |
 | `--evaluate` | *Options*, *Test a player*; also for any generation |

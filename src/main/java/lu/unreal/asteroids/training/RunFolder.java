@@ -349,7 +349,7 @@ public final class RunFolder implements AutoCloseable {
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
                         wholeNumber(json, "gameMinutes"), readRisingStartLevels(json),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
-                        readEvolution(json), Instant.parse(json.get("created").getAsString()));
+                        readEvolution(json, file), Instant.parse(json.get("created").getAsString()));
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
@@ -367,21 +367,25 @@ public final class RunFolder implements AutoCloseable {
                 + (value == null ? "it is missing" : value));
     }
 
-    private static Evolution readEvolution(JsonObject run) {
+    private static Evolution readEvolution(JsonObject run, Path file) throws RunVersionException {
         if (!(run.get("evolution") instanceof JsonObject evolution)) {
             throw new IllegalArgumentException("evolution is missing or no object");
         }
-        return new Evolution(readInputs(evolution), wholeNumber(evolution, "startingConnections"),
+        return new Evolution(readInputs(evolution, file), wholeNumber(evolution, "startingConnections"),
                 number(evolution, "addNode").doubleValue(), number(evolution, "addConnection").doubleValue(),
                 number(evolution, "weightNudge").doubleValue());
     }
 
-    private static InputSet readInputs(JsonObject evolution) {
+    private static InputSet readInputs(JsonObject evolution, Path file) throws RunVersionException {
         JsonElement name = evolution.get("inputs");
         for (InputSet set : InputSet.values()) {
             if (new JsonPrimitive(set.name()).equals(name)) {
                 return set;
             }
+        }
+        if (name instanceof JsonPrimitive primitive && primitive.isString()) {
+            throw new RunVersionException("This version of the game doesn't know the inputs " + name + " in " + file
+                    + ". The run can only be continued with a version that does", null);
         }
         throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
                 + (name == null ? "it is missing" : name));

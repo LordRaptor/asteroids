@@ -140,10 +140,13 @@ class RunFolderTest {
         }
         String inputs = "\"inputs\":\"DANGER\",";
         assertRefused(file, good.replace(inputs, ""), "inputs must be one of [BASIC, DANGER]: it is missing");
-        for (String wrong : List.of("\"danger\"", "31", "null", "[\"DANGER\"]")) {
+        for (String wrong : List.of("31", "null", "[\"DANGER\"]")) {
             assertRefused(file, good.replace(inputs, "\"inputs\":" + wrong + ","),
                     "inputs must be one of [BASIC, DANGER]: " + wrong);
         }
+        Files.writeString(file, good.replace(inputs, "\"inputs\":\"RADAR\","));
+        String unknown = assertThrows(RunVersionException.class, () -> RunFolder.open(file.getParent())).getMessage();
+        assertTrue(unknown.contains("doesn't know the inputs \"RADAR\""), unknown);
         String rising = "\"risingStartLevels\":true,";
         assertRefused(file, good.replace(rising, ""), "risingStartLevels must be true or false: it is missing");
         for (String wrong : List.of("\"true\"", "1", "null")) {

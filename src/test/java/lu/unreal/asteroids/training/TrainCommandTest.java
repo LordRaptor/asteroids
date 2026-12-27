@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -19,6 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import lu.unreal.asteroids.Asteroids;
 import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -77,6 +79,28 @@ class TrainCommandTest {
         assertEquals(0, train("run", "--generations", "1"), err);
         assertEquals(0, train("run", "--generations", "1", growth[0], growth[1], growth[2], growth[3], growth[4],
                 growth[5], growth[6], growth[7]), err);
+    }
+
+    @Test
+    void theInputsOfANewRunCanBeChosen() throws IOException {
+        String[] shape = {"--population", "10", "--games", "1", "--generations", "1", "--start-connections", "all"};
+        for (InputSet set : InputSet.values()) {
+            String[] arguments = Arrays.copyOf(shape, shape.length + 2);
+            arguments[shape.length] = "--inputs";
+            arguments[shape.length + 1] = set.label();
+            assertEquals(0, train(set.label(), arguments), err);
+            assertTrue(out.contains("inputs " + set.label() + ","), out);
+            try (RunFolder run = RunFolder.open(root.resolve(set.label()))) {
+                assertEquals(set, run.settings().evolution().inputs());
+                assertEquals(3 * (set.count() + 1), run.history().getFirst().best().connections().size());
+            }
+        }
+        assertEquals(0, train("danger", "--generations", "1", "--start-connections", "96"), err);
+        assertEquals(0, train("danger", "--generations", "1", "--inputs", "danger"), err);
+        assertEquals(2, train("danger", "--generations", "1", "--inputs", "basic"));
+        assertTrue(err.contains("inputs danger,"), err);
+        assertEquals(2, train("danger", "--generations", "1", "--start-connections", "97"));
+        assertEquals(0, train("danger", "--generations", "1"), "the run was closed: " + err);
     }
 
     @Test
@@ -154,6 +178,9 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--game-minutes", "2.5");
         assertUsage("--train", "x", "--rising-levels", "yes");
         assertUsage("--train", "x", "--rising-levels", "on", "--games", "1");
+        assertUsage("--train", "x", "--inputs", "DANGER");
+        assertUsage("--train", "x", "--inputs", "basic", "--start-connections", "88");
+        assertUsage("--evaluate", "x", "--inputs", "danger");
         assertUsage("--evaluate", "x", "--rising-levels", "on");
         assertUsage("--evaluate", "x", "--game-minutes", "10");
         assertUsage("--evaluate", "x", "--add-node", "0.1");

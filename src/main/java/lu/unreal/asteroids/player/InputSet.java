@@ -2,6 +2,7 @@ package lu.unreal.asteroids.player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * What a network senses, see {@link Senses}. A run keeps its set, because its networks would not understand another
@@ -9,21 +10,33 @@ import java.util.List;
  */
 public enum InputSet {
     /** The nearest asteroid in every direction and in all, the ship itself and the nearest pickup. */
-    BASIC(28),
+    BASIC(28, "the nearest asteroids, the ship itself and the nearest pickup"),
     /** The basic ones, and the asteroid that will hit the ship soonest if neither changes its course. */
-    DANGER(31);
+    DANGER(31, "as basic, and where the next collision comes from and how soon");
 
     private static final List<String> ALL_LABELS = allLabels();
 
     private final int count;
+    private final String description;
 
-    InputSet(int count) {
+    InputSet(int count, String description) {
         this.count = count;
+        this.description = description;
     }
 
     /** The number of inputs. */
     public int count() {
         return count;
+    }
+
+    /** What the set is called on the command line and in the window. */
+    public String label() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Tells people what a network senses. */
+    public String description() {
+        return description;
     }
 
     /** What the inputs are called, in their order. */

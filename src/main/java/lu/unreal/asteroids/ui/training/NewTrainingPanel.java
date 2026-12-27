@@ -14,18 +14,23 @@ import java.math.BigInteger;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JRadioButton;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
@@ -49,6 +54,8 @@ public final class NewTrainingPanel extends Form {
             String.valueOf(RunSettings.DEFAULT_GAMES_PER_PLAYER));
     private final JPanel advanced = new JPanel(new GridBagLayout());
     private final JButton showAdvanced = Look.button("Advanced", () -> showAdvanced(!advanced.isVisible()));
+    private final Map<InputSet, JRadioButton> inputChoices = new EnumMap<>(InputSet.class);
+    private InputSet inputs = Evolution.DEFAULT.inputs();
     private final Field startConnections;
     private final Field addNode;
     private final Field addConnection;
@@ -72,9 +79,8 @@ public final class NewTrainingPanel extends Form {
         this.created = created;
         fields.setOpaque(false);
         advanced.setOpaque(false);
-        startConnections = new Field(advanced, "startConnections",
-                "Connections of each first network (" + Evolution.allConnections(Evolution.DEFAULT.inputs())
-                        + ": all, fewer: random ones)",
+        addInputChoices();
+        startConnections = new Field(advanced, "startConnections", startConnectionsLabel(),
                 String.valueOf(Evolution.DEFAULT.startingConnections()));
         addNode = new Field(advanced, "addNode", "Probability of a new node",
                 String.valueOf(Evolution.DEFAULT.addNode()));
@@ -112,6 +118,38 @@ public final class NewTrainingPanel extends Form {
         top.add(all, BorderLayout.NORTH);
         fill(Look.scrollable(top), List.of(start, folder, backButton()));
         useFolder();
+    }
+
+    private void addInputChoices() {
+        advanced.add(Look.label("What the networks sense", Font.PLAIN, 14, Look.MUTED), below());
+        ButtonGroup group = new ButtonGroup();
+        for (InputSet set : InputSet.values()) {
+            JRadioButton choice = Look.radioButton("inputs " + set.label(), set.label() + ": " + set.description());
+            choice.setSelected(set == inputs);
+            choice.addActionListener(_ -> choose(set));
+            group.add(choice);
+            inputChoices.put(set, choice);
+            GridBagConstraints at = below();
+            at.insets = new Insets(0, 0, set.ordinal() == InputSet.values().length - 1 ? 10 : 3, 0);
+            advanced.add(choice, at);
+        }
+    }
+
+    private void choose(InputSet set) {
+        // Whoever wanted all connections still does.
+        boolean all = startConnections.text().equals(String.valueOf(Evolution.allConnections(inputs)));
+        inputs = set;
+        startConnections.title.setText(startConnectionsLabel());
+        if (all) {
+            startConnections.input.setText(String.valueOf(Evolution.allConnections(inputs)));
+        }
+        if (startConnections.isWrong()) {
+            checkStartConnections(); // It may be right now.
+        }
+    }
+
+    private String startConnectionsLabel() {
+        return "Connections of each first network (" + Evolution.allConnections(inputs) + ": all, fewer: random ones)";
     }
 
     private void showAdvanced(boolean visible) {
@@ -185,6 +223,7 @@ public final class NewTrainingPanel extends Form {
     private final class Field {
         private final JPanel parent;
         private final JPanel above = new JPanel(new BorderLayout(12, 0));
+        final JLabel title;
         final JTextField input;
         final JLabel error = Look.label(" ", Font.PLAIN, 13, Look.ERROR);
 
@@ -195,7 +234,7 @@ public final class NewTrainingPanel extends Form {
             input.addActionListener(_ -> create());
             error.setName(id + "Error");
             GridBagConstraints at = below();
-            JLabel title = Look.label(label, Font.PLAIN, 14, Look.MUTED);
+            title = Look.label(label, Font.PLAIN, 14, Look.MUTED);
             title.setLabelFor(input);
             above.setOpaque(false);
             above.add(title, BorderLayout.WEST);
@@ -285,16 +324,15 @@ public final class NewTrainingPanel extends Form {
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
         int length = RunSettings.DEFAULT_GAME_MINUTES;
         Evolution usual = Evolution.DEFAULT;
-        boolean startIsRight = startConnections.check(() -> startConnections.checkCount(
-                count -> new Evolution(usual.inputs(), count, usual.addNode(), 1, usual.weightNudge())));
-        int connections = startIsRight ? startConnections.count() : Evolution.allConnections(usual.inputs());
+        boolean startIsRight = checkStartConnections();
+        int connections = startIsRight ? startConnections.count() : Evolution.allConnections(inputs);
         boolean growthIsRight = startIsRight
-                & addNode.check(() -> new Evolution(usual.inputs(), connections, addNode.decimal(), 1,
+                & addNode.check(() -> new Evolution(inputs, connections, addNode.decimal(), 1,
                         usual.weightNudge()))
                 & addConnection.check(
-                        () -> new Evolution(usual.inputs(), connections, usual.addNode(), addConnection.decimal(),
+                        () -> new Evolution(inputs, connections, usual.addNode(), addConnection.decimal(),
                                 usual.weightNudge()))
-                & weightNudge.check(() -> new Evolution(usual.inputs(), connections, usual.addNode(), 1,
+                & weightNudge.check(() -> new Evolution(inputs, connections, usual.addNode(), 1,
                         weightNudge.decimal()));
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
                 () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, false, usual)));
@@ -315,6 +353,12 @@ public final class NewTrainingPanel extends Form {
         return right;
     }
 
+    private boolean checkStartConnections() {
+        Evolution usual = Evolution.DEFAULT;
+        return startConnections.check(() -> startConnections.checkCount(
+                count -> new Evolution(inputs, count, usual.addNode(), 1, usual.weightNudge())));
+    }
+
     private boolean checkGames() {
         return games.check(() -> games.checkCount(count -> settings("run", 0, RunSettings.DEFAULT_POPULATION, count,
                 RunSettings.DEFAULT_GAME_MINUTES, risingLevels.isSelected(), Evolution.DEFAULT)));
@@ -326,7 +370,7 @@ public final class NewTrainingPanel extends Form {
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
                 gameMinutes.count(), risingLevels.isSelected(),
-                new Evolution(Evolution.DEFAULT.inputs(), startConnections.count(), addNode.decimal(),
+                new Evolution(inputs, startConnections.count(), addNode.decimal(),
                         addConnection.decimal(), weightNudge.decimal()));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
@@ -367,6 +411,7 @@ public final class NewTrainingPanel extends Form {
             field.input.setEnabled(!busy);
         }
         risingLevels.setEnabled(!busy);
+        inputChoices.values().forEach(choice -> choice.setEnabled(!busy));
     }
 
     @Override
