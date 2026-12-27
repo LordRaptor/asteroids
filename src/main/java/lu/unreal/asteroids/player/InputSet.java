@@ -11,7 +11,7 @@ import java.util.Locale;
 public enum InputSet {
     /** The nearest asteroid in every direction and in all, the ship itself and the nearest pickup. */
     BASIC(28, "the nearest asteroids, the ship itself and the nearest pickup"),
-    /** The basic ones, and the asteroid that will hit the ship soonest if neither changes its course. */
+    /** The basic ones, and the asteroid that will hit the ship soonest if neither changes its course or speed. */
     DANGER(31, "as basic, and where the next collision comes from and how soon");
 
     private static final List<String> ALL_LABELS = allLabels();

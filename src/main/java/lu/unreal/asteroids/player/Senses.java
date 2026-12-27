@@ -205,6 +205,9 @@ public final class Senses {
      * Finds the asteroid that hits the ship soonest if both keep their course, with circles around both. "Soon" is 1
      * at the impact and falls evenly to 0 at {@link #DANGER_SECONDS} before it. The direction is multiplied by it. So
      * all three inputs are 0 without a danger, and grow from there without a jump when one comes up.
+     * <p>
+     * This is only an approximation if the ship slows down by itself, as the rules may say: a drifting ship falls short
+     * of the place where this expects it. It stays like this, because stored players depend on it.
      */
     private static void readDanger(List<Asteroid> asteroids, Ship ship, double sin, double cos, double[] inputs) {
         double soonest = DANGER_SECONDS;
