@@ -31,9 +31,9 @@ final class NeatDefaults {
                 .addNodeProbability(run.evolution().addNode())
                 .addConnectionProbability(run.evolution().addConnection())
                 .removeConnectionProbability(0.02)
-                // With the larger defaults of Omnius, most children play much worse than their parents, and training
-                // stalls after about 35 generations. See docs/benchmarks/training.md.
-                .weightNudge(0.3)
+                .weightNudge(run.evolution().weightNudge())
+                // With the larger default of Omnius, most children play much worse than their parents. See
+                // docs/benchmarks/training.md.
                 .replaceWeightProbability(0.02)
                 .compatibilityThreshold(1.5)
                 .build();

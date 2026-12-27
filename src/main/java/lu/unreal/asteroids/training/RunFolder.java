@@ -63,8 +63,11 @@ public final class RunFolder implements AutoCloseable {
     private static final String LOCK = "run.lock";
     private static final String TEMPORARY = ".tmp";
 
-    /** Runs of format 2 start with a number of random connections, which earlier versions of the game don't know. */
-    private static final int NEWEST_FORMAT = 2;
+    /**
+     * A run gets the oldest format that has all its settings, so that earlier versions of the game refuse what they
+     * would ignore. Format 2 has a number of random starting connections, and format 3 also the size of a weight nudge.
+     */
+    private static final int NEWEST_FORMAT = 3;
     /** Starting connections that are no number, because the number of all can change with the inputs. */
     private static final String ALL = "ALL";
     private static final String NONE = "NONE";
@@ -225,7 +228,8 @@ public final class RunFolder implements AutoCloseable {
             JsonObject json = new JsonObject();
             int connections = settings.evolution().startingConnections();
             String name = connections == Evolution.ALL_CONNECTIONS ? ALL : connections == 0 ? NONE : null;
-            json.addProperty("format", name == null ? NEWEST_FORMAT : 1);
+            json.addProperty("format", settings.evolution().weightNudge() != Evolution.BEFORE_STORED.weightNudge() ? 3
+                    : name == null ? 2 : 1);
             json.addProperty("name", settings.name());
             json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
             json.addProperty("population", settings.population());
@@ -240,6 +244,9 @@ public final class RunFolder implements AutoCloseable {
             }
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
+            if (json.get("format").getAsInt() >= 3) {
+                evolution.addProperty("weightNudge", settings.evolution().weightNudge());
+            }
             json.add("evolution", evolution);
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
@@ -365,9 +372,12 @@ public final class RunFolder implements AutoCloseable {
         if (!(run.get("evolution") instanceof JsonObject evolution)) {
             throw new IllegalArgumentException("evolution is missing or no object");
         }
-        int connections = format == 1 ? namedConnections(evolution) : wholeNumber(evolution, "startingConnections");
+        boolean named = format == 1 || format >= 3
+                && evolution.get("startingConnections") instanceof JsonPrimitive start && start.isString();
+        int connections = named ? namedConnections(evolution) : wholeNumber(evolution, "startingConnections");
         return new Evolution(connections, number(evolution, "addNode").doubleValue(),
-                number(evolution, "addConnection").doubleValue());
+                number(evolution, "addConnection").doubleValue(), format < 3 ? Evolution.BEFORE_STORED.weightNudge()
+                        : number(evolution, "weightNudge").doubleValue());
     }
 
     private static int namedConnections(JsonObject evolution) {
@@ -378,7 +388,8 @@ public final class RunFolder implements AutoCloseable {
         if (new JsonPrimitive(NONE).equals(name)) {
             return 0;
         }
-        throw new IllegalArgumentException("startingConnections must be " + ALL + " or " + NONE + " in format 1: "
+        throw new IllegalArgumentException("startingConnections must be " + ALL + " or " + NONE
+                + ", or a number from format 2 on: "
                 + (name == null ? "it is missing" : name));
     }
 
