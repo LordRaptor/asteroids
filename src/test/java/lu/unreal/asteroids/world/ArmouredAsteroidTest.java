@@ -81,14 +81,22 @@ class ArmouredAsteroidTest {
                 "asteroids.armoured.hitPoints = 1");
         World world = new World(1, 0, rules);
         int[] entered = new int[4];
+        long levelStart = 0;
+        long firstEntry = 0;
         while (world.level() < 4) {
             int level = world.level();
             int before = armoured(world).size();
             world.step(Controls.of(Turn.RIGHT, false, true));
-            if (world.level() == level && armoured(world).size() > before) {
+            if (world.level() != level) {
+                levelStart = world.steps();
+            } else if (armoured(world).size() > before) {
                 entered[level]++;
+                if (level == 2 && entered[level] == 1) {
+                    firstEntry = world.steps() - levelStart;
+                }
             }
         }
+        assertEquals(60, firstEntry, "steps from the start of level 2 to its first one");
         assertEquals(List.of(0, 2, 2), List.of(entered[1], entered[2], entered[3]));
     }
 
