@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 class ReplayPanelTest {
     /** Not the standard ones, because a replay must use those of its run. */
     private static final Rules RULES = Worlds.rulesWith("ship.thrust = 90");
+    private static final Evolution EVOLUTION = new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6);
     private static final RunSettings SETTINGS = settings(1);
     private static final long TICK = 20_000_000;
 
@@ -65,7 +66,7 @@ class ReplayPanelTest {
     }
 
     private static RunSettings settings(int gameMinutes) {
-        return new RunSettings("run", 42, 10, 1, gameMinutes, World.RULES_VERSION, RULES, Evolution.DEFAULT,
+        return new RunSettings("run", 42, 10, 1, gameMinutes, World.RULES_VERSION, RULES, EVOLUTION,
                 Instant.EPOCH);
     }
 
@@ -82,7 +83,7 @@ class ReplayPanelTest {
             for (int minutes : new int[] {1, 4}) {
                 ReplayPanel panel = new ReplayPanel(
                         new ReplayChoice(42, List.of(new GenerationRecord(0, player, 1, 1, 1, 1))),
-                        new RunSettings("run", 42, 10, 1, minutes, World.RULES_VERSION, safe, Evolution.DEFAULT,
+                        new RunSettings("run", 42, 10, 1, minutes, World.RULES_VERSION, safe, EVOLUTION,
                                 Instant.EPOCH), new GenomeView());
                 TrainingGame game = panel.game().orElseThrow();
                 tickUntilFinished(panel);

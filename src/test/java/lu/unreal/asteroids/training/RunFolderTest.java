@@ -147,7 +147,7 @@ class RunFolderTest {
     void malformedLengthOfGamesIsRefusedAndNothingChanges() throws IOException {
         Path file;
         try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 10, 7, Worlds.RULES,
-                Evolution.DEFAULT, Instant.EPOCH))) {
+                new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6), Instant.EPOCH))) {
             file = run.folder().resolve("run.json");
         }
         String good = Files.readString(file);

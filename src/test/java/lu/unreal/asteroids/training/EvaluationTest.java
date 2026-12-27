@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.OptionalDouble;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
-import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
@@ -57,7 +56,7 @@ class EvaluationTest {
 
     /** Plays the games one by one with only this length. */
     private static Evaluation.Comparison comparison(int minutes) {
-        return new Evaluation.Comparison(minutes, result(new BrainPlayer(GENOME, InputSet.BASIC), minutes),
+        return new Evaluation.Comparison(minutes, result(new BrainPlayer(GENOME, Evolution.DEFAULT.inputs()), minutes),
                 result(new SpinAndFirePlayer(), minutes));
     }
 
