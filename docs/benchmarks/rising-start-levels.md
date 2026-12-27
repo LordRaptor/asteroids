@@ -62,5 +62,5 @@ That is one species in about 15 to 25 generations, with and without rising level
 
 ## Not checked
 
-- Whether runs with rising levels have better players than runs without. With the first rule and one seed each, the test score from level 1 was lower in the last 20 generations: 5,278 instead of 7,837 with armoured asteroids and 19,058 instead of 20,146 without, which can be chance. A comparison needs several seeds, longer runs and the current rules.
+- Whether runs with rising levels have better players than runs without, beyond four seeds. With those, no benefit was seen: see [training settings](training.md). Before that, with the first rule and one seed each, the test score from level 1 was lower in the last 20 generations: 5,278 instead of 7,837 with armoured asteroids and 19,058 instead of 20,146 without, which can be chance.
 - Stagnation with the current rule. The level rises more slowly now, so there is less reason for species to be stopped.
