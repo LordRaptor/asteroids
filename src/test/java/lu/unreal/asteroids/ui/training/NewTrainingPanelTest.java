@@ -21,6 +21,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
@@ -176,13 +177,15 @@ class NewTrainingPanelTest {
             type(panel, "addNode", "0.25");
             type(panel, "addConnection", "0,5");
             type(panel, "weightNudge", "0.75");
+            type(panel, "hitRatePower", "1,5");
             type(panel, "gameMinutes", "10");
             find(panel, JCheckBox.class, "risingLevels").doClick(0);
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75), run.settings().evolution());
+            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75, HitRateReward.ofPower(1.5)),
+                    run.settings().evolution());
             assertEquals(10, run.settings().gameMinutes());
             assertTrue(run.settings().risingStartLevels());
         }
@@ -238,6 +241,10 @@ class NewTrainingPanelTest {
             assertFalse(error(panel, "addConnection").isBlank());
             assertTrue(error(panel, "weightNudge").contains("6"), error(panel, "weightNudge"));
             type(panel, "weightNudge", "0");
+            type(panel, "hitRatePower", "4");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "hitRatePower").contains("4"), error(panel, "hitRatePower"));
+            type(panel, "hitRatePower", "0");
             type(panel, "addNode", "0");
             type(panel, "addConnection", "0");
             type(panel, "startConnections", "3");

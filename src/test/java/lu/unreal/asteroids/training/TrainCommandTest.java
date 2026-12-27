@@ -141,6 +141,24 @@ class TrainCommandTest {
     }
 
     @Test
+    void aNewRunCanRewardAiming() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--hit-rate-power",
+                "1.5"), err);
+        assertTrue(out.contains("hit rate power 1.5"), out);
+        assertTrue(out.contains("fitness is not points"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(HitRateReward.ofPower(1.5), run.settings().evolution().hitRateReward());
+        }
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertTrue(out.contains("fitness is not points"), out);
+        assertEquals(0, train("run", "--generations", "1", "--hit-rate-power", "1.5"), err);
+        assertEquals(2, train("run", "--generations", "1", "--hit-rate-power", "0"));
+        assertEquals(0, train("other", "--population", "10", "--games", "1", "--generations", "1"), err);
+        assertFalse(out.contains("hit rate"), out);
+        assertEquals(2, train("other", "--generations", "1", "--hit-rate-power", "1"));
+    }
+
+    @Test
     void aNewRunCanStartWithRandomConnections() throws IOException {
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--start-connections",
                 "6"), err);
@@ -168,6 +186,9 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--add-connection", "NaN");
         assertUsage("--train", "x", "--add-connection", "x");
         assertUsage("--train", "x", "--weight-nudge", "5.1");
+        assertUsage("--train", "x", "--hit-rate-power", "3.1");
+        assertUsage("--train", "x", "--hit-rate-power", "on");
+        assertUsage("--evaluate", "x", "--hit-rate-power", "1");
         assertUsage("--train", "x", "--start-connections", "some");
         assertUsage("--train", "x", "--start-connections", "-1");
         assertUsage("--train", "x", "--start-connections",

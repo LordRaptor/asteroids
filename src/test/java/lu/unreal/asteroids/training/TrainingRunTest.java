@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -286,6 +287,47 @@ class TrainingRunTest {
     private TrainingRun createRising(String name, int threads) throws IOException {
         return TrainingRun.create(root, new RunSettings(name, 42, 20, 2, 3, true, World.RULES_VERSION, SAFE,
                 Evolution.DEFAULT, Instant.now()), threads, SHORT_GAMES, new FileOperations());
+    }
+
+    @Test
+    void theHitRateCountsInTrainingOnly() throws IOException {
+        HitRateReward reward = new HitRateReward(1.5, 3);
+        Evolution usual = Evolution.DEFAULT;
+        Evolution evolution = new Evolution(usual.inputs(), usual.startingConnections(), usual.addNode(),
+                usual.addConnection(), usual.weightNudge(), reward);
+        List<List<GenerationRecord>> histories = new ArrayList<>();
+        for (int threads : new int[] {1, 4}) {
+            RunSettings settings = new RunSettings("run" + threads, 42, 20, 2, 3, true, World.RULES_VERSION,
+                    Worlds.RULES, evolution, Instant.now());
+            try (TrainingRun run = TrainingRun.create(root, settings, threads, SHORT_GAMES, new FileOperations())) {
+                train(run, 4);
+                histories.add(run.history());
+            }
+        }
+        assertEquals(histories.getFirst(), histories.getLast());
+        assertNotEquals(trainWithoutStopping("off", 4).getFirst().bestFitness(),
+                histories.getFirst().getFirst().bestFitness());
+        int start = 1;
+        for (GenerationRecord record : histories.getFirst()) {
+            List<GameResult> games = new ArrayList<>();
+            for (int game = 0; game < 2; game++) {
+                games.add(play(Worlds.RULES, record, Seeds.training(42, record.generation(), game),
+                        game == 0 ? 1 : record.startLevel()));
+            }
+            assertEquals(reward.fitness(games), record.bestFitness());
+            double points = 0;
+            for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+                points += play(Worlds.RULES, record, Seeds.test(game), 1).score();
+            }
+            assertEquals(points / Seeds.TEST_GAMES, record.testScore());
+            assertEquals(start, record.startLevel());
+            int mastered = 0;
+            for (int game = 0; game < StartLevels.GAMES; game++) {
+                mastered += play(Worlds.RULES, record, Seeds.startLevel(42, record.generation(), game), start)
+                        .mastered() ? 1 : 0;
+            }
+            start = new StartLevels(start).after(mastered).highest();
+        }
     }
 
     @Test

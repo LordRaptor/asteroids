@@ -219,7 +219,7 @@ public final class TrainingRun implements AutoCloseable {
         List<GameResult> results = play(all, cancelled, finishedGames);
         double[] fitness = new double[genomes.size()];
         for (int i = 0; i < fitness.length; i++) {
-            fitness[i] = average(results.subList(i * games, (i + 1) * games), GameResult::fitness);
+            fitness[i] = settings().evolution().hitRateReward().fitness(results.subList(i * games, (i + 1) * games));
         }
         return fitness;
     }

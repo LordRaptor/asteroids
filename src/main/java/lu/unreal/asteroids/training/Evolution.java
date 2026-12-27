@@ -5,7 +5,7 @@ import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 
 /**
- * How the networks of a run start and grow. A run keeps these values, also when the ones for new runs change.
+ * How the networks of a run start and grow, and which are chosen. A run keeps these values, also when the ones for new runs change.
  *
  * @param inputs what the networks sense
  * @param startingConnections how many connections from inputs or the bias to outputs each of the first networks has:
@@ -13,18 +13,26 @@ import lu.unreal.asteroids.player.Senses;
  * @param addNode the probability that a child gets a new hidden node, from 0 to 1
  * @param addConnection the probability that a child gets a new connection, from 0 to 1
  * @param weightNudge how far a mutation moves each weight: the standard deviation, from 0 to {@link #LARGEST_NUDGE}
+ * @param hitRateReward how much the hit rate counts in the fitness
  */
 public record Evolution(InputSet inputs, int startingConnections, double addNode, double addConnection,
-                        double weightNudge) {
+                        double weightNudge, HitRateReward hitRateReward) {
     /** No weight is further from 0 than this. */
     public static final double LARGEST_NUDGE = 5;
 
     /** What new runs use unless the user chooses something else. See {@code docs/benchmarks/training.md}. */
     public static final Evolution DEFAULT = new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6);
 
+    /** Values with which the hit rate does not count. */
+    public Evolution(InputSet inputs, int startingConnections, double addNode, double addConnection,
+                     double weightNudge) {
+        this(inputs, startingConnections, addNode, addConnection, weightNudge, HitRateReward.OFF);
+    }
+
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public Evolution {
         Objects.requireNonNull(inputs, "inputs");
+        Objects.requireNonNull(hitRateReward, "hitRateReward");
         if (startingConnections < 0 || startingConnections > allConnections(inputs)) {
             throw new IllegalArgumentException("Must be from 0 to " + allConnections(inputs) + ": "
                     + startingConnections);

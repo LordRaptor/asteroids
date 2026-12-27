@@ -28,6 +28,7 @@ import javax.swing.JViewport;
 import javax.swing.Scrollable;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -327,6 +328,9 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
                 .append("\nProbability of a new connection: ").append(settings.evolution().addConnection())
                 .append("\nWeight nudge: ").append(settings.evolution().weightNudge());
+        HitRateReward reward = settings.evolution().hitRateReward();
+        text.append("\nReward for aiming: ")
+                .append(reward.isOn() ? "hit rate to the power of " + reward.power() : "off");
         boolean rising = settings.risingStartLevels();
         if (rising) {
             text.append("\nStart levels: rising, now from 1 to ").append(training.highestStartLevel());
@@ -334,8 +338,10 @@ final class OptionsPanel extends JPanel implements Scrollable {
         if (record != null) {
             text.append("\n\nGeneration ").append(Look.number(record.generation()))
                     .append(rising ? "\nTest score from level 1: " : "\nTest score: ").append(Look.number(record.testScore()))
-                    .append("\nBest fitness: ").append(Look.number(record.bestFitness()))
-                    .append("\nAverage fitness: ").append(Look.number(record.averageFitness()))
+                    .append(reward.isOn() ? "\nBest fitness \u00D7 hits, not points: " : "\nBest fitness: ")
+                    .append(Look.number(record.bestFitness()))
+                    .append(reward.isOn() ? "\nAverage fitness \u00D7 hits, not points: " : "\nAverage fitness: ")
+                    .append(Look.number(record.averageFitness()))
                     .append("\nSpecies: ").append(record.species());
             if (rising) {
                 text.append("\nHighest start level: ").append(record.startLevel())

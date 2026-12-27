@@ -24,6 +24,7 @@ final class HistoryTableModel extends AbstractTableModel {
     /** The row of the best player so far, or -1. */
     private int champion = -1;
     private boolean risingLevels;
+    private boolean hitRateCounts;
 
     /**
      * Shows the start levels instead of the average fitness, which can't be compared between different
@@ -31,6 +32,11 @@ final class HistoryTableModel extends AbstractTableModel {
      */
     void showStartLevels() {
         risingLevels = true;
+    }
+
+    /** Says that the fitness is not points, because the hit rate counts. Call it before there are any rows. */
+    void showThatHitRateCounts() {
+        hitRateCounts = true;
     }
 
     /** Replaces all generations. They are in the order of their numbers. */
@@ -81,7 +87,10 @@ final class HistoryTableModel extends AbstractTableModel {
 
     @Override
     public String getColumnName(int column) {
-        return risingLevels && column == AVERAGE_FITNESS ? "Start level" : NAMES.get(column);
+        if (column == AVERAGE_FITNESS && risingLevels) {
+            return "Start level";
+        }
+        return column == AVERAGE_FITNESS && hitRateCounts ? "Fitness \u00D7 hits" : NAMES.get(column);
     }
 
     @Override
