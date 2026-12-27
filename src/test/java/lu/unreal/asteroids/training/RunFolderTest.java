@@ -155,7 +155,7 @@ class RunFolderTest {
 
     @Test
     void startLevelsAreKeptWithTheTrainer() throws IOException {
-        List<StartLevels> next = List.of(new StartLevels(1, 1), new StartLevels(2, 0), new StartLevels(2, 1));
+        List<StartLevels> next = List.of(new StartLevels(1), new StartLevels(2), new StartLevels(3));
         trainer = NeatDefaults.newTrainer(RISING);
         Path folder;
         try (RunFolder run = RunFolder.create(root, RISING)) {
@@ -188,8 +188,8 @@ class RunFolderTest {
         Path file = folder.resolve("trainer.json");
         String good = Files.readString(file);
         for (String damaged : List.of(good.substring(0, good.length() / 2), trainer.toJson(),
-                good.replace("\"highest\":2", "\"highest\":0"), good.replace("\"mastered\":1", "\"mastered\":2"),
-                good.replaceFirst("\"generation\":3", "\"generation\":4"), good.replace("\"mastered\":1", "\"x\":1"))) {
+                good.replace("\"highestStartLevel\":3", "\"highestStartLevel\":0"),
+                good.replaceFirst("\"generation\":3", "\"generation\":4"), good.replace("\"highestStartLevel\"", "\"x\""))) {
             assertNotEquals(good, damaged);
             Files.writeString(file, damaged);
             try (RunFolder run = RunFolder.open(folder)) {

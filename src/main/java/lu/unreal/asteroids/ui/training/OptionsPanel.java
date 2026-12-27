@@ -337,7 +337,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
                     .append("\nSpecies: ").append(record.species());
             if (rising) {
                 text.append("\nHighest start level: ").append(record.startLevel())
-                        .append("\nTest score from there: ").append(Look.number(record.startLevelScore()));
+                        .append("\nPoints from there, in 10 other games: ").append(Look.number(record.startLevelScore()));
             }
         }
         if (lastNanos > 0) {

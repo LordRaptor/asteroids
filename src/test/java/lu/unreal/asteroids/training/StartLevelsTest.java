@@ -21,25 +21,20 @@ class StartLevelsTest {
     }
 
     private static List<Integer> spread(int highest, int games) {
-        StartLevels levels = new StartLevels(highest, 0);
+        StartLevels levels = new StartLevels(highest);
         return IntStream.range(0, games).mapToObj(game -> levels.of(game, games)).toList();
     }
 
     @Test
-    void risesAfterTwoGenerationsInARow() {
-        StartLevels levels = StartLevels.FIRST;
-        boolean[] mastered = {true, false, true, true, true, false, false, true, true, true, true};
-        int[] highest = {1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 4};
-        for (int i = 0; i < mastered.length; i++) {
-            levels = levels.after(mastered[i]);
-            assertEquals(highest[i], levels.highest(), "after generation " + i);
+    void risesByOneIfHalfOfTheGamesAreMastered() {
+        StartLevels levels = new StartLevels(4);
+        for (int mastered = 0; mastered <= StartLevels.GAMES; mastered++) {
+            assertEquals(2 * mastered >= StartLevels.GAMES ? 5 : 4, levels.after(mastered).highest(), mastered + " mastered");
         }
     }
 
     @Test
     void impossibleValuesAreRefused() {
-        assertThrows(IllegalArgumentException.class, () -> new StartLevels(0, 0));
-        assertThrows(IllegalArgumentException.class, () -> new StartLevels(1, -1));
-        assertThrows(IllegalArgumentException.class, () -> new StartLevels(1, 2));
+        assertThrows(IllegalArgumentException.class, () -> new StartLevels(0));
     }
 }

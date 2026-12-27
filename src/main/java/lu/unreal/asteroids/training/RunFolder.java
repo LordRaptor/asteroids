@@ -504,20 +504,18 @@ public final class RunFolder implements AutoCloseable {
 
     private static SavedTrainer readTrainer(String content, RunSettings settings, boolean current) {
         JsonObject state = JsonParser.parseString(content).getAsJsonObject();
-        JsonObject levels = state.getAsJsonObject("startLevels");
         String trainer = state.getAsJsonObject("trainer").toString();
         int generations = finishedGenerations(trainer, settings);
         if (wholeNumber(state, "generation") != generations) {
             throw new IllegalArgumentException("generation must be " + generations + ", as in the trainer");
         }
-        return new SavedTrainer(trainer, new StartLevels(wholeNumber(levels, "highest"),
-                wholeNumber(levels, "mastered")), generations, current);
+        return new SavedTrainer(trainer, new StartLevels(wholeNumber(state, "highestStartLevel")), generations, current);
     }
 
     /** The content of the file with the trainer. The number of generations is first, so that it can be found quickly. */
     private String trainerFile(String trainer, StartLevels startLevels) {
-        return "{\"generation\":" + nextGeneration + ",\"startLevels\":{\"highest\":"
-                + startLevels.highest() + ",\"mastered\":" + startLevels.mastered() + "},\"trainer\":" + trainer + "}";
+        return "{\"generation\":" + nextGeneration + ",\"highestStartLevel\":" + startLevels.highest()
+                + ",\"trainer\":" + trainer + "}";
     }
 
     /** Returns the number of generations in the state of a trainer, after checking all of it. */

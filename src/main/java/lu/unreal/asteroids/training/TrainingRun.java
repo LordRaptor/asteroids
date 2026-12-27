@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToDoubleFunction;
-import java.util.stream.IntStream;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -172,26 +171,26 @@ public final class TrainingRun implements AutoCloseable {
         StartLevels levels = startLevels;
         double[] testScore = new double[1];
         double[] startLevelScore = new double[1];
-        boolean[] mastered = new boolean[1];
+        StartLevels[] next = {levels};
         try {
             // The trainer moves on as soon as it has the scores. So the test games are played before that, and
             // cancelling them leaves it unchanged as well.
             GenerationReport report = trainer.evolveTogether((genomes, random) -> {
-                List<List<GameResult>> results = playTrainingGames(genomes, levels, cancelled);
-                double[] fitness = results.stream().mapToDouble(games -> average(games, GameResult::fitness)).toArray();
-                int best = indexOfHighest(fitness);
-                mastered[0] = results.get(best).getLast().mastered();
-                testScore[0] = playTestGames(genomes.get(best), 1, cancelled);
-                startLevelScore[0] = levels.highest() == 1 ? testScore[0]
-                        : playTestGames(genomes.get(best), levels.highest(), cancelled);
+                double[] fitness = playTrainingGames(genomes, levels, cancelled);
+                Genome best = genomes.get(indexOfHighest(fitness));
+                testScore[0] = average(playTestGames(best, cancelled), GameResult::score);
+                startLevelScore[0] = testScore[0];
+                if (settings().risingStartLevels()) {
+                    List<GameResult> results = playStartLevelGames(best, levels.highest(), cancelled);
+                    startLevelScore[0] = average(results, GameResult::score);
+                    next[0] = levels.after((int) results.stream().filter(GameResult::mastered).count());
+                }
                 return fitness;
             });
             GenerationRecord record = new GenerationRecord(report.generation(), report.best(), report.bestScore(),
                     report.averageScore(), testScore[0], report.species().size(), levels.highest(),
                     startLevelScore[0]);
-            if (settings().risingStartLevels()) {
-                startLevels = levels.after(mastered[0]);
-            }
+            startLevels = next[0];
             save(record);
             return record;
         } finally {
@@ -208,9 +207,7 @@ public final class TrainingRun implements AutoCloseable {
         }
     }
 
-    /** Returns the results of each player, in the order of the games. */
-    private List<List<GameResult>> playTrainingGames(List<Genome> genomes, StartLevels levels,
-                                                     BooleanSupplier cancelled) {
+    private double[] playTrainingGames(List<Genome> genomes, StartLevels levels, BooleanSupplier cancelled) {
         int games = settings().gamesPerPlayer();
         List<Game> all = new ArrayList<>();
         for (Genome genome : genomes) {
@@ -220,16 +217,27 @@ public final class TrainingRun implements AutoCloseable {
             }
         }
         List<GameResult> results = play(all, cancelled, finishedGames);
-        return IntStream.range(0, genomes.size())
-                .mapToObj(player -> results.subList(player * games, (player + 1) * games)).toList();
+        double[] fitness = new double[genomes.size()];
+        for (int i = 0; i < fitness.length; i++) {
+            fitness[i] = average(results.subList(i * games, (i + 1) * games), GameResult::fitness);
+        }
+        return fitness;
     }
 
-    private double playTestGames(Genome genome, int startLevel, BooleanSupplier cancelled) {
+    private List<GameResult> playTestGames(Genome genome, BooleanSupplier cancelled) {
         List<Game> games = new ArrayList<>();
         for (int game = 0; game < Seeds.TEST_GAMES; game++) {
-            games.add(new Game(genome, Seeds.test(game), startLevel));
+            games.add(new Game(genome, Seeds.test(game), 1));
         }
-        return average(play(games, cancelled, new AtomicInteger()), GameResult::score);
+        return play(games, cancelled, new AtomicInteger());
+    }
+
+    private List<GameResult> playStartLevelGames(Genome genome, int level, BooleanSupplier cancelled) {
+        List<Game> games = new ArrayList<>();
+        for (int game = 0; game < StartLevels.GAMES; game++) {
+            games.add(new Game(genome, Seeds.startLevel(settings().seed(), trainer.generation(), game), level));
+        }
+        return play(games, cancelled, new AtomicInteger());
     }
 
     /** Adds the values in the order of the games, because another order could be rounded differently. */

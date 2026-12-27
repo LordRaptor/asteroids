@@ -3,26 +3,26 @@ package lu.unreal.asteroids.training;
 /**
  * At which levels the training games of a generation start. In a run with rising start levels, they are spread from
  * level 1 up to the highest one, so that players also learn later levels and don't forget the first. The highest one
- * rises by one once the best players of {@link #GENERATIONS_TO_RISE} generations in a row have mastered it, see
+ * rises by one when the best player of a generation masters enough of {@link #GAMES} other games that start there, see
  * {@link TrainingGame#mastered}. In all other runs it stays at 1.
  *
+ * <p>The training games can't decide this: the best of many players was also the luckiest in them.
+ *
  * @param highest the highest start level, from 1
- * @param mastered how many of the last generations in a row have mastered it
  */
-public record StartLevels(int highest, int mastered) {
-    /** One generation can be lucky. */
-    static final int GENERATIONS_TO_RISE = 2;
+public record StartLevels(int highest) {
+    /** How many games from the highest level the best player of each generation plays. */
+    static final int GAMES = 10;
+
+    /** The share of these games that it has to master at least. */
+    static final double SHARE_TO_RISE = 0.5;
 
     /** Every run starts like this. */
-    static final StartLevels FIRST = new StartLevels(1, 0);
+    static final StartLevels FIRST = new StartLevels(1);
 
     public StartLevels {
         if (highest < 1) {
             throw new IllegalArgumentException("highest must be at least 1: " + highest);
-        }
-        if (mastered < 0 || mastered >= GENERATIONS_TO_RISE) {
-            throw new IllegalArgumentException("mastered must be from 0 to " + (GENERATIONS_TO_RISE - 1) + ": "
-                    + mastered);
         }
     }
 
@@ -40,12 +40,12 @@ public record StartLevels(int highest, int mastered) {
         return (int) (1 + (2L * game * (highest - 1) + games - 1) / (2L * (games - 1)));
     }
 
-    /** What the next generation uses, depending on whether the best player of this one has mastered the highest level. */
-    StartLevels after(boolean hasMastered) {
-        if (!hasMastered) {
-            return new StartLevels(highest, 0);
-        }
-        return mastered + 1 == GENERATIONS_TO_RISE ? new StartLevels(highest + 1, 0)
-                : new StartLevels(highest, mastered + 1);
+    /**
+     * What the next generation uses.
+     *
+     * @param mastered how many of the {@link #GAMES} games the best player of this generation has mastered
+     */
+    StartLevels after(int mastered) {
+        return mastered >= SHARE_TO_RISE * GAMES ? new StartLevels(highest + 1) : this;
     }
 }

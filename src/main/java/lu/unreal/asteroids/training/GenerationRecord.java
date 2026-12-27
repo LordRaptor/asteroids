@@ -15,8 +15,10 @@ import lu.unreal.omnius.genome.Genome;
  * @param testScore the average points of the best player in the test games
  * @param species the number of species
  * @param startLevel the highest level at which training games of this generation started, see {@link StartLevels}
- * @param startLevelScore the average points of the best player in the test games if they start at that level. They can
- *        only be compared between generations with the same start level.
+ * @param startLevelScore the average points of the best player in the {@link StartLevels#GAMES} games from that level
+ *        which decide whether it rises. Every generation has other games, and later levels give other points, so
+ *        compare averages of several generations with the same start level. Without rising start levels, it is the
+ *        test score.
  */
 public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness,
                                double testScore, int species, int startLevel, double startLevelScore) {

@@ -22,6 +22,9 @@ class SeedsTest {
             for (int game = 0; game < 5; game++) {
                 assertTrue(seeds.add(Seeds.training(1, generation, game)));
             }
+            for (int game = 0; game < StartLevels.GAMES; game++) {
+                assertTrue(seeds.add(Seeds.startLevel(1, generation, game)));
+            }
         }
         assertTrue(Seeds.EVALUATION_GAMES >= 50);
     }

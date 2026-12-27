@@ -171,7 +171,7 @@ class OptionsPanelTest {
         onSwingThread(() -> panel.update(record, record, record, 0));
         String text = text("details");
         for (String part : new String[] {"Start levels: rising, now from 1 to 4", "Test score from level 1: 100",
-                "Highest start level: 3", "Test score from there: 1,234"}) {
+                "Highest start level: 3", "Points from there, in 10 other games: 1,234"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
         onSwingThread(() -> assertEquals("Test generation 7 (best from level 1)",
