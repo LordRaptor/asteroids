@@ -45,7 +45,7 @@
     "turnRadiansPerSecond": 4.0,
     "thrust": 400,
     "maxSpeed": 800,
-    "slowdownHalfLifeSeconds": 1.0,
+    "slowdownHalfLifeSeconds": 1.5,
     "startShieldSeconds": 3.0,
     "extraShips": 3
   },

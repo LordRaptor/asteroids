@@ -15,18 +15,18 @@ From a disassembly of the arcade version (`ShipDecelerate`):
 
 Units until rest / seconds until it is nearly still (below 10 units per second) / seconds until rest. The playfield is 1280x900.
 
-| Speed when the thrust ends | 2.83 s (1979) | **1 s (chosen)** | 0.5 s |
-|---|---|---|---|
-| 100 | 403 / 9.4 / 18.8 | **142 / 3.3 / 6.7** | 71 / 1.7 / 3.3 |
-| 200 | 811 / 12.2 / 21.6 | **285 / 4.3 / 7.7** | 142 / 2.2 / 3.8 |
-| 400 | 1626 / 15.1 / 24.5 | **572 / 5.3 / 8.7** | 285 / 2.7 / 4.3 |
-| 800 (top speed) | 3256 / 17.9 / 27.3 | **1146 / 6.3 / 9.7** | 570 / 3.2 / 4.8 |
+| Speed when the thrust ends | 2.83 s (1979) | **1.5 s (chosen)** | 1 s | 0.5 s |
+|---|---|---|---|---|
+| 100 | 403 / 9.4 / 18.8 | **213 / 5.0 / 10.0** | 142 / 3.3 / 6.7 | 71 / 1.7 / 3.3 |
+| 200 | 811 / 12.2 / 21.6 | **429 / 6.5 / 11.5** | 285 / 4.3 / 7.7 | 142 / 2.2 / 3.8 |
+| 400 | 1626 / 15.1 / 24.5 | **860 / 8.0 / 13.0** | 572 / 5.3 / 8.7 | 285 / 2.7 / 4.3 |
+| 800 (top speed) | 3256 / 17.9 / 27.3 | **1722 / 9.5 / 14.5** | 1146 / 6.3 / 9.7 | 570 / 3.2 / 4.8 |
 
-With the value of 1979, a ship at 200 units per second still drifts through most of the field, so it would hardly be easier to control. With 1 second it drifts less than a quarter of the width, and still glides. At 0.5 seconds, evolved players lost much more in a first comparison with 100 other games: 9 to 42% of their points, while with 1 second they were between 2% better and 24% worse.
+With the value of 1979, a ship at 200 units per second still drifts through most of the field, so it would hardly be easier to control. With 1 second it drifts less than a quarter of the width. That was the first choice, but it felt a bit too strong to the owner when playing, so it is 1.5 seconds now: a third of the width. At 0.5 seconds, evolved players lost much more in a first comparison with 100 other games: 9 to 42% of their points, while with 1 second they were between 2% better and 24% worse.
 
 ## Effect on players
 
-Measured on 2026-12-27: 200 games with new seeds, one ship, at most 3 minutes, the same games for every value. The scripts are those of [armoured asteroids](armoured-asteroids.md); the last also flies to pickups. The evolved players were trained for 800 million steps **without** slowdown, with `basic` inputs, and are the best by their test games. Average points with the standard error:
+Measured on 2026-12-27: 200 games with new seeds, one ship, at most 3 minutes, the same games for every value. This was before the change from 1 to 1.5 seconds, which was not measured on its own; it lies between the columns for 1 and 2.83 seconds. The scripts are those of [armoured asteroids](armoured-asteroids.md); the last also flies to pickups. The evolved players were trained for 800 million steps **without** slowdown, with `basic` inputs, and are the best by their test games. Average points with the standard error:
 
 | Player | Without | 1 s | 2.83 s | Lost its ship, without | 1 s | to armour, without | 1 s |
 |---|---|---|---|---|---|---|---|
@@ -44,4 +44,4 @@ Measured on 2026-12-27: 200 games with new seeds, one ship, at most 3 minutes, t
 ## Not checked
 
 - Whether networks that are trained with slowdown learn to stop and aim.
-- How it feels to a person.
+- The value of 1.5 seconds with the scripts and players above.
