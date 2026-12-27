@@ -43,6 +43,8 @@ public final class Rules {
     /** The asteroids that make it dangerous to stay in one place, or {@code null} if the game has none. */
     final ArmouredRules armoured;
 
+    private final int weaponPickupPoints;
+    private final int shieldPickupPoints;
     private final int extraShips;
     private final WeaponRules basic;
     private final WeaponRules doubleBlaster;
@@ -103,6 +105,9 @@ public final class Rules {
         }
         doubleBelow = doubleWeight / allWeights;
         gatlingBelow = (doubleWeight + gatlingWeight) / allWeights;
+
+        weaponPickupPoints = reader.whole("pickups.weaponPoints", 0, MAX_AMOUNT);
+        shieldPickupPoints = reader.whole("pickups.shieldPoints", 0, MAX_AMOUNT);
 
         turnRate = reader.decimal("ship.turnRadiansPerSecond", 0, 100);
         thrust = reader.decimal("ship.thrust", 0, 1_000_000);
@@ -219,6 +224,11 @@ public final class Rules {
             case SMALL -> small;
             case TINY -> tiny;
         };
+    }
+
+    /** The points for taking a pickup. */
+    int points(PickupType type) {
+        return type == PickupType.SHIELD ? shieldPickupPoints : weaponPickupPoints;
     }
 
     @Override

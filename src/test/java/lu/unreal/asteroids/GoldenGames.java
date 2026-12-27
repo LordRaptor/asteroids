@@ -22,7 +22,10 @@ final class GoldenGames {
     /** The recorded games for the current version of the rules. */
     static final String FILE_NAME = "games-v" + World.RULES_VERSION + ".txt";
 
-    /** The balance to play with. It stays the same when someone tunes the game. */
+    /**
+     * The balance to play with. It stays the same when someone tunes the game. Pickups give no points in it, because
+     * the games were recorded before they did.
+     */
     private static final String RULES_FILE = "/golden/rules.json";
     /** The same with armoured asteroids. They have few hit points, so that players without aim break them too. */
     private static final String ARMOURED_RULES_FILE = "/golden/rules-armoured.json";
