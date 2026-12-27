@@ -20,6 +20,7 @@ public final class GameWindow extends JFrame {
      */
     public GameWindow(int width, int height, Path runs) {
         super("Asteroids");
+        AppIcon.show(this);
         // Java ends by itself once no window is left: a game stops together with its window, and training threads
         // don't keep the program alive.
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
