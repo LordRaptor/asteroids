@@ -236,7 +236,7 @@ class TrainingServiceTest {
                 TrainerSettings.builder().populationSize(4).build());
         GenerationReport report = trainer.evolve((genome, random) -> 1);
         try (RunFolder folder = RunFolder.create(root, settings)) {
-            folder.save(new GenerationRecord(0, report.best(), 1, 1, 1, 1), trainer.toJson());
+            folder.save(new GenerationRecord(0, report.best(), 1, 1, 1, 1), trainer.toJson(), StartLevels.FIRST);
         }
         try (TrainingService service = new TrainingService(TrainingRun.open(root.resolve("run"), 2), events)) {
             service.start();

@@ -84,6 +84,19 @@ class TrainingScreenTest {
     }
 
     @Test
+    void risingStartLevelsAreShown() throws Exception {
+        training.risingStartLevels = true;
+        training.highestStartLevel = 3;
+        training.history = Records.history(57);
+        create(true);
+        assertEquals("Training: generation 57, 0 of 750 games, start levels 1 to 3", status());
+        onSwingThread(() -> Records.paint(screen, 1280, 900));
+        training.highestStartLevel = 4;
+        update();
+        assertEquals("Training: generation 57, 0 of 750 games, start levels 1 to 4", status());
+    }
+
+    @Test
     void saveFailureIsShownAndCleared() throws Exception {
         create(true);
         training.finish(record(0), new IOException("the disk is full"));

@@ -97,6 +97,26 @@ class TrainCommandTest {
     }
 
     @Test
+    void aNewRunCanHaveRisingStartLevels() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "2", "--generations", "2", "--game-minutes", "1",
+                "--rising-levels", "on"), err);
+        assertTrue(out.contains("weight nudge 0.6, rising start levels,"), out);
+        assertTrue(out.contains("seconds  start level  score from there"), out);
+        assertTrue(out.contains("Best player so far in games from level 1: "), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertTrue(run.settings().risingStartLevels());
+        }
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertTrue(out.contains("The next games start at levels 1 to "), out);
+        assertEquals(0, train("run", "--generations", "1", "--rising-levels", "on"), err);
+        assertEquals(2, train("run", "--generations", "1", "--rising-levels", "off"));
+        assertEquals(0, train("other", "--population", "10", "--games", "1", "--generations", "1", "--rising-levels",
+                "off"), err);
+        assertFalse(out.contains("start level"), out);
+        assertEquals(2, train("other", "--generations", "1", "--rising-levels", "on"));
+    }
+
+    @Test
     void aNewRunCanStartWithRandomConnections() throws IOException {
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--start-connections",
                 "6"), err);
@@ -132,6 +152,9 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--game-minutes", "0");
         assertUsage("--train", "x", "--game-minutes", "61");
         assertUsage("--train", "x", "--game-minutes", "2.5");
+        assertUsage("--train", "x", "--rising-levels", "yes");
+        assertUsage("--train", "x", "--rising-levels", "on", "--games", "1");
+        assertUsage("--evaluate", "x", "--rising-levels", "on");
         assertUsage("--evaluate", "x", "--game-minutes", "10");
         assertUsage("--evaluate", "x", "--add-node", "0.1");
         assertUsage("--train", "x", "--seed", "1", "--seed", "2");

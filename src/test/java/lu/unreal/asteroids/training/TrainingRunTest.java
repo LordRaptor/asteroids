@@ -199,6 +199,102 @@ class TrainingRunTest {
         }
     }
 
+    /** Nobody loses the ship, so every game reaches its time limit and the start level rises every 2 generations. */
+    private static final Rules SAFE = Worlds.rulesWith("ship.startShieldSeconds = 3600");
+
+    @Test
+    void risingStartLevelsDependOnNothingElse() throws IOException {
+        List<GenerationRecord> expected;
+        try (TrainingRun run = createRising("whole", 1)) {
+            train(run, 5);
+            expected = run.history();
+            assertEquals(new StartLevels(3, 1), run.startLevels());
+        }
+        assertEquals(List.of(1, 1, 2, 2, 3), expected.stream().map(GenerationRecord::startLevel).toList());
+        assertEquals(expected.get(1).testScore(), expected.get(1).startLevelScore());
+        assertNotEquals(expected.get(2).testScore(), expected.get(2).startLevelScore());
+        try (TrainingRun run = createRising("parts", 4)) {
+            train(run, 1);
+        }
+        try (TrainingRun run = open("parts", 3)) {
+            assertEquals(new StartLevels(1, 1), run.startLevels());
+            train(run, 2);
+            AtomicInteger questions = new AtomicInteger();
+            assertThrows(CancellationException.class,
+                    () -> run.trainGeneration(() -> questions.incrementAndGet() > 20));
+            assertEquals(new StartLevels(2, 1), run.startLevels());
+        }
+        Files.delete(root.resolve("parts").resolve("history.jsonl"));
+        try (TrainingRun run = open("parts", 4)) {
+            train(run, 2);
+            assertEquals(expected.subList(3, 5), run.history());
+        }
+        assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    @Test
+    void risingStartLevelsAreUsedInTheGames() throws IOException {
+        try (TrainingRun run = createRising("run", 4)) {
+            train(run, 5);
+            GenerationRecord record = run.history().getLast();
+            double fitness = 0;
+            for (int game = 0; game < 2; game++) {
+                fitness += play(record, Seeds.training(42, 4, game), game == 0 ? 1 : 3).fitness();
+            }
+            assertEquals(fitness / 2, record.bestFitness());
+            double first = 0;
+            double later = 0;
+            for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+                first += play(record, Seeds.test(game), 1).score();
+                later += play(record, Seeds.test(game), 3).score();
+            }
+            assertEquals(first / Seeds.TEST_GAMES, record.testScore());
+            assertEquals(later / Seeds.TEST_GAMES, record.startLevelScore());
+        }
+    }
+
+    @Test
+    void theLastGameOfTheBestPlayerDecides() throws IOException {
+        int different = 0;
+        try (TrainingRun run = TrainingRun.create(root, new RunSettings("run", 42, 20, 2, 3, true, World.RULES_VERSION,
+                Worlds.RULES, Evolution.DEFAULT, Instant.now()), 4, SHORT_GAMES, new FileOperations())) {
+            for (int generation = 0; generation < 12; generation++) {
+                StartLevels before = run.startLevels();
+                GenerationRecord record = run.trainGeneration(NEVER);
+                boolean first = play(Worlds.RULES, record, Seeds.training(42, generation, 0), 1).mastered();
+                boolean last = play(Worlds.RULES, record, Seeds.training(42, generation, 1), before.highest())
+                        .mastered();
+                assertEquals(before.after(last), run.startLevels(), "after generation " + generation);
+                different += first == last ? 0 : 1;
+            }
+        }
+        assertTrue(different > 0, "both games always had the same outcome");
+    }
+
+    private static GameResult play(GenerationRecord record, long seed, int startLevel) {
+        return play(SAFE, record, seed, startLevel);
+    }
+
+    private static GameResult play(Rules rules, GenerationRecord record, long seed, int startLevel) {
+        return new TrainingGame(seed, rules, new BrainPlayer(record.best(), Evolution.DEFAULT.inputs()), SHORT_GAMES,
+                TrainingGame.MAX_STEPS_WITHOUT_HIT, startLevel).play(NEVER);
+    }
+
+    private TrainingRun createRising(String name, int threads) throws IOException {
+        return TrainingRun.create(root, new RunSettings(name, 42, 20, 2, 3, true, World.RULES_VERSION, SAFE,
+                Evolution.DEFAULT, Instant.now()), threads, SHORT_GAMES, new FileOperations());
+    }
+
+    @Test
+    void startLevelsUsuallyStay() throws IOException {
+        try (TrainingRun run = TrainingRun.create(root, new RunSettings("run", 42, 20, 2, World.RULES_VERSION, SAFE,
+                Instant.now()), 4, SHORT_GAMES, new FileOperations())) {
+            train(run, 3);
+            assertEquals(StartLevels.FIRST, run.startLevels());
+            assertEquals(1, run.history().getLast().startLevel());
+        }
+    }
+
     @Test
     void standardBalanceIsNoChange() throws IOException {
         RunSettings settings = new RunSettings("run", 1, 10, 2, World.RULES_VERSION, Rules.standard(), Instant.now());

@@ -14,21 +14,37 @@ import lu.unreal.omnius.genome.Genome;
  * @param averageFitness the average fitness of all players
  * @param testScore the average points of the best player in the test games
  * @param species the number of species
+ * @param startLevel the highest level at which training games of this generation started, see {@link StartLevels}
+ * @param startLevelScore the average points of the best player in the test games if they start at that level. They can
+ *        only be compared between generations with the same start level.
  */
 public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness,
-                               double testScore, int species) {
+                               double testScore, int species, int startLevel, double startLevelScore) {
+    /** A generation whose games all started at level 1. */
+    public GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore,
+                            int species) {
+        this(generation, best, bestFitness, averageFitness, testScore, species, 1, testScore);
+    }
+
     public GenerationRecord {
         Objects.requireNonNull(best, "best");
         if (generation < 0) {
             throw new IllegalArgumentException("generation must not be negative: " + generation);
         }
-        if (!Double.isFinite(bestFitness) || !Double.isFinite(averageFitness) || !Double.isFinite(testScore)) {
+        if (startLevel < 1) {
+            throw new IllegalArgumentException("startLevel must be at least 1: " + startLevel);
+        }
+        if (!Double.isFinite(bestFitness) || !Double.isFinite(averageFitness) || !Double.isFinite(testScore)
+                || !Double.isFinite(startLevelScore)) {
             throw new IllegalArgumentException("scores must be finite: " + bestFitness + ", " + averageFitness
-                    + ", " + testScore);
+                    + ", " + testScore + ", " + startLevelScore);
         }
     }
 
-    /** The record with the best player so far: the highest test score, the earliest one on a tie. */
+    /**
+     * The record with the best player so far: the highest test score, the earliest one on a tie. Test games start at
+     * level 1 in all runs, so it need not be the best player at later levels.
+     */
     public static Optional<GenerationRecord> champion(List<GenerationRecord> history) {
         GenerationRecord champion = null;
         for (GenerationRecord record : history) {

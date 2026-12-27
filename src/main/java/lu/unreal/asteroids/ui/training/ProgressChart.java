@@ -20,6 +20,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.IntConsumer;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
@@ -52,6 +53,7 @@ public final class ProgressChart extends JComponent {
     private int selected = NONE;
     private int pointed = NONE;
     private IntConsumer onSelect = _ -> { };
+    private String bestLabel = "Best so far";
 
     public ProgressChart() {
         setFont(Look.font(Font.PLAIN, 12));
@@ -96,6 +98,12 @@ public final class ProgressChart extends JComponent {
         });
         bind("LEFT", -1);
         bind("RIGHT", 1);
+    }
+
+    /** Says that the test games start at level 1, for runs whose training games also start later. */
+    void showThatTestsStartAtLevel1() {
+        bestLabel = "Best from level 1";
+        repaint();
     }
 
     private void bind(String key, int by) {
@@ -249,11 +257,10 @@ public final class ProgressChart extends JComponent {
         int x = left;
         x = paintKey(g, "Test score", Look.TEST_SCORE, x, metrics);
         x = paintKey(g, "Average fitness", Look.AVERAGE_FITNESS, x, metrics);
-        String best = "Best so far";
-        if (x + 16 + metrics.stringWidth(best) <= getWidth()) {
+        if (x + 16 + metrics.stringWidth(bestLabel) <= getWidth()) {
             paintStar(g, x + 6, 14, 6);
             g.setColor(Look.MUTED);
-            g.drawString(best, x + 17, 18);
+            g.drawString(bestLabel, x + 17, 18);
         }
     }
 
@@ -438,7 +445,7 @@ public final class ProgressChart extends JComponent {
         g.setStroke(THIN);
         g.draw(new Line2D.Double(at, TOP, at, y.start()));
         FontMetrics metrics = g.getFontMetrics();
-        String title = "Generation " + Look.number(numbers[pointed]) + (pointed == champion ? ", best so far" : "");
+        String title = "Generation " + Look.number(numbers[pointed]) + (pointed == champion ? ", " + bestLabel.toLowerCase(Locale.ENGLISH) : "");
         String test = Look.number(testScores[pointed]);
         String average = Look.number(averages[pointed]);
         int numbers = Math.max(metrics.stringWidth(test), metrics.stringWidth(average));

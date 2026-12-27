@@ -124,6 +124,10 @@ public final class TrainingScreen extends JPanel {
         // The width must not depend on the height of the text, which depends on the width.
         optionsView.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
         optionsView.setVisible(false);
+        if (training.settings().risingStartLevels()) {
+            chart.showThatTestsStartAtLevel1();
+            history.showStartLevels();
+        }
         chart.setHistory(records);
         history.setHistory(records);
         chart.onSelect(this::select);
@@ -544,8 +548,10 @@ public final class TrainingScreen extends JPanel {
             return "Saving\u2026 This can take some seconds if another program uses the files.";
         }
         String generation = "generation " + Look.number(nextGeneration);
+        String levels = training.settings().risingStartLevels()
+                ? ", start levels 1 to " + training.highestStartLevel() : "";
         String playing = finished < games
-                ? generation + ", " + Look.number(finished) + " of " + Look.number(games) + " games"
+                ? generation + ", " + Look.number(finished) + " of " + Look.number(games) + " games" + levels
                 : generation + ", testing the best player and saving";
         return switch (state) {
             case RUNNING -> "Training: " + playing + limitText();

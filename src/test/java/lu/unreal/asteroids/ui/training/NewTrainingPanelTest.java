@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -174,12 +175,14 @@ class NewTrainingPanelTest {
             type(panel, "addConnection", "0,5");
             type(panel, "weightNudge", "0.75");
             type(panel, "gameMinutes", "10");
+            find(panel, JCheckBox.class, "risingLevels").doClick(0);
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
             assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75), run.settings().evolution());
             assertEquals(10, run.settings().gameMinutes());
+            assertTrue(run.settings().risingStartLevels());
         }
     }
 
@@ -190,6 +193,7 @@ class NewTrainingPanelTest {
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
             assertEquals(Evolution.DEFAULT, run.settings().evolution());
             assertEquals(RunSettings.DEFAULT_GAME_MINUTES, run.settings().gameMinutes());
+            assertFalse(run.settings().risingStartLevels());
         }
     }
 
@@ -226,6 +230,20 @@ class NewTrainingPanelTest {
             assertFalse(panel.check());
             assertTrue(error(panel, "startConnections").contains("3000000000"), error(panel, "startConnections"));
             assertTrue(error(panel, "addConnection").isBlank());
+        });
+    }
+
+    @Test
+    void risingStartLevelsNeedTwoGames() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "games", "1");
+            assertTrue(panel.check());
+            find(panel, JCheckBox.class, "risingLevels").doClick(0);
+            assertFalse(panel.check());
+            assertTrue(error(panel, "games").contains("at least 2 games"), error(panel, "games"));
+            type(panel, "games", "2");
+            assertTrue(panel.check());
         });
     }
 

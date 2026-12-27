@@ -26,18 +26,20 @@ public final class TrainCommand {
               asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N]
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
-                        [--weight-nudge X] [--game-minutes N]
+                        [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
             --minutes sets an end. --start-connections says how many random connections each of the first networks has,
             or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
-            --game-minutes is the longest time of a game, from 1 to 60. These can only be chosen for a new run.
+            --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
+            start at later levels once the players have mastered the earlier ones. These can only be chosen for a new
+            run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection", "--weight-nudge", "--game-minutes");
+            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -146,6 +148,15 @@ public final class TrainCommand {
         throw new UsageException(option + " must be a number from 0 to " + format("%.0f", highest) + ": " + value);
     }
 
+    private Optional<Boolean> onOrOff(String option) {
+        return switch (options.get(option)) {
+            case null -> Optional.empty();
+            case "on" -> Optional.of(true);
+            case "off" -> Optional.of(false);
+            default -> throw new UsageException(option + " must be on or off: " + options.get(option));
+        };
+    }
+
     private Optional<Integer> startingConnections() {
         String option = "--start-connections";
         return switch (options.get(option)) {
@@ -208,6 +219,7 @@ public final class TrainCommand {
         Optional<Double> addConnection = decimal("--add-connection", 1);
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
         Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
+        Optional<Boolean> risingLevels = onOrOff("--rising-levels");
         TrainingLimit limit = new TrainingLimit(
                 number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
                 number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
@@ -222,6 +234,7 @@ public final class TrainCommand {
                     || population.isPresent() && population.get() != saved.population()
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
                     || gameMinutes.isPresent() && gameMinutes.get() != saved.gameMinutes()
+                    || risingLevels.isPresent() && risingLevels.get() != saved.risingStartLevels()
                     || start.isPresent() && !startsWith(saved.evolution(), start.get())
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
@@ -231,11 +244,18 @@ public final class TrainCommand {
                 return WRONG_ARGUMENTS;
             }
             out.println("Continuing after " + run.nextGeneration() + " generations: " + run.folder());
+            if (saved.risingStartLevels()) {
+                out.println("The next games start at levels 1 to " + run.startLevels().highest() + ".");
+            }
         } else {
             int connections = start.orElse(Evolution.DEFAULT.startingConnections());
             double newConnection = addConnection.orElse(Evolution.DEFAULT.addConnection());
             if (connections == 0 && newConnection == 0) {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
+            }
+            int gamesPerPlayer = games.orElse((long) RunSettings.DEFAULT_GAMES_PER_PLAYER).intValue();
+            if (risingLevels.orElse(false) && gamesPerPlayer < 2) {
+                throw new UsageException("--rising-levels on needs at least 2 --games");
             }
             Evolution evolution = new Evolution(Evolution.DEFAULT.inputs(), connections,
                     addNode.orElse(Evolution.DEFAULT.addNode()), newConnection,
@@ -243,8 +263,8 @@ public final class TrainCommand {
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
-                    games.orElse((long) RunSettings.DEFAULT_GAMES_PER_PLAYER).intValue(),
-                    gameMinutes.orElse((long) RunSettings.DEFAULT_GAME_MINUTES).intValue(),
+                    gamesPerPlayer,
+                    gameMinutes.orElse((long) RunSettings.DEFAULT_GAME_MINUTES).intValue(), risingLevels.orElse(false),
                     World.RULES_VERSION, Rules.standard(), evolution, Instant.now()), threads);
             out.println("New run: " + run.folder());
         }
@@ -258,8 +278,10 @@ public final class TrainCommand {
     }
 
     private int train(TrainingRun run, TrainingLimit limit) {
-        out.println(" generation  best fitness  average fitness  test score  species  seconds");
-        Printer printer = new Printer();
+        boolean rising = run.settings().risingStartLevels();
+        out.println(" generation  best fitness  average fitness  test score  species  seconds"
+                + (rising ? "  start level  score from there" : ""));
+        Printer printer = new Printer(rising);
         TrainingService service = new TrainingService(run, printer, clock);
         Thread stopper = new Thread(() -> {
             // Ctrl+C. The process ends as soon as this thread does.
@@ -293,8 +315,8 @@ public final class TrainCommand {
             err.println("Training failed: " + printer.failure);
             return FAILED;
         }
-        run.champion().ifPresent(champion -> out.println(format("Best player so far: generation %d, test score %.1f",
-                champion.generation(), champion.testScore())));
+        run.champion().ifPresent(champion -> out.println(format("Best player so far%s: generation %d, test score %.1f",
+                rising ? " in games from level 1" : "", champion.generation(), champion.testScore())));
         return DONE;
     }
 
@@ -305,13 +327,20 @@ public final class TrainCommand {
         volatile Throwable failure;
         /** Why the last generations could not be saved, known once the service is closed. */
         volatile Throwable saveFailure;
+        private final boolean rising;
         private long generationStart = System.nanoTime();
+
+        /** @param rising whether to print the start levels too */
+        Printer(boolean rising) {
+            this.rising = rising;
+        }
 
         @Override
         public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
             long now = System.nanoTime();
             out.println(format("%11d  %12.1f  %15.1f  %10.1f  %7d  %7.1f", record.generation(), record.bestFitness(),
-                    record.averageFitness(), record.testScore(), record.species(), (now - generationStart) / 1e9));
+                    record.averageFitness(), record.testScore(), record.species(), (now - generationStart) / 1e9)
+                    + (rising ? format("  %11d  %16.1f", record.startLevel(), record.startLevelScore()) : ""));
             generationStart = now;
             saveFailure.ifPresent(e -> err.println("This generation could not be saved yet. Training goes on, and the "
                     + "next save tries again: " + e));
@@ -383,7 +412,8 @@ public final class TrainCommand {
                 + settings.gamesPerPlayer() + ", minutes of a game " + settings.gameMinutes()
                 + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
-                + ", weight nudge " + settings.evolution().weightNudge();
+                + ", weight nudge " + settings.evolution().weightNudge()
+                + (settings.risingStartLevels() ? ", rising start levels" : "");
     }
 
     private static String format(String format, Object... values) {

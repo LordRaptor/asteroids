@@ -42,7 +42,7 @@ final class NeatDefaults {
                 .populationSize(run.population())
                 .speciation(SpeciationSettings.towards(10))
                 // Every generation plays other games, so a high score can be luck that is hard to repeat.
-                .speciesStagnationLimit(30)
+                .speciesStagnationLimit(run.risingStartLevels() ? 0 : 30)
                 .populationStagnationLimit(0)
                 .parallel(false)
                 .build();

@@ -20,6 +20,7 @@ public final class TrainingGame {
     private final Player player;
     private final int maxSteps;
     private final int maxStepsWithoutHit;
+    private final int startLevel;
 
     /**
      * Starts a game and resets the player.
@@ -27,12 +28,13 @@ public final class TrainingGame {
      * @param maxSteps when the game ends at the latest, see {@link RunSettings#maxSteps}
      */
     public TrainingGame(long seed, Rules rules, Player player, int maxSteps) {
-        this(seed, rules, player, maxSteps, MAX_STEPS_WITHOUT_HIT);
+        this(seed, rules, player, maxSteps, MAX_STEPS_WITHOUT_HIT, 1);
     }
 
-    /** Starts a game with another limit without hits, for tests. */
-    TrainingGame(long seed, Rules rules, Player player, int maxSteps, int maxStepsWithoutHit) {
-        world = new World(seed, 0, rules);
+    /** Starts a game at a later level. */
+    TrainingGame(long seed, Rules rules, Player player, int maxSteps, int maxStepsWithoutHit, int startLevel) {
+        world = new World(seed, 0, rules, startLevel);
+        this.startLevel = startLevel;
         this.player = player;
         this.maxSteps = maxSteps;
         this.maxStepsWithoutHit = maxStepsWithoutHit;
@@ -85,6 +87,15 @@ public final class TrainingGame {
         return !world.gameOver() && world.steps() >= maxSteps;
     }
 
+    /**
+     * Whether the player has cleared the level at which the game started, or survived until the time limit. The latter
+     * counts too, because later levels take longer than a game. Being stopped for too long without a hit does not.
+     */
+    public boolean mastered() {
+        return world.level() > startLevel
+                || outOfTime() && world.steps() - world.lastHitStep() < maxStepsWithoutHit;
+    }
+
     /** Lets the player make one step. Does nothing once the game is finished. */
     public void step() {
         if (!finished()) {
@@ -94,6 +105,6 @@ public final class TrainingGame {
 
     /** The result so far. */
     public GameResult result() {
-        return new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit());
+        return new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit(), mastered());
     }
 }

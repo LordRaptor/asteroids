@@ -14,6 +14,7 @@ import lu.unreal.omnius.genome.NodeType;
 final class HistoryTableModel extends AbstractTableModel {
     static final int GENERATION = 0;
     static final int TEST_SCORE = 1;
+    /** The average fitness, or the start level with the points from there if start levels rise. */
     static final int AVERAGE_FITNESS = 2;
     static final int NETWORK = 3;
     static final int WATCH = 4;
@@ -22,6 +23,15 @@ final class HistoryTableModel extends AbstractTableModel {
     private final List<GenerationRecord> records = new ArrayList<>();
     /** The row of the best player so far, or -1. */
     private int champion = -1;
+    private boolean risingLevels;
+
+    /**
+     * Shows the start levels instead of the average fitness, which can't be compared between different
+     * ones. Call it before there are any rows.
+     */
+    void showStartLevels() {
+        risingLevels = true;
+    }
 
     /** Replaces all generations. They are in the order of their numbers. */
     void setHistory(List<GenerationRecord> history) {
@@ -71,14 +81,15 @@ final class HistoryTableModel extends AbstractTableModel {
 
     @Override
     public String getColumnName(int column) {
-        return NAMES.get(column);
+        return risingLevels && column == AVERAGE_FITNESS ? "Start level" : NAMES.get(column);
     }
 
     @Override
     public Class<?> getColumnClass(int column) {
         return switch (column) {
             case GENERATION -> Integer.class;
-            case TEST_SCORE, AVERAGE_FITNESS -> Double.class;
+            case TEST_SCORE -> Double.class;
+            case AVERAGE_FITNESS -> risingLevels ? Number.class : Double.class;
             default -> String.class;
         };
     }
@@ -89,7 +100,8 @@ final class HistoryTableModel extends AbstractTableModel {
         return switch (column) {
             case GENERATION -> record.generation();
             case TEST_SCORE -> record.testScore();
-            case AVERAGE_FITNESS -> record.averageFitness();
+            case AVERAGE_FITNESS -> risingLevels
+                    ? record.startLevel() + ": " + Look.number(record.startLevelScore()) : record.averageFitness();
             case NETWORK -> network(record.best());
             default -> "Watch";
         };

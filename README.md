@@ -39,6 +39,7 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
+                       [--rising-levels on|off]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -47,13 +48,16 @@ asteroids --evaluate NAME [--runs-dir PATH]
 | Column | Meaning |
 |---|---|
 | best fitness, average fitness | Points plus seconds survived in the training games. Every generation gets new games, so these values go up and down with luck. |
-| test score | The points of the generation's best player in 10 games that are always the same. Compare players by this one. |
+| test score | The points of the generation's best player in 10 games that are always the same and start at level 1. Compare players by this one. |
+| start level, score from there | Only with `--rising-levels on`: the highest level at which training games of the generation started, and the points of its best player in the 10 test games if they start at that level. |
 
 `--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
 
 `--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` (or 87) connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
+
+With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. Once the best players of two generations in a row master the highest start level, it rises by one: they clear that level, or survive in it until the time limit, in their last training game. The games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared.
 
@@ -64,11 +68,12 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with a new name | *New training* |
 | `--train` with an existing name | *Continue training* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
-| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes` | *New training*, *Advanced* |
+| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels` | *New training*, *Advanced* |
 | `--generations`, `--minutes` | *Options*, *Pause by itself* |
 | `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |
 | `--evaluate` | *Options*, *Test a player*; also for any generation |
 | Printed: scores of each generation | Chart and history; fitness of the best, species and seconds in *Options*, *This run* |
+| Printed: start level and score from there | History; *Options*, *This run*. The level of the next games is in the status line |
 | Printed: folder and settings of the run | *Options*, *This run* |
 | Printed: warnings | Above the status line |
 

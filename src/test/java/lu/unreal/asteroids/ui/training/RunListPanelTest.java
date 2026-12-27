@@ -21,6 +21,8 @@ import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class RunListPanelTest {
@@ -79,12 +81,13 @@ class RunListPanelTest {
         assertFalse(opened.isDone());
     }
 
-    @Test
-    void runsOfAnotherVersionAreNotCalledDamaged() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {5, 99}) // Older and newer.
+    void runsOfAnotherVersionAreNotCalledDamaged(int format) throws Exception {
         TrainingRun run = create("run");
         run.close();
         Path settings = run.folder().resolve("run.json");
-        Files.writeString(settings, Files.readString(settings).replaceFirst("\"format\": *\\d+", "\"format\": 99"));
+        Files.writeString(settings, Files.readString(settings).replaceFirst("\"format\": *\\d+", "\"format\": " + format));
         show(root);
         awaitMessage("opens paused");
         open();
