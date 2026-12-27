@@ -49,6 +49,8 @@ class SeedsTest {
         // Saved runs depend on them.
         assertEquals(10, Seeds.TEST_GAMES);
         assertEquals(SeededRandom.derived(5, 7, 2).nextLong(), Seeds.training(5, 7, 2));
+        assertEquals(10, StartLevels.GAMES);
+        assertEquals(SeededRandom.derived(0x57A7_5EEDL, 5, 7, 2).nextLong(), Seeds.startLevel(5, 7, 2));
         assertEquals(SeededRandom.derived(0x7E57_5EEDL, 9).nextLong(), Seeds.test(9));
     }
 }
