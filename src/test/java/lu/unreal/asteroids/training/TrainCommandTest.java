@@ -278,7 +278,8 @@ class TrainCommandTest {
     }
 
     private static RunSettings settings(String name, long seed) {
-        return new RunSettings(name, seed, 10, 1, World.RULES_VERSION, Worlds.RULES, Instant.now());
+        return new RunSettings(name, seed, 10, 1, 3, World.RULES_VERSION, Worlds.RULES, Evolution.DEFAULT,
+                Instant.now());
     }
 
     private void assertUsage(String... args) {
