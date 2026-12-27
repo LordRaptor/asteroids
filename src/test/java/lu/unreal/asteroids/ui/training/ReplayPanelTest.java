@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.List;
 import javax.swing.JLabel;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.training.Evolution;
@@ -54,7 +55,7 @@ class ReplayPanelTest {
     void repeatsTheTrainingGameExactly() throws Exception {
         onSwingThread(() -> {
             GenerationRecord record = record(12);
-            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best()),
+            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best(), InputSet.BASIC),
                     SETTINGS.maxSteps(), () -> false);
             ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(0), record)), SETTINGS, new GenomeView());
             TrainingGame game = panel.game().orElseThrow();
@@ -72,10 +73,10 @@ class ReplayPanelTest {
     void replaysEndAtTheLimitOfTheirRun() throws Exception {
         // Turns and fires all the time, and can't be destroyed.
         Rules safe = Worlds.rulesWith("ship.startShieldSeconds = 3600", "asteroids.large.hitPoints = 1000000");
-        Genome empty = Neat.create(Settings.builder(Senses.INPUTS, Senses.OUTPUTS,
+        Genome empty = Neat.create(Settings.builder(InputSet.BASIC.count(), Senses.OUTPUTS,
                 BrainKind.withoutMemory()).initialConnections(InitialConnections.NONE).build(), 1).newGenome();
-        List<ConnectionGene> connections = List.of(new ConnectionGene(0, Senses.INPUTS, Senses.INPUTS + 1, 5, true),
-                new ConnectionGene(1, Senses.INPUTS, Senses.INPUTS + 3, 5, true));
+        List<ConnectionGene> connections = List.of(new ConnectionGene(0, InputSet.BASIC.count(), InputSet.BASIC.count() + 1, 5, true),
+                new ConnectionGene(1, InputSet.BASIC.count(), InputSet.BASIC.count() + 3, 5, true));
         Genome player = Genome.of(BrainKind.withoutMemory(), empty.nodes(), connections);
         onSwingThread(() -> {
             for (int minutes : new int[] {1, 4}) {
@@ -129,7 +130,7 @@ class ReplayPanelTest {
     void everySpeedGivesTheSameGame() throws Exception {
         onSwingThread(() -> {
             GenerationRecord record = record(12);
-            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best()),
+            GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best(), InputSet.BASIC),
                     SETTINGS.maxSteps(), () -> false);
             int before = Integer.MAX_VALUE;
             for (int speed = 1; speed <= ReplayPanel.HIGHEST_SPEED; speed *= 2) {

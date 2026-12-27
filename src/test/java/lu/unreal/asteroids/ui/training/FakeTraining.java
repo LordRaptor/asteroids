@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CountDownLatch;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
@@ -55,7 +56,7 @@ final class FakeTraining implements Training {
     @Override
     public RunSettings settings() {
         return new RunSettings(name, 42, 150, 5, 7, World.RULES_VERSION, Worlds.RULES,
-                new Evolution(Evolution.ALL_CONNECTIONS, 0.125, 0.25, 0.5), Instant.EPOCH);
+                new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5), Instant.EPOCH);
     }
 
     @Override

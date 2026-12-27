@@ -32,20 +32,20 @@ class BrainPlayerTest {
 
     @Test
     void rejectsGenomesWithOtherInputsOrOutputs() {
-        assertThrows(IllegalArgumentException.class, () -> new BrainPlayer(randomGenome(27, 3)));
-        assertThrows(IllegalArgumentException.class, () -> new BrainPlayer(randomGenome(28, 2)));
+        assertThrows(IllegalArgumentException.class, () -> new BrainPlayer(randomGenome(27, 3), InputSet.BASIC));
+        assertThrows(IllegalArgumentException.class, () -> new BrainPlayer(randomGenome(28, 2), InputSet.BASIC));
     }
 
     @Test
     void showsTheBrainOfItsGenome() {
-        Genome genome = randomGenome(Senses.INPUTS, Senses.OUTPUTS);
-        assertSame(genome, new BrainPlayer(genome).brain().genome());
+        Genome genome = randomGenome(InputSet.BASIC.count(), Senses.OUTPUTS);
+        assertSame(genome, new BrainPlayer(genome, InputSet.BASIC).brain().genome());
     }
 
     @Test
     void brainPlayerRepeatsAGameExactly() {
         // Every step adds to the outputs, so turning starts in the fourth step, but at once without a reset.
-        BrainPlayer player = new BrainPlayer(genome(BrainKind.withMemory(), 0.09, 0.01, 0.01));
+        BrainPlayer player = new BrainPlayer(genome(BrainKind.withMemory(), 0.09, 0.01, 0.01), InputSet.BASIC);
         String first = play(player);
         player.reset();
         assertEquals(first, play(player));
@@ -66,7 +66,7 @@ class BrainPlayerTest {
     }
 
     private static void assertControls(Turn turn, boolean thrust, boolean fire, double... outputs) {
-        Controls controls = new BrainPlayer(genome(BrainKind.withoutMemory(), outputs))
+        Controls controls = new BrainPlayer(genome(BrainKind.withoutMemory(), outputs), InputSet.BASIC)
                 .decide(new World(1, 0, Worlds.RULES));
         assertEquals(new Controls(turn, thrust, fire), controls);
     }
@@ -74,15 +74,15 @@ class BrainPlayerTest {
     /** A network whose outputs are always the given values. With memory, they grow by these values in every step. */
     private static Genome genome(BrainKind kind, double... outputs) {
         List<NodeGene> nodes = new ArrayList<>();
-        for (int i = 0; i < Senses.INPUTS; i++) {
+        for (int i = 0; i < InputSet.BASIC.count(); i++) {
             nodes.add(new NodeGene(i, NodeType.INPUT, Activation.IDENTITY, null));
         }
-        nodes.add(new NodeGene(Senses.INPUTS, NodeType.BIAS, Activation.IDENTITY, null));
+        nodes.add(new NodeGene(InputSet.BASIC.count(), NodeType.BIAS, Activation.IDENTITY, null));
         List<ConnectionGene> connections = new ArrayList<>();
         for (int i = 0; i < outputs.length; i++) {
-            int id = Senses.INPUTS + 1 + i;
+            int id = InputSet.BASIC.count() + 1 + i;
             nodes.add(new NodeGene(id, NodeType.OUTPUT, Activation.IDENTITY, null));
-            connections.add(new ConnectionGene(i, Senses.INPUTS, id, outputs[i], true));
+            connections.add(new ConnectionGene(i, InputSet.BASIC.count(), id, outputs[i], true));
             if (kind.equals(BrainKind.withMemory())) {
                 connections.add(new ConnectionGene(outputs.length + i, id, id, 1, true));
             }

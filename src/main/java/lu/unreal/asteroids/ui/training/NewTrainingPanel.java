@@ -70,7 +70,8 @@ public final class NewTrainingPanel extends Form {
         fields.setOpaque(false);
         advanced.setOpaque(false);
         startConnections = new Field(advanced, "startConnections",
-                "Connections of each first network (" + Evolution.ALL_CONNECTIONS + ": all, fewer: random ones)",
+                "Connections of each first network (" + Evolution.allConnections(Evolution.DEFAULT.inputs())
+                        + ": all, fewer: random ones)",
                 String.valueOf(Evolution.DEFAULT.startingConnections()));
         addNode = new Field(advanced, "addNode", "Probability of a new node",
                 String.valueOf(Evolution.DEFAULT.addNode()));
@@ -276,13 +277,16 @@ public final class NewTrainingPanel extends Form {
         int length = RunSettings.DEFAULT_GAME_MINUTES;
         Evolution usual = Evolution.DEFAULT;
         boolean startIsRight = startConnections.check(() -> startConnections.checkCount(
-                count -> new Evolution(count, usual.addNode(), 1, usual.weightNudge())));
-        int connections = startIsRight ? startConnections.count() : Evolution.ALL_CONNECTIONS;
+                count -> new Evolution(usual.inputs(), count, usual.addNode(), 1, usual.weightNudge())));
+        int connections = startIsRight ? startConnections.count() : Evolution.allConnections(usual.inputs());
         boolean growthIsRight = startIsRight
-                & addNode.check(() -> new Evolution(connections, addNode.decimal(), 1, usual.weightNudge()))
+                & addNode.check(() -> new Evolution(usual.inputs(), connections, addNode.decimal(), 1,
+                        usual.weightNudge()))
                 & addConnection.check(
-                        () -> new Evolution(connections, usual.addNode(), addConnection.decimal(), usual.weightNudge()))
-                & weightNudge.check(() -> new Evolution(connections, usual.addNode(), 1, weightNudge.decimal()));
+                        () -> new Evolution(usual.inputs(), connections, usual.addNode(), addConnection.decimal(),
+                                usual.weightNudge()))
+                & weightNudge.check(() -> new Evolution(usual.inputs(), connections, usual.addNode(), 1,
+                        weightNudge.decimal()));
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
                 () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, usual)));
         if (!advancedIsRight) {
@@ -306,8 +310,8 @@ public final class NewTrainingPanel extends Form {
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
                 gameMinutes.count(),
-                new Evolution(startConnections.count(), addNode.decimal(), addConnection.decimal(),
-                        weightNudge.decimal()));
+                new Evolution(Evolution.DEFAULT.inputs(), startConnections.count(), addNode.decimal(),
+                        addConnection.decimal(), weightNudge.decimal()));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);

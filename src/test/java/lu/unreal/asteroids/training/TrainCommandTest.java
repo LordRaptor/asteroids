@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import lu.unreal.asteroids.Asteroids;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -66,7 +67,7 @@ class TrainCommandTest {
                 growth[2], growth[3], growth[4], growth[5], growth[6], growth[7]), err);
         assertTrue(out.contains("starting connections 0, new node 0.25, new connection 1.0, weight nudge 0.75"), out);
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
-            assertEquals(new Evolution(0, 0.25, 1, 0.75), run.settings().evolution());
+            assertEquals(new Evolution(InputSet.BASIC, 0, 0.25, 1, 0.75), run.settings().evolution());
             assertEquals(0, run.history().getFirst().best().connections().size());
         }
         assertEquals(2, train("run", "--generations", "1", "--start-connections", "all"));
@@ -126,7 +127,7 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--weight-nudge", "5.1");
         assertUsage("--train", "x", "--start-connections", "some");
         assertUsage("--train", "x", "--start-connections", "-1");
-        assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.ALL_CONNECTIONS + 1));
+        assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.allConnections(InputSet.BASIC) + 1));
         assertUsage("--train", "x", "--start-connections", "none", "--add-connection", "0");
         assertUsage("--train", "x", "--game-minutes", "0");
         assertUsage("--train", "x", "--game-minutes", "61");
@@ -158,7 +159,7 @@ class TrainCommandTest {
         }
         double points = 0;
         for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
-            points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES, new BrainPlayer(champion.best()),
+            points += TrainingGame.play(Seeds.evaluation(game), Worlds.RULES, new BrainPlayer(champion.best(), InputSet.BASIC),
                     3 * 60 * 60, () -> false).score();
         }
         assertTrue(out.contains(String.format(Locale.ROOT, "%.1f", points / Seeds.EVALUATION_GAMES)), out);

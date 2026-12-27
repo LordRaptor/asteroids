@@ -30,9 +30,9 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Balance:** tune fire rates, damage, drop chances, speeds, asteroids and levels in `src/main/resources/balance.json`. It is loaded once into an immutable `Rules`, which every world gets; `new World(seed, extraShips)` uses these standard rules. `Rules` checks every value and names the key if one is wrong. Drop shares are relative to each other, and ammunition must be a multiple of the shots in a volley. Tests never check the numbers in the file: they use `Worlds.RULES` or `Worlds.rulesWith("ship.thrust = 90")`, so changing the balance breaks none. A new key makes rules that were stored earlier unreadable.
 
-**Speed:** changes that only make the game faster must not change any seeded game. `GoldenGamesTest` compares 45 games bit by bit with `src/test/resources/golden`, which has balance values of its own. Results and rejected ideas are in `docs/benchmarks/game.md`.
+**Speed:** changes that only make the game faster must not change any seeded game. `GoldenGamesTest` compares 50 games bit by bit with `src/test/resources/golden`, which has balance values of its own. Results and rejected ideas are in `docs/benchmarks/game.md`.
 
-**Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
+**Players (`player`):** a `Player` turns the state of a world into `Controls` before each step. `Senses` turns a world into the inputs of a network, those of the `InputSet` that is stored with the run; released sets must never change, `BrainPlayer` plays with an Omnius genome, `SpinAndFirePlayer` is the scripted yardstick, and `ui.KeyboardPlayer` is the person at the keyboard. `world` and `player` must not use AWT, Swing or `ui`.
 
 **Training (`training`):** `TrainingRun` trains one generation per call with Omnius and saves it; `TrainingService` does that in the background and tells a `TrainingListener`; `TrainCommand` is the command line. Everything it can do is in classes that the window uses too, such as `TrainingLimit` and `Evaluation`; only reading arguments and printing belong into the command. Results must not depend on the number of threads or on closing and continuing a run, so every game gets its seed from `Seeds`, and scores are added in a fixed order. `TrainingGame` is the only place that creates worlds for training, tests and replays, and all of them last as long as the `RunSettings` say. `Evaluation` also scores after 3 minutes for every run, because longer games give more points. Values of evolution that experiments change belong into `Evolution`, which is stored with the run, so that a changed default leaves old runs as they are. `RunFolder` owns the files of a run and describes their format: a save must leave files that can be opened after every single step. Use `--runs-dir` or `@TempDir` for trials, never the owner's `~/.asteroids`. This package must not use AWT, Swing or `ui`.
 
@@ -45,7 +45,7 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 | Package | Purpose |
 |---|---|
 | `world/` | Rules and state: Rules, World, Ship, Asteroid, Shot, Pickup, Weapon, Level, Field |
-| `player/` | Who controls the ship: Player, Senses, BrainPlayer, SpinAndFirePlayer |
+| `player/` | Who controls the ship: Player, Senses, InputSet, BrainPlayer, SpinAndFirePlayer |
 | `training/` | Evolving players: TrainingRun, TrainingService, RunFolder, TrainingGame, TrainCommand |
 | `ui/` | GameWindow, Screens, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
 | `ui/training/` | TrainingScreen, NewTrainingPanel, RunListPanel, ReplayPanel, ProgressChart, HistoryPanel, OptionsPanel, Session |

@@ -1,8 +1,8 @@
 package lu.unreal.asteroids.player;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import lu.unreal.asteroids.world.Asteroid;
 import lu.unreal.asteroids.world.Field;
 import lu.unreal.asteroids.world.Pickup;
@@ -10,17 +10,14 @@ import lu.unreal.asteroids.world.Ship;
 import lu.unreal.asteroids.world.World;
 
 /**
- * Turns a world into the inputs of a network: only what a person could see, as seen from the ship. All inputs are
- * between -1 and 1. Nearness is 1 at the ship and falls towards 0 with the distance. The shield input is 1 while the
- * ship holds the shield of a pickup, otherwise the share that is left of the time of a new ship's shield. Not
- * thread-safe.
+ * Turns a world into the inputs of a network, those of its {@link InputSet}: only what a person could see, as seen from
+ * the ship. All inputs are between -1 and 1. Nearness is 1 at the ship and falls towards 0 with the distance. The
+ * shield input is 1 while the ship holds the shield of a pickup, otherwise the share that is left of the time of a new
+ * ship's shield. Not thread-safe.
  */
 public final class Senses {
-    /** The number of inputs. */
-    public static final int INPUTS = 28;
     /** The number of outputs a network needs. */
     public static final int OUTPUTS = 3;
-    public static final List<String> INPUT_LABELS = inputLabels();
     public static final List<String> OUTPUT_LABELS = List.of("turn", "thrust", "fire");
 
     private static final int SECTORS = 8;
@@ -45,37 +42,35 @@ public final class Senses {
     private static final int SHIELD = OWN_MOTION + 2;
     private static final int WEAPON = SHIELD + 1;
     private static final int NEAREST_PICKUP = WEAPON + 1;
+    private static final int DANGER = NEAREST_PICKUP + 3;
 
     private static final double HALF_NEAR_DISTANCE = 200;
     private static final double OBJECT_SPEED = 300;
     private static final double OWN_SPEED = 400;
     private static final double SHIELD_SECONDS = 3;
     private static final double LARGEST_RADIUS = 75;
+    /**
+     * With the starting balance, twice as long as a ship needs to turn aside and leave the way of a huge asteroid. Never
+     * change it, because stored players depend on it.
+     */
+    private static final double DANGER_SECONDS = 3;
 
     /** The distance to the nearest asteroid found so far in each sector. */
     private final double[] sectorDistances = new double[SECTORS];
+    private final InputSet set;
 
-    private static List<String> inputLabels() {
-        List<String> labels = new ArrayList<>();
-        for (String sector : List.of("ahead", "ahead right", "right", "behind right", "behind", "behind left",
-                "left", "ahead left")) {
-            labels.add(sector + ": near");
-            labels.add(sector + ": closing");
-        }
-        labels.addAll(List.of("asteroid: right", "asteroid: ahead", "asteroid: near", "asteroid: sideways",
-                "asteroid: size", "speed ahead", "speed right", "shield", "weapon ready",
-                "pickup: right", "pickup: ahead", "pickup: near"));
-        return List.copyOf(labels);
+    public Senses(InputSet set) {
+        this.set = Objects.requireNonNull(set, "set");
     }
 
     /**
      * Reads the current state of a world. Creates no objects.
      *
-     * @param inputs receives the {@link #INPUTS} values, in the order of {@link #INPUT_LABELS}
+     * @param inputs receives the values, in the order of {@link InputSet#labels}
      */
     public void read(World world, double[] inputs) {
-        if (inputs.length != INPUTS) {
-            throw new IllegalArgumentException("inputs must have length " + INPUTS + ": " + inputs.length);
+        if (inputs.length != set.count()) {
+            throw new IllegalArgumentException("inputs must have length " + set.count() + ": " + inputs.length);
         }
         Arrays.fill(inputs, 0);
         Ship ship = world.ship();
@@ -88,6 +83,9 @@ public final class Senses {
         inputs[SHIELD] = ship.holdsShield() ? 1 : ship.shieldShareLeft();
         inputs[WEAPON] = ship.weapon().ready() ? 1 : 0;
         readPickups(world.pickups(), ship, sin, cos, inputs);
+        if (set == InputSet.DANGER) {
+            readDanger(world.asteroids(), ship, sin, cos, inputs);
+        }
     }
 
     private void readAsteroids(List<Asteroid> asteroids, Ship ship, double sin, double cos, double[] inputs) {
@@ -201,6 +199,62 @@ public final class Senses {
                 inputs[NEAREST_PICKUP + 2] = near(distance);
             }
         }
+    }
+
+    /**
+     * Finds the asteroid that hits the ship soonest if both keep their course, with circles around both. "Soon" is 1
+     * at the impact and falls evenly to 0 at {@link #DANGER_SECONDS} before it. The direction is multiplied by it. So
+     * all three inputs are 0 without a danger, and grow from there without a jump when one comes up.
+     */
+    private static void readDanger(List<Asteroid> asteroids, Ship ship, double sin, double cos, double[] inputs) {
+        double soonest = DANGER_SECONDS;
+        double fromX = 0;
+        double fromY = 0;
+        for (int i = 0; i < asteroids.size(); i++) {
+            Asteroid asteroid = asteroids.get(i);
+            double velocityX = asteroid.velocityX() - ship.velocityX();
+            double velocityY = asteroid.velocityY() - ship.velocityY();
+            double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
+            // It can also come across the edges, from the side that it moves away from.
+            double otherX = velocityX > 0 ? -Field.WIDTH : Field.WIDTH;
+            double otherY = velocityY > 0 ? -Field.HEIGHT : Field.HEIGHT;
+            double nearestY = Field.deltaY(ship.y(), asteroid.y());
+            for (double x = Field.deltaX(ship.x(), asteroid.x());
+                    Math.abs(x) - reach <= Math.abs(velocityX) * soonest; x += otherX) {
+                for (double y = nearestY; Math.abs(y) - reach <= Math.abs(velocityY) * soonest; y += otherY) {
+                    double seconds = secondsToImpact(x, y, velocityX, velocityY, reach);
+                    if (seconds < soonest) {
+                        soonest = seconds;
+                        fromX = x;
+                        fromY = y;
+                    }
+                }
+            }
+        }
+        if (soonest < DANGER_SECONDS) {
+            double soon = 1 - soonest / DANGER_SECONDS;
+            double distance = Math.sqrt(fromX * fromX + fromY * fromY);
+            inputs[DANGER] = distance > 0 ? soon * clamp((-fromX * cos - fromY * sin) / distance) : 0;
+            inputs[DANGER + 1] = distance > 0 ? soon * clamp((fromY * cos - fromX * sin) / distance) : soon;
+            inputs[DANGER + 2] = soon;
+        }
+    }
+
+    /**
+     * Returns when something comes as near as {@code reach}: 0 if it already is and still comes closer, and infinity
+     * if it never does or moves away.
+     */
+    private static double secondsToImpact(double x, double y, double velocityX, double velocityY, double reach) {
+        double approach = -(x * velocityX + y * velocityY);
+        if (approach <= 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double outside = x * x + y * y - reach * reach;
+        if (outside <= 0) {
+            return 0;
+        }
+        double root = approach * approach - (velocityX * velocityX + velocityY * velocityY) * outside;
+        return root < 0 ? Double.POSITIVE_INFINITY : outside / (approach + Math.sqrt(root));
     }
 
     private static double near(double distance) {

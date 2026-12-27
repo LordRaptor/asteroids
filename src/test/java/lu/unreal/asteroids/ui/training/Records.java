@@ -9,6 +9,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.omnius.genome.Activation;
@@ -32,7 +33,7 @@ final class Records {
 
     /** Networks that grow a little from one to the next. */
     private static List<Genome> genomes() {
-        Settings settings = Settings.builder(Senses.INPUTS, Senses.OUTPUTS, BrainKind.withoutMemory())
+        Settings settings = Settings.builder(InputSet.BASIC.count(), Senses.OUTPUTS, BrainKind.withoutMemory())
                 .outputActivation(Activation.TANH).build();
         Trainer trainer = Trainer.create(Neat.create(settings, 7),
                 TrainerSettings.builder().populationSize(20).parallel(false).build());

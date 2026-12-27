@@ -8,7 +8,7 @@ public final class Ship {
     static final double[] HULL_X = {0, -6, 0, 6};
     static final double[] HULL_Y = {10, -10, -6, -10};
     /** No point of the hull is farther than this from the position. */
-    static final double HULL_RADIUS = 12;
+    public static final double HULL_RADIUS = 12;
 
     private static final double GUN_MOUNT_Y = 11;
 

@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
@@ -231,7 +232,8 @@ class TrainingServiceTest {
         // Networks that don't fit the game.
         RunSettings settings = settings(4, 2);
         Trainer trainer = Trainer.create(
-                Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), settings.seed()),
+                Neat.create(Settings.builder(InputSet.BASIC.count(), 1, BrainKind.withoutMemory()).build(),
+                        settings.seed()),
                 TrainerSettings.builder().populationSize(4).build());
         GenerationReport report = trainer.evolve((genome, random) -> 1);
         try (RunFolder folder = RunFolder.create(root, settings)) {

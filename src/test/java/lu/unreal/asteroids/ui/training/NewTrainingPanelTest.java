@@ -17,6 +17,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
@@ -178,7 +179,7 @@ class NewTrainingPanelTest {
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(6, 0.25, 0.5, 0.75), run.settings().evolution());
+            assertEquals(new Evolution(InputSet.BASIC, 6, 0.25, 0.5, 0.75), run.settings().evolution());
             assertEquals(10, run.settings().gameMinutes());
         }
     }

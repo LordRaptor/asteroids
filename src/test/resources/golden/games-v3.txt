@@ -43,3 +43,8 @@ seed=2 player=random-crowded steps=7200 score=19025 level=1 shieldHits=1 hash=4b
 seed=3 player=random-crowded steps=7200 score=18950 level=1 shieldHits=0 hash=5fe423cf6ae2ac56
 seed=4 player=random-crowded steps=7200 score=19350 level=1 shieldHits=3 hash=0f5b520b4b2124b2
 seed=5 player=random-crowded steps=7200 score=22725 level=1 shieldHits=2 hash=249853a96e8a0ffe
+seed=1 player=random-crowded-danger steps=7200 score=19525 level=1 shieldHits=2 hash=ad00d66a4b55fba0
+seed=2 player=random-crowded-danger steps=7200 score=19025 level=1 shieldHits=1 hash=72bf3966bd2be14f
+seed=3 player=random-crowded-danger steps=7200 score=18950 level=1 shieldHits=0 hash=07dce3551f8cd7bf
+seed=4 player=random-crowded-danger steps=7200 score=19350 level=1 shieldHits=3 hash=469f0c793535ec09
+seed=5 player=random-crowded-danger steps=7200 score=22725 level=1 shieldHits=2 hash=9de2d824babac17b
