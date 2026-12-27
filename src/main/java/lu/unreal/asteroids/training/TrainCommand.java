@@ -26,16 +26,17 @@ public final class TrainCommand {
               asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N]
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
+                        [--weight-nudge X]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
             --minutes sets an end. --start-connections says how many random connections each of the first networks has,
             or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
-            node or connection. These can only be chosen for a new run.
+            node or connection. --weight-nudge says how far a child's weights move, from 0 to 5. These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection");
+            "--add-connection", "--weight-nudge");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -128,20 +129,20 @@ public final class TrainCommand {
         throw new UsageException(option + " must be a whole number from " + lowest + " to " + highest + ": " + value);
     }
 
-    private Optional<Double> probability(String option) {
+    private Optional<Double> decimal(String option, double highest) {
         String value = options.get(option);
         if (value == null) {
             return Optional.empty();
         }
         try {
             double number = Double.parseDouble(value);
-            if (number >= 0 && number <= 1) {
+            if (number >= 0 && number <= highest) {
                 return Optional.of(number);
             }
         } catch (NumberFormatException e) {
             // Same message as for a number out of range.
         }
-        throw new UsageException(option + " must be a number from 0 to 1: " + value);
+        throw new UsageException(option + " must be a number from 0 to " + format("%.0f", highest) + ": " + value);
     }
 
     private Optional<Integer> startingConnections() {
@@ -195,8 +196,9 @@ public final class TrainCommand {
         Optional<Long> population = number("--population", 2, 10_000);
         Optional<Long> games = number("--games", 1, 100);
         Optional<Integer> start = startingConnections();
-        Optional<Double> addNode = probability("--add-node");
-        Optional<Double> addConnection = probability("--add-connection");
+        Optional<Double> addNode = decimal("--add-node", 1);
+        Optional<Double> addConnection = decimal("--add-connection", 1);
+        Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
         TrainingLimit limit = new TrainingLimit(
                 number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
                 number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
@@ -212,7 +214,8 @@ public final class TrainCommand {
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
                     || start.isPresent() && start.get() != saved.evolution().startingConnections()
                     || addNode.isPresent() && addNode.get() != saved.evolution().addNode()
-                    || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()) {
+                    || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
+                    || weightNudge.isPresent() && weightNudge.get() != saved.evolution().weightNudge()) {
                 run.close();
                 err.println("This run was started with other settings, which can't be changed: " + describe(saved));
                 return WRONG_ARGUMENTS;
@@ -225,7 +228,7 @@ public final class TrainCommand {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
             }
             Evolution evolution = new Evolution(connections, addNode.orElse(Evolution.DEFAULT.addNode()),
-                    newConnection);
+                    newConnection, weightNudge.orElse(Evolution.DEFAULT.weightNudge()));
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
@@ -362,7 +365,8 @@ public final class TrainCommand {
         return "seed " + settings.seed() + ", population " + settings.population() + ", games per player "
                 + settings.gamesPerPlayer() + ", starting connections "
                 + settings.evolution().startingConnections() + ", new node "
-                + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection();
+                + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
+                + ", weight nudge " + settings.evolution().weightNudge();
     }
 
     private static String format(String format, Object... values) {

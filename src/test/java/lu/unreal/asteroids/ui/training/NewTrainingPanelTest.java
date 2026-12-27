@@ -172,11 +172,12 @@ class NewTrainingPanelTest {
             type(panel, "startConnections", "6");
             type(panel, "addNode", "0.25");
             type(panel, "addConnection", "0,5");
+            type(panel, "weightNudge", "0.75");
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(6, 0.25, 0.5), run.settings().evolution());
+            assertEquals(new Evolution(6, 0.25, 0.5, 0.75), run.settings().evolution());
         }
     }
 
@@ -197,10 +198,13 @@ class NewTrainingPanelTest {
             assertFalse(addNode.getParent().isVisible());
             type(panel, "addNode", "1.5");
             type(panel, "addConnection", "often");
+            type(panel, "weightNudge", "6");
             assertFalse(panel.check());
             assertTrue(addNode.getParent().isVisible());
             assertTrue(error(panel, "addNode").contains("1.5"), error(panel, "addNode"));
             assertFalse(error(panel, "addConnection").isBlank());
+            assertTrue(error(panel, "weightNudge").contains("6"), error(panel, "weightNudge"));
+            type(panel, "weightNudge", "0");
             type(panel, "addNode", "0");
             type(panel, "addConnection", "0");
             type(panel, "startConnections", "3");

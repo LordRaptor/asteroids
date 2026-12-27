@@ -60,21 +60,23 @@ class TrainCommandTest {
 
     @Test
     void networksOfANewRunGrowAsAsked() throws IOException {
-        String[] growth = {"--start-connections", "none", "--add-node", "0.25", "--add-connection", "1"};
+        String[] growth = {"--start-connections", "none", "--add-node", "0.25", "--add-connection", "1",
+            "--weight-nudge", "0.75"};
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", growth[0], growth[1],
-                growth[2], growth[3], growth[4], growth[5]), err);
-        assertTrue(out.contains("starting connections 0, new node 0.25, new connection 1.0"), out);
+                growth[2], growth[3], growth[4], growth[5], growth[6], growth[7]), err);
+        assertTrue(out.contains("starting connections 0, new node 0.25, new connection 1.0, weight nudge 0.75"), out);
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
-            assertEquals(new Evolution(0, 0.25, 1), run.settings().evolution());
+            assertEquals(new Evolution(0, 0.25, 1, 0.75), run.settings().evolution());
             assertEquals(0, run.history().getFirst().best().connections().size());
         }
         assertEquals(2, train("run", "--generations", "1", "--start-connections", "all"));
         assertEquals(2, train("run", "--generations", "1", "--add-node", "0.5"));
         assertEquals(2, train("run", "--generations", "1", "--add-connection", "0.5"));
+        assertEquals(2, train("run", "--generations", "1", "--weight-nudge", "0.5"));
         assertTrue(err.contains("new connection 1.0"), err);
         assertEquals(0, train("run", "--generations", "1"), err);
         assertEquals(0, train("run", "--generations", "1", growth[0], growth[1], growth[2], growth[3], growth[4],
-                growth[5]), err);
+                growth[5], growth[6], growth[7]), err);
     }
 
     @Test
@@ -104,6 +106,7 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--add-node", "1.1");
         assertUsage("--train", "x", "--add-connection", "NaN");
         assertUsage("--train", "x", "--add-connection", "x");
+        assertUsage("--train", "x", "--weight-nudge", "5.1");
         assertUsage("--train", "x", "--start-connections", "some");
         assertUsage("--train", "x", "--start-connections", "-1");
         assertUsage("--train", "x", "--start-connections", String.valueOf(Evolution.ALL_CONNECTIONS + 1));

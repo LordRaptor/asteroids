@@ -51,6 +51,7 @@ public final class NewTrainingPanel extends Form {
     private final Field startConnections;
     private final Field addNode;
     private final Field addConnection;
+    private final Field weightNudge;
     private final JButton start = Look.button("Start training", this::create);
     private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
@@ -74,6 +75,8 @@ public final class NewTrainingPanel extends Form {
                 String.valueOf(Evolution.DEFAULT.addNode()));
         addConnection = new Field(advanced, "addConnection", "Probability of a new connection",
                 String.valueOf(Evolution.DEFAULT.addConnection()));
+        weightNudge = new Field(advanced, "weightNudge", "How far a child's weights move (0 to 5)",
+                String.valueOf(Evolution.DEFAULT.weightNudge()));
         showAdvanced(false);
         JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         toggle.setOpaque(false);
@@ -221,11 +224,11 @@ public final class NewTrainingPanel extends Form {
             return number().intValueExact();
         }
 
-        double probability() {
+        double decimal() {
             try {
                 return Double.parseDouble(text().replace(',', '.'));
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Enter a number from 0 to 1, such as 0.05", e);
+                throw new IllegalArgumentException("Enter a number, such as 0.05", e);
             }
         }
 
@@ -268,12 +271,13 @@ public final class NewTrainingPanel extends Form {
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
         Evolution usual = Evolution.DEFAULT;
         boolean startIsRight = startConnections.check(() -> startConnections.checkCount(
-                count -> new Evolution(count, usual.addNode(), 1)));
+                count -> new Evolution(count, usual.addNode(), 1, usual.weightNudge())));
         int connections = startIsRight ? startConnections.count() : Evolution.ALL_CONNECTIONS;
         boolean growthIsRight = startIsRight
-                & addNode.check(() -> new Evolution(connections, addNode.probability(), 1))
+                & addNode.check(() -> new Evolution(connections, addNode.decimal(), 1, usual.weightNudge()))
                 & addConnection.check(
-                        () -> new Evolution(connections, usual.addNode(), addConnection.probability()));
+                        () -> new Evolution(connections, usual.addNode(), addConnection.decimal(), usual.weightNudge()))
+                & weightNudge.check(() -> new Evolution(connections, usual.addNode(), 1, weightNudge.decimal()));
         if (!growthIsRight) {
             showAdvanced(true); // Otherwise nobody would see what is wrong.
         }
@@ -282,7 +286,8 @@ public final class NewTrainingPanel extends Form {
                 & seed.check(seed::seed)
                 & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, usual)))
                 & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, usual)));
-        Stream.of(name, seed, population, games, startConnections, addNode, addConnection).filter(Field::isWrong).findFirst()
+        Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge)
+                .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
     }
@@ -292,7 +297,8 @@ public final class NewTrainingPanel extends Form {
             return;
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
-                new Evolution(startConnections.count(), addNode.probability(), addConnection.probability()));
+                new Evolution(startConnections.count(), addNode.decimal(), addConnection.decimal(),
+                        weightNudge.decimal()));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -326,7 +332,8 @@ public final class NewTrainingPanel extends Form {
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
-        for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection)) {
+        for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
+                weightNudge)) {
             field.input.setEnabled(!busy);
         }
     }

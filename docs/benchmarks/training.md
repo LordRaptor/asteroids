@@ -1,8 +1,128 @@
 # Training settings
 
+## Starting connections decide whether players learn to aim
+
+Measured in the night to 2026-12-27 with rules version 3, population 150 and 5 games per player. New runs now start with 6 random connections instead of all 87, and use larger probabilities of a new node (0.1 instead of 0.03) and a new connection (0.2 instead of 0.05) and a larger `weightNudge` (0.6 instead of 0.3).
+
+**Method:** all runs in a table had the same seeds and the same number of game steps. The points are the average of the best player, chosen by the 10 test games, in the 100 evaluation games. "Good" means at least 12,000 points. That line was drawn after the first results, because most runs end in one of two groups: players that hit with about 13% of their shots and get about 6,000 points, or players that hit with about 44% and get about 20,000. Of all 204 runs, 77 ended below 7,000 points, 89 above 17,000 and 38 in between. So look at the number of good runs too; an average mixes the two groups.
+
+### Confirmation
+
+Eight seeds (201 to 208) that were not used to choose anything, 400 million steps each:
+
+| Settings | Points for each seed | Average | Good |
+|---|---|---|---|
+| before: all 87 connections | 14142, 6578, 6233, 10565, 6128, 6152, 6184, 6463 | 7805 | 1 of 8 |
+| **6 random, `weightNudge` 0.6 (new default)** | 20717, 19914, 19301, 19795, 19249, 5911, 21134, 19806 | 18228 | 7 of 8 |
+| 6 random, `weightNudge` 0.3 | 18428, 14361, 5702, 16078, 21034, 4966, 19861, 19535 | 14995 | 6 of 8 |
+| none, `weightNudge` 0.6 | 4933, 20842, 7661, 20690, 13634, 20098, 19646, 19078 | 15822 | 6 of 8 |
+
+7 of 8 against 1 of 8 would be chance in about 1% of cases (Fisher's exact test, two-sided). The three variants with few connections can't be told apart; the new default is the best of them here and has the varied start the owner asked for.
+
+The same runs in more detail, as averages:
+
+| Settings | After 25%, 50%, 75%, 100% of the steps | Generations | Hidden nodes, connections of the best | Seconds on one thread |
+|---|---|---|---|---|
+| before | 6252, 6802, 6887, 7805 | 85 | 2.4, 91 | 674 |
+| new default | 12819, 16583, 18074, 18228 | 87 | 5.2, 23 | 535 |
+| 6 random, 0.3 | 7987, 11028, 13291, 14995 | 90 | 6.6, 26 | 569 |
+| none, 0.6 | 7553, 11098, 14796, 15822 | 102 | 6.5, 22 | 560 |
+
+The number of species still swings widely, with a median of 10 in all four variants. The highest numbers were 95 before and 62 with no starting connections. With 6 random ones, all 150 players of generation 0 can be a species of their own; after that there were at most 87. With few connections, 17 to 19% of the generations had a single species, before 6%.
+
+### One hour with the game itself
+
+`--minutes 60 --threads 2`, both settings at the same time, with the code of commit c9bd0bd and the values given as options. `SpinAndFirePlayer` gets 1,516 points and hits with 19%.
+
+| Settings, seed | Generations | After 5 minutes | After 30 minutes | After 60 minutes | Times the script | Hit rate | Hidden nodes, connections |
+|---|---|---|---|---|---|---|---|
+| new, 301 | 737 | 19,542 | 19,414 | 20,281 | 13.4 | 44% | 42, 172 |
+| new, 302 | 741 | 19,860 | 22,156 | 22,156 | 14.6 | 46% | 36, 136 |
+| before, 301 | 598 | 6,425 | 6,742 | 6,207 | 4.1 | 14% | 9, 106 |
+| before, 302 | 580 | 5,712 | 5,510 | 6,394 | 4.2 | 14% | 6, 107 |
+
+- All four runs beat the goal of 1.5 times the script.
+- The new settings reach most of their score within 5 minutes and then hardly improve. Their networks go on growing without playing much better, to about 60 hidden nodes.
+- The old settings stay where they were after 5 minutes. Their networks also grew, to 13 to 16 hidden nodes, and that didn't help.
+
+So it isn't the lack of hidden nodes that held the players back. Good players had only 4 or 5 hidden nodes and about 20 connections when they first got good. A likely reason is that a mutation nudges all weights at once, which disturbs a network of 87 connections more than one of 10. That was not tested on its own.
+
+### Screening and tuning
+
+250 million steps each. Seeds 101 to 103, everything starting with all 87 connections:
+
+| Settings | Points for each seed | Average | Good |
+|---|---|---|---|
+| before | 6365, 7317, 6535 | 6739 | 0 of 3 |
+| new node 0.1, new connection 0.2 | 5836, 7624, 5229 | 6229 | 0 of 3 |
+| the same with threshold steps of 0.05 for steadier species | 6110, 10018, 6441 | 7523 | 0 of 3 |
+| `weightNudge` 0.15 | 6272, 6918, 5825 | 6338 | 0 of 3 |
+| best 10% become parents instead of 20% | 4970, 6901, 6238 | 6036 | 0 of 3 |
+| 60% of the children have one parent instead of 25% | 5969, 5662, 5719 | 5783 | 0 of 3 |
+| a single species | 6457, 8965, 5974 | 7132 | 0 of 3 |
+
+The same seeds, new node 0.1 and new connection 0.2 unless stated:
+
+| Starting connections | Points for each seed | Average | Good |
+|---|---|---|---|
+| none | 19952, 18977, 5857 | 14928 | 2 of 3 |
+| none, new connection 0.5 | 20393, 20653, 6217 | 15754 | 2 of 3 |
+| 3 random | 5372, 6336, 13446 | 8384 | 1 of 3 |
+| 6 random | 18942, 19863, 18610 | 19138 | 3 of 3 |
+| 12 random | 5639, 21030, 18777 | 15148 | 2 of 3 |
+
+Early on, starting with none is slowest, and starting with all 87 is fastest up to generation 10. There is no clear order among 3, 6 and 12. Average fitness of the generation, averaged over the three seeds:
+
+| Starting connections | Generation 5 | 10 | 20 | 40 |
+|---|---|---|---|---|
+| none | 1051 | 1430 | 2583 | 6021 |
+| 3 random | 1784 | 3195 | 4636 | 6002 |
+| 6 random | 1755 | 2335 | 4571 | 12525 |
+| 12 random | 1684 | 3343 | 4780 | 8598 |
+| all 87 | 2337 | 3660 | 4816 | 5432 |
+
+Seeds 104 to 111, each with one change from 6 random connections, new node 0.1, new connection 0.2, `weightNudge` 0.3:
+
+| Change | Points for each seed | Average | Good |
+|---|---|---|---|
+| nothing | 6307, 21136, 15532, 5551, 5760, 7081, 19980, 19747 | 12636 | 4 of 8 |
+| no starting connections | 20600, 15899, 20345, 5566, 7684, 18324, 14511, 19064 | 15249 | 6 of 8 |
+| 12 random connections | 5830, 6708, 21271, 13617, 6288, 6024, 6770, 9625 | 9516 | 2 of 8 |
+| new connection 0.5 | 5495, 6279, 19541, 20065, 6606, 21256, 20709, 19953 | 14988 | 5 of 8 |
+| new node 0.2 | 5813, 6275, 5697, 5615, 10403, 18642, 12297, 18171 | 10364 | 3 of 8 |
+| `weightNudge` 0.6 | 19295, 20914, 18370, 20003, 16792, 20175, 6209, 18288 | 17505 | 7 of 8 |
+| `weightNudge` 0.15 | 14498, 6069, 18514, 5350, 21435, 20276, 6433, 19176 | 13968 | 5 of 8 |
+| `replaceWeightProbability` 0.1 instead of 0.02 | 19110, 7784, 21271, 16903, 7119, 20571, 5496, 20645 | 14862 | 5 of 8 |
+| 60% of the children have one parent | 18967, 13666, 19834, 6504, 5791, 18844, 20498, 21941 | 15755 | 6 of 8 |
+| best 40% become parents | 6065, 6202, 20517, 20820, 19799, 6329, 9476, 20955 | 13770 | 4 of 8 |
+| species stop breeding after 15 generations without progress instead of 30 | 7207, 21136, 14463, 5551, 5760, 7081, 20130, 19747 | 12634 | 4 of 8 |
+| threshold steps of 0.05 | 20822, 6113, 19088, 5646, 5169, 21559, 5509, 20738 | 13080 | 4 of 8 |
+
+Seeds 112 to 119, combinations with a larger nudge:
+
+| Settings | Points for each seed | Average | Good |
+|---|---|---|---|
+| 6 random, `weightNudge` 0.6 | 6139, 19601, 20194, 18729, 20718, 21356, 6463, 6006 | 14900 | 5 of 8 |
+| the same with `weightNudge` 1.0 | 5980, 20832, 18225, 5180, 5987, 20530, 19795, 6221 | 12843 | 4 of 8 |
+| with new connection 0.5 | 5436, 20004, 16110, 15826, 20176, 5496, 9608, 15694 | 13543 | 5 of 8 |
+| with 60% of the children from one parent | 18487, 20741, 4895, 6623, 20995, 10024, 7484, 5965 | 11901 | 3 of 8 |
+| none instead of 6 random | 8945, 6693, 21166, 19462, 20738, 12730, 20271, 20727 | 16341 | 6 of 8 |
+
+None of these changes beats the others by more than chance, so apart from the four new values everything keeps its setting. Eight seeds would only show a large difference.
+
+### Not checked
+
+- Why the new settings level off at about 20,000 points. The limit of 3 minutes for a training game is one idea, but nothing here supports or excludes it.
+- For networks with few connections, whether the larger probabilities of a new node (0.1) and a new connection (0.2) are better than the old 0.03 and 0.05. They were never compared.
+- Other games for the scores. All runs, also those of the confirmation, were scored in the same 100 evaluation games. So the confirmation is independent in its training seeds, but not in the games that give the points.
+- Other numbers of players or games per player, networks with memory, other functions of hidden nodes, and the elite size.
+- The four new values one by one against all 87 connections. Only more nodes and connections, and a smaller nudge, were tried there.
+
+## Earlier: all inputs connected from the start
+
 Measured on 2026-12-26 with rules version 3, population 150 and 5 games per player. Runs in a table had the same number of game steps, not the same time or generations. Each cell is the average of 3 seeds, with the lowest and highest in brackets. Scores come from games that were used neither for training nor to choose the best player.
 
-## Why training stalled
+### Why training stalled
 
 With Omnius's default mutations, the best players stopped improving after about 35 generations. These runs all continue the same three stalled populations:
 
@@ -23,20 +143,20 @@ A second round, longer and all with `weightNudge` 0.3:
 
 The best players of these short continuations don't differ by more than the spread. The averages do.
 
-## Check from the start, with three other seeds
+### Check from the start, with three other seeds
 
 | Settings | Points of the best player | Average fitness of all players |
 |---|---|---|
 | before | 5678 (5108-5965) | 2700 (2473-2978) |
 | `weightNudge` 0.3, `replaceWeightProbability` 0.02 | 7057 (6427-7759) | 5006 (4968-5028) |
 
-These two values are now the defaults. The runs had 110 million steps each, which is 32 to 44 generations.
+These two values became the defaults; `weightNudge` is 0.6 since the measurements above. The runs had 110 million steps each, which is 32 to 44 generations.
 
-## What did not help
+### What did not help
 
 - Steadier species: a smaller threshold step keeps 4 to 19 species instead of 1 to 80, but the scores were no better.
 - Letting the 5 best players of a generation play the test games instead of one: about 100 points more over 39 runs, which can be chance.
 
-## What limits the players now
+### What limited the players then
 
 Measured with the best players of the stalled runs: level 1 holds 7900 points, and they rarely finish it. In 19 to 31% of their games they fail to hit the last small asteroids for 20 seconds, which ends the game. The score of one player varies by 2100 to 4200 points from game to game, so the average of 10 test games is off by about 1000.

@@ -9,16 +9,20 @@ import lu.unreal.asteroids.player.Senses;
  *        random ones, different in each network, or {@link #ALL_CONNECTIONS}
  * @param addNode the probability that a child gets a new hidden node, from 0 to 1
  * @param addConnection the probability that a child gets a new connection, from 0 to 1
+ * @param weightNudge how far a mutation moves each weight: the standard deviation, from 0 to {@link #LARGEST_NUDGE}
  */
-public record Evolution(int startingConnections, double addNode, double addConnection) {
+public record Evolution(int startingConnections, double addNode, double addConnection, double weightNudge) {
     /** The number of connections from every input and the bias to every output. */
     public static final int ALL_CONNECTIONS = (Senses.INPUTS + 1) * Senses.OUTPUTS;
 
-    /** What new runs use unless the user chooses something else. */
-    public static final Evolution DEFAULT = new Evolution(ALL_CONNECTIONS, 0.03, 0.05);
+    /** No weight is further from 0 than this. */
+    public static final double LARGEST_NUDGE = 5;
+
+    /** What new runs use unless the user chooses something else. See {@code docs/benchmarks/training.md}. */
+    public static final Evolution DEFAULT = new Evolution(6, 0.1, 0.2, 0.6);
 
     /** What all runs used before the values were stored with them. It must never change. */
-    static final Evolution BEFORE_STORED = new Evolution(ALL_CONNECTIONS, 0.03, 0.05);
+    static final Evolution BEFORE_STORED = new Evolution(ALL_CONNECTIONS, 0.03, 0.05, 0.3);
 
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public Evolution {
@@ -27,6 +31,9 @@ public record Evolution(int startingConnections, double addNode, double addConne
         }
         checkProbability(addNode);
         checkProbability(addConnection);
+        if (!(weightNudge >= 0 && weightNudge <= LARGEST_NUDGE)) {
+            throw new IllegalArgumentException("Must be from 0 to " + LARGEST_NUDGE + ": " + weightNudge);
+        }
         if (startingConnections == 0 && addConnection == 0) {
             throw new IllegalArgumentException("Must be more than 0 if networks start with none");
         }

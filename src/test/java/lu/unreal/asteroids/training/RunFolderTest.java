@@ -33,7 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    new Evolution(0, 0.123, 0.456), Instant.parse("2026-12-26T10:15:30.123456789Z"));
+                    new Evolution(0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     @TempDir
     private Path root;
@@ -74,6 +74,7 @@ class RunFolderTest {
         Path file = folder.resolve("run.json");
         JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         json.remove("evolution");
+        json.addProperty("format", 1);
         Files.writeString(file, json.toString());
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(Evolution.BEFORE_STORED, run.settings().evolution());
@@ -84,21 +85,25 @@ class RunFolderTest {
     void theTrainerUsesTheStoredEvolution() {
         for (int connections : new int[] {0, 6, Evolution.ALL_CONNECTIONS}) {
             Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 10, 1, 1, Worlds.RULES,
-                    new Evolution(connections, 0.123, 0.456), Instant.EPOCH));
+                    new Evolution(connections, 0.123, 0.456, 0.789), Instant.EPOCH));
             for (Genome genome : started.genomes()) {
                 assertEquals(connections, genome.connections().size());
             }
             Settings used = started.neat().settings();
             assertEquals(0.123, used.addNodeProbability());
             assertEquals(0.456, used.addConnectionProbability());
+            assertEquals(0.789, used.weightNudge());
         }
     }
 
     @Test
-    void onlyRandomConnectionsNeedANewFormat() throws IOException {
-        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS);
-        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0);
-        assertStored("{\"format\":2,", "\"startingConnections\":6", 6);
+    void onlyNewSettingsNeedANewFormat() throws IOException {
+        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.3);
+        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0, 0.3);
+        assertStored("{\"format\":2,", "\"startingConnections\":6", 6, 0.3);
+        assertStored("{\"format\":3,", "\"startingConnections\":6", 6, 0.6);
+        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.ALL_CONNECTIONS, 0.6);
+        assertStored("{\"format\":3,", "\"weightNudge\":0.6", 0, 0.6);
     }
 
     @Test
@@ -106,7 +111,7 @@ class RunFolderTest {
         String evolution = "\"evolution\":{\"startingConnections\":6,\"addNode\":0.1,\"addConnection\":0.2}";
         Path file;
         try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 7, Worlds.RULES,
-                new Evolution(6, 0.1, 0.2), Instant.EPOCH))) {
+                new Evolution(6, 0.1, 0.2, 0.3), Instant.EPOCH))) {
             file = run.folder().resolve("run.json");
         }
         String good = Files.readString(file);
@@ -117,7 +122,8 @@ class RunFolderTest {
             assertRefused(file, good.replace("\"format\":2", "\"format\":" + format), "no format " + format);
         }
         assertRefused(file, good.replace("\"format\":2", "\"format\":2.9"), "format must be a whole number");
-        assertRefused(file, good.replace("\"format\":2", "\"format\":1"), "ALL or NONE in format 1: 6");
+        assertRefused(file, good.replace("\"format\":2", "\"format\":1"), "ALL or NONE, or a number from format 2 on: 6");
+        assertRefused(file, good.replace("\"format\":2", "\"format\":3"), "weightNudge must be a number");
         assertRefused(file, good.replace("\"startingConnections\":6,", ""), "startingConnections must be a number");
         for (String value : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
             assertRefused(file, good.replace("Connections\":6", "Connections\":" + value),
@@ -137,8 +143,9 @@ class RunFolderTest {
         assertEquals(content, Files.readString(file));
     }
 
-    private void assertStored(String start, String part, int connections) throws IOException {
-        Evolution evolution = new Evolution(connections, 0.1, 0.2);
+    private void assertStored(String start, String part, int connections, double nudge)
+            throws IOException {
+        Evolution evolution = new Evolution(connections, 0.1, 0.2, nudge);
         Path folder;
         try (RunFolder run = RunFolder.create(root,
                 new RunSettings("run", 1, 4, 3, 7, Worlds.RULES, evolution, Instant.EPOCH))) {

@@ -314,7 +314,8 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append(settings.evolution().startingConnections() == Evolution.ALL_CONNECTIONS ? "all"
                         : settings.evolution().startingConnections())
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
-                .append("\nProbability of a new connection: ").append(settings.evolution().addConnection());
+                .append("\nProbability of a new connection: ").append(settings.evolution().addConnection())
+                .append("\nWeight nudge: ").append(settings.evolution().weightNudge());
         if (record != null) {
             text.append("\n\nGeneration ").append(Look.number(record.generation()))
                     .append("\nTest score: ").append(Look.number(record.testScore()))

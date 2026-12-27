@@ -177,7 +177,7 @@ public interface TrainingListener { void generationFinished(GenerationRecord rec
 
 **A generation:** call `trainer.evolveTogether`. Submit one task per genome and game, each with its own `BrainPlayer`. Average the fitness in game order, so that thread timing cannot change the sum. Then the generation's best plays the 10 test seeds; the test score is the average of the points. Both happen inside the scorer, because `evolveTogether` moves the trainer on as soon as the scorer returns: cancelling during the test games must leave it unchanged too. Save, then return.
 
-**NeatDefaults:** 28 inputs, 3 outputs, `BrainKind.withoutMemory()`, output `TANH`, hidden `TANH` and `RELU`, `InitialConnections.ALL`, `removeConnectionProbability(0.02)`, `weightNudge(0.3)`, `replaceWeightProbability(0.02)`, compatibility threshold 1.5, `SpeciationSettings.towards(10)`, species stagnation limit 30, population stagnation limit 0 (off), `parallel(false)`. Task 5 may change these.
+**NeatDefaults:** 28 inputs, 3 outputs, `BrainKind.withoutMemory()`, output `TANH`, hidden `TANH` and `RELU`, 6 random starting connections, new node 0.1, new connection 0.2, `removeConnectionProbability(0.02)`, `weightNudge(0.6)`, `replaceWeightProbability(0.02)`, compatibility threshold 1.5, `SpeciationSettings.towards(10)`, species stagnation limit 30, population stagnation limit 0 (off), `parallel(false)`. Changed by Task 5, see `docs/benchmarks/training.md`.
 
 - [x] **Step 1: Write the failing tests** (population 20, 2 games, 5 generations; use a package-private step limit so each takes seconds)
   - `threadsDoNotChangeResults`: 1 and 4 threads give equal histories, genomes included.
@@ -215,8 +215,9 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 **Files:** Modify `training/NeatDefaults.java` if needed. Extend `docs/benchmarks/training.md`.
 
-- [ ] **Step 1:** Train one run with default settings for 5 minutes, then `--evaluate`. If the test score does not rise, find out why before a longer run: watch the senses and outputs of the champion, the number of species and the share of games that end by the 20-second limit.
-- [ ] **Step 2:** Train with the final defaults for one hour (`--minutes 60`). The champion must reach at least 1.5 times the average score of `SpinAndFirePlayer` on the evaluation seeds (`--evaluate`). Record the result either way, with seed, commit and generations.
-- [ ] **Step 3:** If it misses, look at its hit rate and turning. If it spins and fires all the time, change the fitness to `score * (0.5 + 0.5 * shotsHit / max(1, shotsFired)) + seconds`, update its test and repeat Step 2. Make at most three one-hour attempts, then report to the coordinator.
-- [ ] **Step 4:** Do all of this in a runs folder of its own (`--runs-dir`), never in the owner's `~/.asteroids/runs`. Say in the report where the final run is, so the owner can watch it.
-- [ ] **Step 5:** Commit `docs: record training results`.
+- [x] **Step 1:** Train one run with default settings for 5 minutes, then `--evaluate`. If the test score does not rise, find out why before a longer run: watch the senses and outputs of the champion, the number of species and the share of games that end by the 20-second limit.
+- [x] **Step 2:** Train with the final defaults for one hour (`--minutes 60`). The champion must reach at least 1.5 times the average score of `SpinAndFirePlayer` on the evaluation seeds (`--evaluate`). Record the result either way, with seed, commit and generations. **Result:** 13.4 and 14.6 times the script with seeds 301 and 302, see `docs/benchmarks/training.md`.
+- [x] **Step 3:** If it misses, look at its hit rate and turning. If it spins and fires all the time, change the fitness to `score * (0.5 + 0.5 * shotsHit / max(1, shotsFired)) + seconds`, update its test and repeat Step 2. Make at most three one-hour attempts, then report to the coordinator.
+  Not needed: it did not miss.
+- [x] **Step 4:** Do all of this in a runs folder of its own (`--runs-dir`), never in the owner's `~/.asteroids/runs`. Say in the report where the final run is, so the owner can watch it.
+- [x] **Step 5:** Commit `docs: record training results`.
