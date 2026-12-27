@@ -281,7 +281,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
 
     private void updateTest() {
         testBest.setText(best == null ? "Test the best player"
-                : "Test generation " + Look.number(best.generation()) + " (best)");
+                : "Test generation " + Look.number(best.generation()) + (training.settings().risingStartLevels() ? " (best from level 1)" : " (best)"));
         testBest.setEnabled(test == null && best != null);
         testSelected.setText(selected == null ? "Test the selected one"
                 : "Test generation " + Look.number(selected.generation()));
@@ -325,12 +325,20 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
                 .append("\nProbability of a new connection: ").append(settings.evolution().addConnection())
                 .append("\nWeight nudge: ").append(settings.evolution().weightNudge());
+        boolean rising = settings.risingStartLevels();
+        if (rising) {
+            text.append("\nStart levels: rising, now from 1 to ").append(training.highestStartLevel());
+        }
         if (record != null) {
             text.append("\n\nGeneration ").append(Look.number(record.generation()))
-                    .append("\nTest score: ").append(Look.number(record.testScore()))
+                    .append(rising ? "\nTest score from level 1: " : "\nTest score: ").append(Look.number(record.testScore()))
                     .append("\nBest fitness: ").append(Look.number(record.bestFitness()))
                     .append("\nAverage fitness: ").append(Look.number(record.averageFitness()))
                     .append("\nSpecies: ").append(record.species());
+            if (rising) {
+                text.append("\nHighest start level: ").append(record.startLevel())
+                        .append("\nPoints from there, in 10 other games: ").append(Look.number(record.startLevelScore()));
+            }
         }
         if (lastNanos > 0) {
             text.append(String.format(Locale.ENGLISH, "\n\nThe last generation took %.1f seconds.", lastNanos / 1e9));

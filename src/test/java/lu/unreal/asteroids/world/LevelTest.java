@@ -3,6 +3,7 @@ package lu.unreal.asteroids.world;
 import static lu.unreal.asteroids.world.Worlds.RULES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -28,6 +29,20 @@ class LevelTest {
     @Test
     void sameSeedAndLevelGiveTheSameAsteroids() {
         assertEquals(Worlds.describe(Level.create(RULES, 7, 4)), Worlds.describe(Level.create(RULES, 7, 4)));
+    }
+
+    @Test
+    void aGameCanStartAtALaterLevel() {
+        World world = new World(7, 0, RULES, 4);
+        assertEquals(4, world.level());
+        assertEquals(Worlds.describe(Level.create(RULES, 7, 4)), Worlds.describe(world.asteroids()));
+        while (world.level() == 4) {
+            Worlds.raiseShield(world);
+            world.step(Controls.of(Turn.RIGHT, false, true));
+        }
+        assertEquals(5, world.level());
+        assertEquals(Worlds.describe(Level.create(RULES, 7, 5)), Worlds.describe(world.asteroids()));
+        assertThrows(IllegalArgumentException.class, () -> new World(7, 0, RULES, 0));
     }
 
     @Test

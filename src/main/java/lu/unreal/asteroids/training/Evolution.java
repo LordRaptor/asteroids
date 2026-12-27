@@ -22,10 +22,6 @@ public record Evolution(InputSet inputs, int startingConnections, double addNode
     /** What new runs use unless the user chooses something else. See {@code docs/benchmarks/training.md}. */
     public static final Evolution DEFAULT = new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6);
 
-    /** What all runs used before the values were stored with them. It must never change. */
-    static final Evolution BEFORE_STORED = new Evolution(InputSet.BASIC, allConnections(InputSet.BASIC), 0.03,
-            0.05, 0.3);
-
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public Evolution {
         Objects.requireNonNull(inputs, "inputs");

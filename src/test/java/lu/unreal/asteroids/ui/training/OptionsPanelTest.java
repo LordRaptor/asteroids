@@ -21,6 +21,7 @@ import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.training.Evaluation;
+import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService.State;
 import org.junit.jupiter.api.Test;
@@ -159,6 +160,22 @@ class OptionsPanelTest {
                 "Weight nudge: 0.5"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
+    }
+
+    @Test
+    void detailsTellTheStartLevels() throws Exception {
+        training.risingStartLevels = true;
+        training.highestStartLevel = 4;
+        create((_, _, _, _) -> RESULT);
+        GenerationRecord record = new GenerationRecord(7, Records.record(1).best(), 9, 8, 100, 5, 3, 1234);
+        onSwingThread(() -> panel.update(record, record, record, 0));
+        String text = text("details");
+        for (String part : new String[] {"Start levels: rising, now from 1 to 4", "Test score from level 1: 100",
+                "Highest start level: 3", "Points from there, in 10 other games: 1,234"}) {
+            assertTrue(text.contains(part), part + " in " + text);
+        }
+        onSwingThread(() -> assertEquals("Test generation 7 (best from level 1)",
+                find(panel, JButton.class, "testBest").getText()));
     }
 
     private void create(OptionsPanel.Tester tester) throws Exception {

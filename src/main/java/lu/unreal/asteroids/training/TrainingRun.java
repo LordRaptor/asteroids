@@ -34,11 +34,14 @@ public final class TrainingRun implements AutoCloseable {
     private final int maxSteps;
     private final ThreadPoolExecutor pool;
     private final AtomicInteger finishedGames = new AtomicInteger();
+    /** The start levels of the next generation. */
+    private volatile StartLevels startLevels;
     private volatile IOException lastSaveFailure;
 
     private TrainingRun(RunFolder folder, int threads, int maxSteps) {
         this.folder = folder;
         this.maxSteps = maxSteps;
+        startLevels = folder.startLevels();
         trainer = folder.trainerJson().map(Trainer::fromJson)
                 .orElseGet(() -> NeatDefaults.newTrainer(folder.settings()));
         AtomicInteger number = new AtomicInteger();
@@ -148,6 +151,11 @@ public final class TrainingRun implements AutoCloseable {
         return folder.history();
     }
 
+    /** At which levels the training games of the next generation start. */
+    public StartLevels startLevels() {
+        return startLevels;
+    }
+
     /** The generation with the best player so far, by test score. */
     public Optional<GenerationRecord> champion() {
         return GenerationRecord.champion(history());
@@ -160,17 +168,29 @@ public final class TrainingRun implements AutoCloseable {
      * @throws CancellationException if it was cancelled; the generation can then be trained again
      */
     public GenerationRecord trainGeneration(BooleanSupplier cancelled) {
+        StartLevels levels = startLevels;
         double[] testScore = new double[1];
+        double[] startLevelScore = new double[1];
+        StartLevels[] next = {levels};
         try {
             // The trainer moves on as soon as it has the scores. So the test games are played before that, and
             // cancelling them leaves it unchanged as well.
             GenerationReport report = trainer.evolveTogether((genomes, random) -> {
-                double[] fitness = playTrainingGames(genomes, cancelled);
-                testScore[0] = playTestGames(genomes.get(indexOfHighest(fitness)), cancelled);
+                double[] fitness = playTrainingGames(genomes, levels, cancelled);
+                Genome best = genomes.get(indexOfHighest(fitness));
+                testScore[0] = average(playTestGames(best, cancelled), GameResult::score);
+                startLevelScore[0] = testScore[0];
+                if (settings().risingStartLevels()) {
+                    List<GameResult> results = playStartLevelGames(best, levels.highest(), cancelled);
+                    startLevelScore[0] = average(results, GameResult::score);
+                    next[0] = levels.after((int) results.stream().filter(GameResult::mastered).count());
+                }
                 return fitness;
             });
             GenerationRecord record = new GenerationRecord(report.generation(), report.best(), report.bestScore(),
-                    report.averageScore(), testScore[0], report.species().size());
+                    report.averageScore(), testScore[0], report.species().size(), levels.highest(),
+                    startLevelScore[0]);
+            startLevels = next[0];
             save(record);
             return record;
         } finally {
@@ -180,19 +200,20 @@ public final class TrainingRun implements AutoCloseable {
 
     private void save(GenerationRecord record) {
         try {
-            folder.save(record, trainer.toJson());
+            folder.save(record, trainer.toJson(), startLevels);
             lastSaveFailure = null;
         } catch (IOException e) {
             lastSaveFailure = e;
         }
     }
 
-    private double[] playTrainingGames(List<Genome> genomes, BooleanSupplier cancelled) {
+    private double[] playTrainingGames(List<Genome> genomes, StartLevels levels, BooleanSupplier cancelled) {
         int games = settings().gamesPerPlayer();
         List<Game> all = new ArrayList<>();
         for (Genome genome : genomes) {
             for (int game = 0; game < games; game++) {
-                all.add(new Game(genome, Seeds.training(settings().seed(), trainer.generation(), game)));
+                all.add(new Game(genome, Seeds.training(settings().seed(), trainer.generation(), game),
+                        levels.of(game, games)));
             }
         }
         List<GameResult> results = play(all, cancelled, finishedGames);
@@ -203,12 +224,20 @@ public final class TrainingRun implements AutoCloseable {
         return fitness;
     }
 
-    private double playTestGames(Genome genome, BooleanSupplier cancelled) {
+    private List<GameResult> playTestGames(Genome genome, BooleanSupplier cancelled) {
         List<Game> games = new ArrayList<>();
         for (int game = 0; game < Seeds.TEST_GAMES; game++) {
-            games.add(new Game(genome, Seeds.test(game)));
+            games.add(new Game(genome, Seeds.test(game), 1));
         }
-        return average(play(games, cancelled, new AtomicInteger()), GameResult::score);
+        return play(games, cancelled, new AtomicInteger());
+    }
+
+    private List<GameResult> playStartLevelGames(Genome genome, int level, BooleanSupplier cancelled) {
+        List<Game> games = new ArrayList<>();
+        for (int game = 0; game < StartLevels.GAMES; game++) {
+            games.add(new Game(genome, Seeds.startLevel(settings().seed(), trainer.generation(), game), level));
+        }
+        return play(games, cancelled, new AtomicInteger());
     }
 
     /** Adds the values in the order of the games, because another order could be rounded differently. */
@@ -231,7 +260,7 @@ public final class TrainingRun implements AutoCloseable {
         return highest;
     }
 
-    private record Game(Genome genome, long seed) {
+    private record Game(Genome genome, long seed, int startLevel) {
     }
 
     /** Plays games on all threads, and returns the results in the same order once no game is running any more. */
@@ -244,7 +273,7 @@ public final class TrainingRun implements AutoCloseable {
                 try {
                     GameResult result = new TrainingGame(game.seed, settings().rules(),
                             new BrainPlayer(game.genome, settings().evolution().inputs()), maxSteps,
-                            TrainingGame.MAX_STEPS_WITHOUT_HIT).play(stopped);
+                            TrainingGame.MAX_STEPS_WITHOUT_HIT, game.startLevel).play(stopped);
                     finished.incrementAndGet();
                     return result;
                 } catch (Throwable e) {

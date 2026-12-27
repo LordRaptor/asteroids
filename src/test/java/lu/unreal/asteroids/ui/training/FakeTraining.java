@@ -34,6 +34,8 @@ final class FakeTraining implements Training {
     TrainingLimit limit;
     TrainingService.Limits limits = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
     int threads = 2;
+    boolean risingStartLevels;
+    volatile int highestStartLevel = 1;
     final Session session = new Session(Path.of("runs"));
     private TrainingListener listener;
 
@@ -55,7 +57,7 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings(name, 42, 150, 5, 7, World.RULES_VERSION, Worlds.RULES,
+        return new RunSettings(name, 42, 150, 5, 7, risingStartLevels, World.RULES_VERSION, Worlds.RULES,
                 new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5), Instant.EPOCH);
     }
 
@@ -82,6 +84,11 @@ final class FakeTraining implements Training {
     @Override
     public int nextGeneration() {
         return nextGeneration < 0 ? history.size() : nextGeneration;
+    }
+
+    @Override
+    public int highestStartLevel() {
+        return highestStartLevel;
     }
 
     @Override

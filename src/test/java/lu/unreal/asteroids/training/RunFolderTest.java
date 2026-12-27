@@ -2,10 +2,10 @@ package lu.unreal.asteroids.training;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +35,9 @@ class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
                     new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789), Instant.parse("2026-12-26T10:15:30.123456789Z"));
+
+    private static final RunSettings RISING = new RunSettings("run", Long.MIN_VALUE + 1, 4, 3, 10, true, 7,
+            Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3), Instant.EPOCH);
 
     @TempDir
     private Path root;
@@ -71,15 +74,22 @@ class RunFolderTest {
     }
 
     @Test
-    void runsWithoutStoredEvolutionKeepTheOldOne() throws IOException {
-        Path folder = createWith(0);
+    void runsOfOtherVersionsAreRefusedAndNothingChanges() throws IOException {
+        Path folder = createWith(3);
         Path file = folder.resolve("run.json");
-        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-        json.remove("evolution");
-        json.addProperty("format", 1);
-        Files.writeString(file, json.toString());
-        try (RunFolder run = RunFolder.open(folder)) {
-            assertEquals(Evolution.BEFORE_STORED, run.settings().evolution());
+        String good = Files.readString(file);
+        assertTrue(good.startsWith("{\"format\":6,"), good);
+        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 5, "an older version", 7,
+                "a newer version"));
+        for (Map.Entry<Integer, String> version : versions.entrySet()) {
+            // Such as the formats before 6, which had fewer values.
+            Files.writeString(file, good.replace("\"format\":6", "\"format\":" + version.getKey())
+                    .replace("\"risingStartLevels\":false,", ""));
+            Map<String, String> before = contents(folder);
+            String message = assertThrows(RunVersionException.class, () -> RunFolder.open(folder)).getMessage();
+            assertTrue(message.contains(version.getValue()) && message.endsWith("format " + version.getKey()), message);
+            assertEquals(List.of("first try"), RunFolder.list(root).stream().map(RunSummary::name).toList());
+            assertEquals(before, contents(folder));
         }
     }
 
@@ -99,94 +109,101 @@ class RunFolderTest {
     }
 
     @Test
-    void onlyNewSettingsNeedANewFormat() throws IOException {
-        assertStored("{\"format\":1,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.3, 3);
-        assertStored("{\"format\":1,", "\"startingConnections\":\"NONE\"", 0, 0.3, 3);
-        assertStored("{\"format\":2,", "\"startingConnections\":6", 6, 0.3, 3);
-        assertStored("{\"format\":3,", "\"startingConnections\":6", 6, 0.6, 3);
-        assertStored("{\"format\":3,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.6, 3);
-        assertStored("{\"format\":3,", "\"weightNudge\":0.6", 0, 0.6, 3);
-        assertStored("{\"format\":4,", "\"gameMinutes\":10", 6, 0.6, 10);
-        assertStored("{\"format\":4,", "\"startingConnections\":\"ALL\"", Evolution.allConnections(InputSet.BASIC), 0.3, 2);
-        assertStored("{\"format\":5,", "\"inputs\":\"DANGER\"", new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.6), 3);
-        assertStored("{\"format\":5,", "\"startingConnections\":\"ALL\"",
-                new Evolution(InputSet.DANGER, Evolution.allConnections(InputSet.DANGER), 0.1, 0.2, 0.3), 10);
-    }
-
-    @Test
-    void malformedEvolutionIsRefusedAndNothingChanges() throws IOException {
-        String evolution = "\"evolution\":{\"startingConnections\":6,\"addNode\":0.1,\"addConnection\":0.2}";
+    void malformedSettingsAreRefusedAndNothingChanges() throws IOException {
         Path file;
-        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 3, 7, Worlds.RULES,
-                new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.3), Instant.EPOCH))) {
+        try (RunFolder run = RunFolder.create(root, RISING)) {
             file = run.folder().resolve("run.json");
         }
         String good = Files.readString(file);
-        assertTrue(good.contains(evolution + ",") && good.contains("\"format\":2,"), good);
+        try (RunFolder run = RunFolder.open(file.getParent())) {
+            assertEquals(RISING, run.settings());
+        }
+        assertRefused(file, good.replace("\"format\":6", "\"format\":6.9"), "format must be a whole number");
+        String evolution = "\"evolution\":{\"inputs\":\"DANGER\",\"startingConnections\":6,\"addNode\":0.1,"
+                + "\"addConnection\":0.2,\"weightNudge\":0.3}";
+        assertTrue(good.contains(evolution), good);
         assertRefused(file, good.replace(evolution + ",", ""), "evolution is missing");
         assertRefused(file, good.replace(evolution, "\"evolution\":null"), "evolution is missing");
-        for (String format : List.of("0", "-1")) {
-            assertRefused(file, good.replace("\"format\":2", "\"format\":" + format), "no format " + format);
+        for (String name : List.of("startingConnections", "addNode", "addConnection", "weightNudge", "gameMinutes")) {
+            for (String wrong : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
+                assertRefused(file, good.replaceFirst("\"" + name + "\":[0-9.]+", "\"" + name + "\":" + wrong),
+                        name + " must be a number: " + wrong);
+            }
+            assertRefused(file, good.replace("\"" + name + "\"", "\"x\""), name + " must be a number: it is missing");
         }
-        assertRefused(file, good.replace("\"format\":2", "\"format\":2.9"), "format must be a whole number");
-        assertRefused(file, good.replace("\"format\":2", "\"format\":1"), "ALL or NONE, or a number from format 2 on: 6");
-        assertRefused(file, good.replace("\"format\":2", "\"format\":3"), "weightNudge must be a number");
-        assertRefused(file, good.replace("\"startingConnections\":6,", ""), "startingConnections must be a number");
-        for (String value : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
-            assertRefused(file, good.replace("Connections\":6", "Connections\":" + value),
-                    "startingConnections must be a number: " + value);
+        for (String wrong : List.of("3.7", "4294967299")) {
+            assertRefused(file, good.replace("Connections\":6", "Connections\":" + wrong),
+                    "startingConnections must be a whole number in the usual range: " + wrong);
         }
-        for (String value : List.of("3.7", "4294967299")) {
-            assertRefused(file, good.replace("Connections\":6", "Connections\":" + value),
-                    "startingConnections must be a whole number in the usual range: " + value);
-        }
-        assertRefused(file, good.replace("\"addNode\":0.1,", ""), "addNode must be a number");
-    }
-
-    @Test
-    void malformedLengthOfGamesIsRefusedAndNothingChanges() throws IOException {
-        Path file;
-        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 10, 7, Worlds.RULES,
-                new Evolution(InputSet.BASIC, 6, 0.1, 0.2, 0.6), Instant.EPOCH))) {
-            file = run.folder().resolve("run.json");
-        }
-        String good = Files.readString(file);
-        String minutes = "\"gameMinutes\":10,";
-        assertTrue(good.contains(minutes) && good.contains("\"format\":4,"), good);
-        assertRefused(file, good.replace(minutes, ""), "gameMinutes must be a number: it is missing");
-        assertRefused(file, good.replace(minutes, "\"gameMinutes\":\"10\","), "gameMinutes must be a number");
-        assertRefused(file, good.replace(minutes, "\"gameMinutes\":2.5,"), "gameMinutes must be a whole number");
         for (int wrong : new int[] {0, 61}) {
-            assertRefused(file, good.replace(minutes, "\"gameMinutes\":" + wrong + ","), "from 1 to 60: " + wrong);
+            assertRefused(file, good.replace("\"gameMinutes\":10", "\"gameMinutes\":" + wrong), "from 1 to 60: " + wrong);
         }
-        assertRefused(file, good.replace("\"format\":4", "\"format\":3"), "gameMinutes needs format 4");
-    }
-
-    @Test
-    void malformedInputsAreRefusedAndNothingChanges() throws IOException {
-        Path file;
-        try (RunFolder run = RunFolder.create(root, new RunSettings("run", 1, 4, 3, 3, 7, Worlds.RULES,
-                new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.6), Instant.EPOCH))) {
-            file = run.folder().resolve("run.json");
-        }
-        String good = Files.readString(file);
         String inputs = "\"inputs\":\"DANGER\",";
-        assertTrue(good.contains(inputs) && good.contains("\"format\":5,"), good);
         assertRefused(file, good.replace(inputs, ""), "inputs must be one of [BASIC, DANGER]: it is missing");
         for (String wrong : List.of("\"danger\"", "31", "null", "[\"DANGER\"]")) {
             assertRefused(file, good.replace(inputs, "\"inputs\":" + wrong + ","),
                     "inputs must be one of [BASIC, DANGER]: " + wrong);
         }
-        assertRefused(file, good.replace("\"format\":5", "\"format\":4"), "inputs needs format 5");
+        String rising = "\"risingStartLevels\":true,";
+        assertRefused(file, good.replace(rising, ""), "risingStartLevels must be true or false: it is missing");
+        for (String wrong : List.of("\"true\"", "1", "null")) {
+            assertRefused(file, good.replace(rising, "\"risingStartLevels\":" + wrong + ","),
+                    "risingStartLevels must be true or false: " + wrong);
+        }
+        assertRefused(file, good.replace("\"gamesPerPlayer\":3", "\"gamesPerPlayer\":1"), "at least 2 games");
+    }
+
+    @Test
+    void startLevelsAreKeptWithTheTrainer() throws IOException {
+        List<StartLevels> next = List.of(new StartLevels(1), new StartLevels(2), new StartLevels(3));
+        trainer = NeatDefaults.newTrainer(RISING);
+        Path folder;
+        try (RunFolder run = RunFolder.create(root, RISING)) {
+            folder = run.folder();
+            assertEquals(StartLevels.FIRST, run.startLevels());
+            for (StartLevels levels : next) {
+                GenerationReport report = trainer.evolve((_, random) -> random.nextDouble());
+                boolean later = saved.size() == 2;
+                saved.add(new GenerationRecord(report.generation(), report.best(), 3, 2, 1, 4, later ? 2 : 1,
+                        later ? 0.5 : 1));
+                run.save(saved.getLast(), trainer.toJson(), levels);
+            }
+        }
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(saved, run.history());
+            assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+            assertEquals(next.getLast(), run.startLevels());
+            assertEquals(List.of(), run.warnings());
+        }
+        assertEquals(3, RunFolder.list(root).getFirst().generations());
+        List<String> history = Files.readAllLines(folder.resolve("history.jsonl"));
+        assertTrue(history.get(1).contains("\"startLevel\":1,\"startLevelScore\":1.0"), history.get(1));
+        assertTrue(history.get(2).contains("\"startLevel\":2,\"startLevelScore\":0.5"), history.get(2));
+
+        // Also without the history.
+        Files.delete(folder.resolve("history.jsonl"));
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(next.getLast(), run.startLevels());
+        }
+        Path file = folder.resolve("trainer.json");
+        String good = Files.readString(file);
+        for (String damaged : List.of(good.substring(0, good.length() / 2), trainer.toJson(),
+                good.replace("\"highestStartLevel\":3", "\"highestStartLevel\":0"),
+                good.replaceFirst("\"generation\":3", "\"generation\":4"), good.replace("\"highestStartLevel\"", "\"x\""))) {
+            assertNotEquals(good, damaged);
+            Files.writeString(file, damaged);
+            try (RunFolder run = RunFolder.open(folder)) {
+                assertEquals(2, run.nextGeneration());
+                assertEquals(next.get(1), run.startLevels());
+            }
+        }
     }
 
     @Test
     void trainerWithOtherInputsIsNotUsed() throws IOException {
         Path folder = createWith(5);
         Path file = folder.resolve("run.json");
-        Files.writeString(file, Files.readString(file).replaceFirst("\"format\":\\d", "\"format\":5")
-                .replace("\"gamesPerPlayer\"", "\"gameMinutes\":3,\"gamesPerPlayer\"")
-                .replace("\"startingConnections\"", "\"inputs\":\"DANGER\",\"startingConnections\""));
+        Files.writeString(file, Files.readString(file).replace("\"inputs\":\"BASIC\"", "\"inputs\":\"DANGER\""));
         assertOpenFailsWithoutChanges(folder, "belongs to another run", "5 generations");
     }
 
@@ -197,27 +214,6 @@ class RunFolderTest {
         assertEquals(content, Files.readString(file));
     }
 
-    private void assertStored(String start, String part, int connections, double nudge, int minutes)
-            throws IOException {
-        assertStored(start, part, new Evolution(InputSet.BASIC, connections, 0.1, 0.2, nudge), minutes);
-    }
-
-    private void assertStored(String start, String part, Evolution evolution, int minutes) throws IOException {
-        Path folder;
-        try (RunFolder run = RunFolder.create(root,
-                new RunSettings("run", 1, 4, 3, minutes, 7, Worlds.RULES, evolution, Instant.EPOCH))) {
-            folder = run.folder();
-        }
-        String json = Files.readString(folder.resolve("run.json"));
-        assertTrue(json.startsWith(start) && json.contains(part), json);
-        assertEquals(minutes != 3 || evolution.inputs() != InputSet.BASIC, json.contains("gameMinutes"), json);
-        assertEquals(evolution.inputs() != InputSet.BASIC, json.contains("\"inputs\""), json);
-        try (RunFolder run = RunFolder.open(folder)) {
-            assertEquals(evolution, run.settings().evolution());
-            assertEquals(minutes, run.settings().gameMinutes());
-        }
-    }
-
     @Test
     void damagedTrainerFallsBackToBackup() throws IOException {
         Path folder = createWith(5);
@@ -225,9 +221,9 @@ class RunFolderTest {
         cutInHalf(folder.resolve("trainer.json"));
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 4), run.history());
-            assertEquals(backup, run.trainerJson().orElseThrow());
+            assertEquals(trainerIn(backup), run.trainerJson().orElseThrow());
             assertTrue(run.warnings().getFirst().contains("trainer.json"), run.warnings().toString());
-            trainer = Trainer.fromJson(backup);
+            trainer = Trainer.fromJson(trainerIn(backup));
             saved.removeLast();
             saveNext(run);
             // The damaged file must not replace the good backup.
@@ -235,6 +231,10 @@ class RunFolderTest {
             saveNext(run);
         }
         assertReopensWithEverything(folder, 6);
+    }
+
+    private static String trainerIn(String file) {
+        return JsonParser.parseString(file).getAsJsonObject().get("trainer").toString();
     }
 
     @Test
@@ -251,7 +251,9 @@ class RunFolderTest {
         Path folder = createWith(3);
         Trainer other = Trainer.create(Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), 99),
                 TrainerSettings.builder().populationSize(4).build());
-        Files.writeString(folder.resolve("trainer.json"), other.toJson());
+        Path file = folder.resolve("trainer.json");
+        String content = Files.readString(file);
+        Files.writeString(file, content.replace(trainerIn(content), other.toJson()));
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 2), run.history());
         }
@@ -283,7 +285,7 @@ class RunFolderTest {
         Files.writeString(file, earlier);
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 3), run.history());
-            run.save(saved.get(3), continued.toJson());
+            run.save(saved.get(3), continued.toJson(), StartLevels.FIRST);
         }
         assertReopensWithEverything(folder, 4);
     }
@@ -724,7 +726,7 @@ class RunFolderTest {
         GenerationRecord record = new GenerationRecord(report.generation(), report.best(), report.bestScore(),
                 report.averageScore(), report.bestScore() / 3, report.species().size());
         saved.add(record);
-        run.save(record, trainer.toJson());
+        run.save(record, trainer.toJson(), StartLevels.FIRST);
     }
 
     private void assertReopensWithEverything(Path folder, int generations) throws IOException {

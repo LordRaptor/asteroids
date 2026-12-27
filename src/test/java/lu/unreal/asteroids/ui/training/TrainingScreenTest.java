@@ -84,6 +84,19 @@ class TrainingScreenTest {
     }
 
     @Test
+    void risingStartLevelsAreShown() throws Exception {
+        training.risingStartLevels = true;
+        training.highestStartLevel = 3;
+        training.history = Records.history(57);
+        create(true);
+        assertEquals("Training: generation 57, 0 of 750 games, start levels 1 to 3", status());
+        onSwingThread(() -> Records.paint(screen, 1280, 900));
+        training.highestStartLevel = 4;
+        update();
+        assertEquals("Training: generation 57, 0 of 750 games, start levels 1 to 4", status());
+    }
+
+    @Test
     void saveFailureIsShownAndCleared() throws Exception {
         create(true);
         training.finish(record(0), new IOException("the disk is full"));
@@ -437,8 +450,9 @@ class TrainingScreenTest {
         assertEquals(1, training.session.threads());
     }
 
-    /** Plays the real games of a test. */
+    /** Plays 200 real games on a thread with the lowest priority, which hardly runs while other programs are busy. */
     @Test
+    @Timeout(value = 600, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void testingAPlayerLeavesTheTrainingAlone() throws Exception {
         training.history = Records.history(3);
         create(true);

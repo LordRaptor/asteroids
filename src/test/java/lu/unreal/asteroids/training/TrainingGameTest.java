@@ -59,7 +59,7 @@ class TrainingGameTest {
     void hittingResetsTheLimit() {
         int longer = 0;
         for (long seed = 0; seed < 20; seed++) {
-            TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), 100_000, 200);
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), 100_000, 200, 1);
             finish(game);
             World world = game.world();
             if (!world.gameOver()) {
@@ -72,7 +72,7 @@ class TrainingGameTest {
 
     @Test
     void neverLongerThanTheLimit() {
-        TrainingGame game = new TrainingGame(1, Worlds.RULES, IDLE, 30, 1_200);
+        TrainingGame game = new TrainingGame(1, Worlds.RULES, IDLE, 30, 1_200, 1);
         finish(game);
         assertEquals(30, game.world().steps());
         assertFalse(game.world().gameOver());
@@ -82,13 +82,67 @@ class TrainingGameTest {
     }
 
     @Test
+    void gamesCanStartAtALaterLevel() {
+        TrainingGame game = new TrainingGame(5, Worlds.RULES, IDLE, STEPS, 1_200, 3);
+        assertEquals(3, game.world().level());
+        assertEquals(0, game.world().score());
+        assertEquals(7, game.world().asteroids().size());
+        assertFalse(game.mastered());
+    }
+
+    @Test
+    void survivingUntilTheTimeLimitMastersALevel() {
+        Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600", "asteroids.large.hitPoints = 1000000");
+        TrainingGame game = new TrainingGame(1, rules, new SpinAndFirePlayer(), STEPS, 1_200, 2);
+        assertFalse(game.mastered());
+        finish(game);
+        assertTrue(game.outOfTime());
+        assertEquals(2, game.world().level());
+        assertTrue(game.mastered());
+    }
+
+    @Test
+    void clearingALevelMastersItWhateverComesNext() {
+        Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600");
+        TrainingGame game = new TrainingGame(1, rules, new SpinAndFirePlayer(), 1_000_000, 100_000, 2);
+        while (game.world().level() == 2) {
+            assertFalse(game.mastered());
+            assertFalse(game.finished());
+            game.step();
+        }
+        assertTrue(game.mastered());
+        assertTrue(game.result().mastered());
+    }
+
+    @Test
+    void idleOrLostPlayersMasterNothing() {
+        Rules rules = Worlds.rulesWith("ship.startShieldSeconds = 3600");
+        for (int maxSteps : new int[] {STEPS, 1_200}) { // With 1200, both limits end the game in the same step.
+            TrainingGame idle = new TrainingGame(1, rules, IDLE, maxSteps);
+            finish(idle);
+            assertEquals(1_200, idle.world().steps());
+            assertFalse(idle.mastered());
+        }
+        int lost = 0;
+        for (long seed = 0; seed < 20; seed++) {
+            TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), STEPS);
+            finish(game);
+            if (game.world().gameOver() && game.world().level() == 1) {
+                assertFalse(game.mastered());
+                lost++;
+            }
+        }
+        assertTrue(lost > 0, "no ship was lost");
+    }
+
+    @Test
     void thePlayerHasOneShip() {
         assertEquals(0, new TrainingGame(1, Worlds.RULES, IDLE, STEPS).world().extraShips());
     }
 
     @Test
     void fitnessAddsPointsAndSeconds() {
-        assertEquals(342.5, new GameResult(300, 42.5, 9, 3).fitness());
+        assertEquals(342.5, new GameResult(300, 42.5, 9, 3, false).fitness());
     }
 
     @Test
@@ -97,7 +151,8 @@ class TrainingGameTest {
         finish(game);
         World world = game.world();
         assertTrue(world.shotsHit() > 0);
-        GameResult expected = new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit());
+        GameResult expected = new GameResult(world.score(), world.seconds(), world.shotsFired(), world.shotsHit(),
+                game.mastered());
         assertEquals(expected, game.result());
         assertEquals(expected, TrainingGame.play(3, Worlds.RULES, new SpinAndFirePlayer(), STEPS, () -> false));
     }
@@ -140,7 +195,10 @@ class TrainingGameTest {
             TrainingGame game = new TrainingGame(seed, Worlds.RULES, new SpinAndFirePlayer(), STEPS);
             for (int steps : new int[] {900, 1800, STEPS}) {
                 GameResult shorter = TrainingGame.play(seed, Worlds.RULES, new SpinAndFirePlayer(), steps, () -> false);
-                assertEquals(shorter, game.playUntil(steps, () -> false));
+                GameResult soFar = game.playUntil(steps, () -> false);
+                // Only the shorter game can have mastered its level by reaching the time limit.
+                assertEquals(shorter, new GameResult(soFar.score(), soFar.seconds(), soFar.shotsFired(),
+                        soFar.shotsHit(), shorter.mastered()));
             }
             later += game.world().steps() > 1800 ? 1 : 0;
         }

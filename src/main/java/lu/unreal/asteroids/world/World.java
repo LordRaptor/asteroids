@@ -48,7 +48,7 @@ public final class World {
     private Controls lastControls = Controls.IDLE;
     private boolean gameOver;
     private int extraShips;
-    private int level = 1;
+    private int level;
     /** The value of {@link #steps} when the level started. */
     private long levelStart;
     /** How many armoured asteroids have entered in this level. */
@@ -73,18 +73,36 @@ public final class World {
      * @param rules the balance of the game
      */
     public World(long seed, int extraShips, Rules rules) {
-        this(seed, extraShips, rules, newShip(rules), Level.create(rules, seed, 1), List.of(), List.of());
+        this(seed, extraShips, rules, 1);
     }
 
-    /** Starts a game with chosen objects, for tests. */
+    /**
+     * Starts a game at a later level, with the asteroids that this level always has with this seed.
+     *
+     * @param level the first level, from 1
+     */
+    public World(long seed, int extraShips, Rules rules, int level) {
+        this(seed, extraShips, rules, level, newShip(rules), Level.create(rules, seed, level), List.of(), List.of());
+    }
+
+    /** Starts a game at level 1 with chosen objects, for tests. */
     World(long seed, int extraShips, Rules rules, Ship ship, List<Asteroid> asteroids, List<Shot> shots,
           List<Pickup> pickups) {
+        this(seed, extraShips, rules, 1, ship, asteroids, shots, pickups);
+    }
+
+    private World(long seed, int extraShips, Rules rules, int level, Ship ship, List<Asteroid> asteroids,
+                  List<Shot> shots, List<Pickup> pickups) {
+        if (level < 1) {
+            throw new IllegalArgumentException("level must be at least 1: " + level);
+        }
         if (extraShips < 0) {
             throw new IllegalArgumentException("extraShips must not be negative: " + extraShips);
         }
         this.rules = rules;
         this.seed = seed;
         this.extraShips = extraShips;
+        this.level = level;
         this.ship = ship;
         this.asteroids = new ArrayList<>(asteroids);
         this.shots = new ArrayList<>(shots);
@@ -326,7 +344,7 @@ public final class World {
         return steps * STEP_SECONDS;
     }
 
-    /** The current level, starting with 1. */
+    /** The current level. Normal games start with 1. */
     public int level() {
         return level;
     }

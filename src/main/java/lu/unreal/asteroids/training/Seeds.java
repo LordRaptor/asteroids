@@ -12,6 +12,7 @@ public final class Seeds {
 
     private static final long TEST_SEED = 0x7E57_5EEDL;
     private static final long EVALUATION_SEED = 0xE7A1_5EEDL;
+    private static final long START_LEVEL_SEED = 0x57A7_5EEDL;
 
     private Seeds() {
     }
@@ -19,6 +20,15 @@ public final class Seeds {
     /** The seed of a game that all players of a generation play. Both numbers start with 0. */
     public static long training(long runSeed, int generation, int game) {
         return SeededRandom.derived(runSeed, generation, game).nextLong();
+    }
+
+    /**
+     * The seed of a game that decides whether the start level rises, from 0 to {@link StartLevels#GAMES} - 1. Every
+     * generation gets others, so that no player can be chosen for its luck in them, and a level can't be passed by
+     * learning ten games.
+     */
+    static long startLevel(long runSeed, int generation, int game) {
+        return SeededRandom.derived(START_LEVEL_SEED, runSeed, generation, game).nextLong();
     }
 
     /**

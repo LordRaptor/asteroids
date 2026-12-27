@@ -46,6 +46,21 @@ class HistoryTableModelTest {
     }
 
     @Test
+    void showsRisingStartLevels() throws Exception {
+        onSwingThread(() -> {
+            HistoryPanel panel = new HistoryPanel();
+            panel.showStartLevels();
+            panel.setHistory(List.of(record(0, 5, 1)));
+            panel.add(new GenerationRecord(1, record(1).best(), 9, 8, 100, 5, 3, 4321));
+            JTable table = panel.table();
+            assertEquals("Start level", table.getColumnModel().getColumn(2).getHeaderValue());
+            assertEquals("3: 4,321", table.getValueAt(0, 2));
+            assertEquals("1: 5", table.getValueAt(1, 2));
+            Records.paint(panel, 440, 300);
+        });
+    }
+
+    @Test
     void marksTheChampion() {
         HistoryTableModel model = new HistoryTableModel();
         model.setHistory(List.of(record(0, 5, 1), record(1, 9, 1)));

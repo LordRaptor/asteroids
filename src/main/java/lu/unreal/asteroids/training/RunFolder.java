@@ -41,7 +41,9 @@ import lu.unreal.omnius.training.Trainer;
  * <li>{@code run.json}: the settings, written once
  * <li>{@code history.jsonl}: one line for each generation with its best player
  * <li>{@code history.jsonl.old}: a damaged history, copied before the damaged part was cut off
- * <li>{@code trainer.json}: the state of the Omnius trainer after the last generation
+ * <li>{@code trainer.json}: the state of the Omnius trainer after the last generation, with the number of generations
+ *     and the {@link StartLevels} of the next one. Training could not go on without these, while the history may be
+ *     lost.
  * <li>{@code trainer.json.bak}: the one before
  * <li>{@code run.lock}: locked while the run is open
  * </ul>
@@ -65,14 +67,10 @@ public final class RunFolder implements AutoCloseable {
     private static final String TEMPORARY = ".tmp";
 
     /**
-     * A run gets the oldest format that has all its settings, so that earlier versions of the game refuse what they
-     * would ignore. Format 2 has a number of random starting connections, and format 3 also the size of a weight nudge.
-     * Format 4 has the length of the games, and format 5 also the inputs of the networks.
+     * Raise it whenever the files change in a way that this or an earlier version would misread. Only runs with this
+     * format can be opened.
      */
-    private static final int NEWEST_FORMAT = 5;
-    /** Starting connections that are no number, because the number of all can change with the inputs. */
-    private static final String ALL = "ALL";
-    private static final String NONE = "NONE";
+    private static final int FORMAT = 6;
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -86,6 +84,7 @@ public final class RunFolder implements AutoCloseable {
     private final CopyOnWriteArrayList<GenerationRecord> records;
     /** The trainer state that was found when the run was opened. */
     private final String openedTrainer;
+    private final StartLevels openedStartLevels;
     private final List<String> warnings;
     private volatile int nextGeneration;
 
@@ -96,7 +95,7 @@ public final class RunFolder implements AutoCloseable {
     /** Whether {@code trainer.json} is good. If not, it must not replace the backup. */
     private boolean trainerIsGood;
     private int savedRecords;
-    /** The newest trainer state, until it is saved. */
+    /** What {@code trainer.json} should contain, until it is saved. */
     private String unsavedTrainer;
     private boolean closed;
 
@@ -109,6 +108,7 @@ public final class RunFolder implements AutoCloseable {
         savedRecords = records.size();
         historyLength = contents.historyLength;
         openedTrainer = contents.trainer;
+        openedStartLevels = contents.startLevels;
         trainerIsGood = contents.trainerIsGood;
         nextGeneration = contents.nextGeneration;
         oldHistory = contents.oldHistory;
@@ -228,33 +228,21 @@ public final class RunFolder implements AutoCloseable {
         FileChannel lock = lock(folder, files);
         try {
             JsonObject json = new JsonObject();
-            int connections = settings.evolution().startingConnections();
-            String name = settings.evolution().startsWithAll() ? ALL : connections == 0 ? NONE : null;
-            int format = format(settings);
-            json.addProperty("format", format);
+            json.addProperty("format", FORMAT);
             json.addProperty("name", settings.name());
             json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
             json.addProperty("population", settings.population());
             json.addProperty("gamesPerPlayer", settings.gamesPerPlayer());
-            if (format >= 4) {
-                json.addProperty("gameMinutes", settings.gameMinutes());
-            }
+            json.addProperty("gameMinutes", settings.gameMinutes());
+            json.addProperty("risingStartLevels", settings.risingStartLevels());
             json.addProperty("rulesVersion", settings.rulesVersion());
             json.addProperty("created", settings.created().toString());
             JsonObject evolution = new JsonObject();
-            if (format >= 5) {
-                evolution.addProperty("inputs", settings.evolution().inputs().name());
-            }
-            if (name == null) {
-                evolution.addProperty("startingConnections", connections);
-            } else {
-                evolution.addProperty("startingConnections", name);
-            }
+            evolution.addProperty("inputs", settings.evolution().inputs().name());
+            evolution.addProperty("startingConnections", settings.evolution().startingConnections());
             evolution.addProperty("addNode", settings.evolution().addNode());
             evolution.addProperty("addConnection", settings.evolution().addConnection());
-            if (format >= 3) {
-                evolution.addProperty("weightNudge", settings.evolution().weightNudge());
-            }
+            evolution.addProperty("weightNudge", settings.evolution().weightNudge());
             json.add("evolution", evolution);
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
@@ -266,20 +254,6 @@ public final class RunFolder implements AutoCloseable {
             closeAfter(e, lock);
             throw e;
         }
-    }
-
-    private static int format(RunSettings settings) {
-        Evolution evolution = settings.evolution();
-        if (evolution.inputs() != Evolution.BEFORE_STORED.inputs()) {
-            return 5;
-        }
-        if (settings.gameMinutes() != RunSettings.GAME_MINUTES_BEFORE_STORED) {
-            return 4;
-        }
-        if (evolution.weightNudge() != Evolution.BEFORE_STORED.weightNudge()) {
-            return 3;
-        }
-        return evolution.startsWithAll() || evolution.startingConnections() == 0 ? 1 : 2;
     }
 
     /** Makes a name that is allowed for a folder on Windows and Linux. */
@@ -370,77 +344,46 @@ public final class RunFolder implements AutoCloseable {
         try {
             JsonObject json = parse(content);
             format = wholeNumber(json, "format");
-            if (format < 1) {
-                throw new IllegalArgumentException("there is no format " + format);
-            }
-            if (format <= NEWEST_FORMAT) {
+            if (format == FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
-                        readGameMinutes(json, format),
+                        wholeNumber(json, "gameMinutes"), readRisingStartLevels(json),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
-                        readEvolution(json, format),
-                        Instant.parse(json.get("created").getAsString()));
+                        readEvolution(json), Instant.parse(json.get("created").getAsString()));
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        throw new RunVersionException(file + " was written by a newer version of the game: format " + format, null);
+        throw new RunVersionException(file + (format > FORMAT ? " was written by a newer version of the game"
+                : " was written by an older version of the game, and this one can't read it") + ": format " + format, null);
     }
 
-    private static int readGameMinutes(JsonObject run, int format) {
-        if (format >= 4) {
-            return wholeNumber(run, "gameMinutes");
+    private static boolean readRisingStartLevels(JsonObject run) {
+        JsonElement value = run.get("risingStartLevels");
+        if (value instanceof JsonPrimitive primitive && primitive.isBoolean()) {
+            return primitive.getAsBoolean();
         }
-        if (run.has("gameMinutes")) {
-            throw new IllegalArgumentException("gameMinutes needs format 4");
-        }
-        return RunSettings.GAME_MINUTES_BEFORE_STORED;
+        throw new IllegalArgumentException("risingStartLevels must be true or false: "
+                + (value == null ? "it is missing" : value));
     }
 
-    /** Runs of format 1 have the names of all or no connections, or no evolution at all if they are older than it. */
-    private static Evolution readEvolution(JsonObject run, int format) {
-        if (format == 1 && !run.has("evolution")) {
-            return Evolution.BEFORE_STORED;
-        }
+    private static Evolution readEvolution(JsonObject run) {
         if (!(run.get("evolution") instanceof JsonObject evolution)) {
             throw new IllegalArgumentException("evolution is missing or no object");
         }
-        InputSet inputs = readInputs(evolution, format);
-        boolean named = format == 1 || format >= 3
-                && evolution.get("startingConnections") instanceof JsonPrimitive start && start.isString();
-        int connections = named ? namedConnections(evolution, inputs) : wholeNumber(evolution, "startingConnections");
-        return new Evolution(inputs, connections, number(evolution, "addNode").doubleValue(),
-                number(evolution, "addConnection").doubleValue(), format < 3 ? Evolution.BEFORE_STORED.weightNudge()
-                        : number(evolution, "weightNudge").doubleValue());
+        return new Evolution(readInputs(evolution), wholeNumber(evolution, "startingConnections"),
+                number(evolution, "addNode").doubleValue(), number(evolution, "addConnection").doubleValue(),
+                number(evolution, "weightNudge").doubleValue());
     }
 
-    private static InputSet readInputs(JsonObject evolution, int format) {
+    private static InputSet readInputs(JsonObject evolution) {
         JsonElement name = evolution.get("inputs");
-        if (format < 5) {
-            if (name != null) {
-                throw new IllegalArgumentException("inputs needs format 5");
-            }
-            return Evolution.BEFORE_STORED.inputs();
-        }
         for (InputSet set : InputSet.values()) {
             if (new JsonPrimitive(set.name()).equals(name)) {
                 return set;
             }
         }
         throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
-                + (name == null ? "it is missing" : name));
-    }
-
-    private static int namedConnections(JsonObject evolution, InputSet inputs) {
-        JsonElement name = evolution.get("startingConnections");
-        if (new JsonPrimitive(ALL).equals(name)) {
-            return Evolution.allConnections(inputs);
-        }
-        if (new JsonPrimitive(NONE).equals(name)) {
-            return 0;
-        }
-        throw new IllegalArgumentException("startingConnections must be " + ALL + " or " + NONE
-                + ", or a number from format 2 on: "
                 + (name == null ? "it is missing" : name));
     }
 
@@ -485,15 +428,18 @@ public final class RunFolder implements AutoCloseable {
      * @param historyLength how much of the history file is kept by the next save
      * @param oldHistory the whole history file, if the next save cuts off something that can't be made again
      * @param trainer the state of the trainer, or {@code null} at the start
+     * @param startLevels those of the next generation
      * @param trainerIsGood whether it comes from {@code trainer.json} and not from the backup
      */
     private record Contents(List<GenerationRecord> records, int nextGeneration, long historyLength,
-                            byte[] oldHistory, String trainer, boolean trainerIsGood, List<String> warnings) {
-        static final Contents EMPTY = new Contents(List.of(), 0, 0, null, null, false, List.of());
+                            byte[] oldHistory, String trainer, StartLevels startLevels,
+                            boolean trainerIsGood, List<String> warnings) {
+        static final Contents EMPTY =
+                new Contents(List.of(), 0, 0, null, null, StartLevels.FIRST, false, List.of());
     }
 
     /** A state of the trainer that was read without problems. */
-    private record SavedTrainer(String json, int generations, boolean current) {
+    private record SavedTrainer(String json, StartLevels startLevels, int generations, boolean current) {
     }
 
     private static Contents readContents(Path folder, RunSettings settings, FileOperations files)
@@ -509,9 +455,9 @@ public final class RunFolder implements AutoCloseable {
                 problems.add(name + " is missing");
                 continue;
             }
-            String json = new String(trainer, StandardCharsets.UTF_8);
             try {
-                trainers.add(new SavedTrainer(json, finishedGenerations(json, settings), name.equals(TRAINER)));
+                trainers.add(readTrainer(new String(trainer, StandardCharsets.UTF_8), settings,
+                        name.equals(TRAINER)));
             } catch (RuntimeException e) {
                 damaged = true;
                 problems.add(name + " is damaged: " + e.getMessage());
@@ -538,7 +484,7 @@ public final class RunFolder implements AutoCloseable {
         int length = history.lengthOf(records.size());
         boolean cutsDamagedLines = lost > 0 && content != null && content.length > length;
         return new Contents(records, trainer.generations, length, cutsDamagedLines ? content : null, trainer.json,
-                trainer.current, warnings);
+                trainer.startLevels, trainer.current, warnings);
     }
 
     private static Contents startAgain(Path folder, byte[] content, History history, boolean damaged,
@@ -551,9 +497,25 @@ public final class RunFolder implements AutoCloseable {
                     + String.join("; ", problems) + ". The history has " + history.lines + " generations. To "
                     + "train them again from the start, move " + TRAINER + " and " + BACKUP + " away");
         }
-        return new Contents(List.of(), 0, 0, content, null, false, List.of("The state of the training was never saved, "
-                + "or was deleted. The run starts again from generation 0, with the same results. The " + history.lines
+        return new Contents(List.of(), 0, 0, content, null, StartLevels.FIRST, false,
+                List.of("The state of the training was never saved, or was deleted. The run starts again from generation 0, with the same results. The " + history.lines
                 + " generations of the old history will be kept in another file."));
+    }
+
+    private static SavedTrainer readTrainer(String content, RunSettings settings, boolean current) {
+        JsonObject state = JsonParser.parseString(content).getAsJsonObject();
+        String trainer = state.getAsJsonObject("trainer").toString();
+        int generations = finishedGenerations(trainer, settings);
+        if (wholeNumber(state, "generation") != generations) {
+            throw new IllegalArgumentException("generation must be " + generations + ", as in the trainer");
+        }
+        return new SavedTrainer(trainer, new StartLevels(wholeNumber(state, "highestStartLevel")), generations, current);
+    }
+
+    /** The content of the file with the trainer. The number of generations is first, so that it can be found quickly. */
+    private String trainerFile(String trainer, StartLevels startLevels) {
+        return "{\"generation\":" + nextGeneration + ",\"highestStartLevel\":" + startLevels.highest()
+                + ",\"trainer\":" + trainer + "}";
     }
 
     /** Returns the number of generations in the state of a trainer, after checking all of it. */
@@ -633,7 +595,8 @@ public final class RunFolder implements AutoCloseable {
         JsonObject json = JsonParser.parseString(line).getAsJsonObject();
         return new GenerationRecord(json.get("generation").getAsInt(), Genome.fromJson(json.get("best").toString()),
                 json.get("bestFitness").getAsDouble(), json.get("averageFitness").getAsDouble(),
-                json.get("testScore").getAsDouble(), json.get("species").getAsInt());
+                json.get("testScore").getAsDouble(), json.get("species").getAsInt(), wholeNumber(json, "startLevel"),
+                json.get("startLevelScore").getAsDouble());
     }
 
     private static String toLine(GenerationRecord record) {
@@ -643,6 +606,8 @@ public final class RunFolder implements AutoCloseable {
         json.addProperty("averageFitness", record.averageFitness());
         json.addProperty("testScore", record.testScore());
         json.addProperty("species", record.species());
+        json.addProperty("startLevel", record.startLevel());
+        json.addProperty("startLevelScore", record.startLevelScore());
         json.add("best", JsonParser.parseString(record.best().toJson()));
         return json + "\n";
     }
@@ -683,13 +648,19 @@ public final class RunFolder implements AutoCloseable {
         return Optional.ofNullable(openedTrainer);
     }
 
+    /** The start levels of the next generation when the run was opened. */
+    StartLevels startLevels() {
+        return openedStartLevels;
+    }
+
     /**
      * Saves a generation, together with earlier ones that could not be saved.
      *
      * @param trainerJson the state of the trainer after this generation
+     * @param startLevels those of the next generation
      * @throws IOException if that failed several times; the record is kept, and the next save writes it too
      */
-    void save(GenerationRecord record, String trainerJson) throws IOException {
+    void save(GenerationRecord record, String trainerJson, StartLevels startLevels) throws IOException {
         if (closed) {
             throw new IllegalStateException("the run is closed: " + folder);
         }
@@ -698,7 +669,7 @@ public final class RunFolder implements AutoCloseable {
         }
         records.add(record);
         nextGeneration++;
-        unsavedTrainer = trainerJson;
+        unsavedTrainer = trainerFile(trainerJson, startLevels);
         saveOpenChanges();
     }
 

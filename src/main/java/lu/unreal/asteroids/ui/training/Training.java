@@ -25,6 +25,9 @@ interface Training {
     /** The number of the next generation, before the training starts. The history can be shorter if a part of it is lost. */
     int nextGeneration();
 
+    /** The highest level at which games of the next generation start. Changes while the training runs. */
+    int highestStartLevel();
+
     /** Whether a normal game uses other balance values than the run, which keeps its own. */
     boolean balanceChanged();
 
@@ -87,6 +90,11 @@ interface Training {
             @Override
             public int nextGeneration() {
                 return next;
+            }
+
+            @Override
+            public int highestStartLevel() {
+                return run.startLevels().highest();
             }
 
             @Override

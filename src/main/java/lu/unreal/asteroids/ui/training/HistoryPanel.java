@@ -88,6 +88,15 @@ public final class HistoryPanel extends JPanel {
         });
     }
 
+    /** Shows the start levels, for runs in which they rise. Call it before anything else. */
+    void showStartLevels() {
+        model.showStartLevels();
+        table.getColumnModel().getColumn(HistoryTableModel.AVERAGE_FITNESS)
+                .setHeaderValue(model.getColumnName(HistoryTableModel.AVERAGE_FITNESS));
+        table.setToolTipText("The test games start at level 1, and the star marks the best player in them. Start level:"
+                + " the highest one in training, and the points of the best player from there");
+    }
+
     /** Replaces all generations. They are in the order of their numbers. */
     public void setHistory(List<GenerationRecord> history) {
         adjusting = true;

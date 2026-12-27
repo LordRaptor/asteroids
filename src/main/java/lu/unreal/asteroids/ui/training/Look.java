@@ -15,6 +15,7 @@ import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.InputMap;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JScrollBar;
@@ -100,6 +101,16 @@ final class Look {
         input.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(DISABLED),
                 BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         return input;
+    }
+
+    static JCheckBox checkBox(String name, String text) {
+        JCheckBox box = new JCheckBox(text);
+        box.setName(name);
+        box.setFont(font(Font.PLAIN, 14));
+        box.setForeground(MUTED);
+        box.setOpaque(false);
+        box.setBorder(BorderFactory.createEmptyBorder());
+        return box;
     }
 
     static JButton button(String text, Runnable action) {
