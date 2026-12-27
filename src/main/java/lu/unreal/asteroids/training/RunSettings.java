@@ -54,7 +54,7 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
             throw new IllegalArgumentException("The games per player must be from 1 to 100: " + gamesPerPlayer);
         }
         if (risingStartLevels && gamesPerPlayer < 2) {
-            throw new IllegalArgumentException("Rising start levels need at least 2 games per player: "
+            throw new IllegalArgumentException("The games per player must be at least 2 to also start at later levels: "
                     + gamesPerPlayer);
         }
         if (gameMinutes < 1 || gameMinutes > LONGEST_GAME_MINUTES) {

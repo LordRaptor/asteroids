@@ -86,6 +86,11 @@ public final class NewTrainingPanel extends Form {
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
                 String.valueOf(RunSettings.DEFAULT_GAME_MINUTES));
         advanced.add(risingLevels, below());
+        risingLevels.addActionListener(_ -> {
+            if (games.isWrong()) {
+                checkGames(); // It may be right now.
+            }
+        });
         showAdvanced(false);
         JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         toggle.setOpaque(false);
@@ -302,13 +307,17 @@ public final class NewTrainingPanel extends Form {
                 & seed.check(seed::seed)
                 & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, length,
                         false, usual)))
-                & games.check(() -> games.checkCount(count -> settings("run", 0, players, count, length,
-                        risingLevels.isSelected(), usual)));
+                & checkGames();
         Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
                         gameMinutes)
                 .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
+    }
+
+    private boolean checkGames() {
+        return games.check(() -> games.checkCount(count -> settings("run", 0, RunSettings.DEFAULT_POPULATION, count,
+                RunSettings.DEFAULT_GAME_MINUTES, risingLevels.isSelected(), Evolution.DEFAULT)));
     }
 
     private void create() {

@@ -106,6 +106,11 @@ public final class ProgressChart extends JComponent {
         repaint();
     }
 
+    /** What the star means. */
+    String bestLabel() {
+        return bestLabel;
+    }
+
     private void bind(String key, int by) {
         getInputMap().put(KeyStroke.getKeyStroke(key), key);
         getActionMap().put(key, new AbstractAction() {

@@ -113,7 +113,7 @@ final class Records {
         }
     }
 
-    /** Finds a component by its name. */
+    /** Finds a component by its type, and by its name unless that is {@code null}. */
     static <T extends Component> T find(Container parent, Class<T> type, String name) {
         List<T> found = new ArrayList<>();
         collect(parent, type, name, found);
@@ -125,7 +125,7 @@ final class Records {
 
     private static <T extends Component> void collect(Container parent, Class<T> type, String name, List<T> found) {
         for (Component child : parent.getComponents()) {
-            if (type.isInstance(child) && name.equals(child.getName())) {
+            if (type.isInstance(child) && (name == null || name.equals(child.getName()))) {
                 found.add(type.cast(child));
             }
             if (child instanceof Container container) {

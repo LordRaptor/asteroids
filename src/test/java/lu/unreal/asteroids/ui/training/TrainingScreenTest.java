@@ -21,12 +21,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -35,10 +38,13 @@ import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.genome.Genome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @Isolated("measures times and keeps Swing busy, which other tests need too")
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -83,6 +89,29 @@ class TrainingScreenTest {
         assertEquals("Start", text("startOrPause"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void largeScoresFitIntoTheHistory(boolean rising) throws Exception {
+        training.risingStartLevels = rising;
+        Genome network = Records.record(0).best();
+        training.history = IntStream.range(0, 2000).mapToObj(generation -> new GenerationRecord(generation, network,
+                300_000, 202_365, 202_365, 9, 122, 202_365)).toList();
+        create(true);
+        onSwingThread(() -> {
+            button("History").doClick(0);
+            Records.paint(screen, 1280, 900);
+            JTable table = find(screen, HistoryPanel.class, null).table();
+            for (int row : new int[] {0, table.convertRowIndexToView(0)}) { // The latest one, and the best one.
+                for (int column = 0; column < table.getColumnCount(); column++) {
+                    int needed = table.prepareRenderer(table.getCellRenderer(row, column), row, column)
+                            .getPreferredSize().width;
+                    int width = table.getColumnModel().getColumn(column).getWidth();
+                    assertTrue(needed <= width, table.getValueAt(row, column) + ": " + needed + " of " + width);
+                }
+            }
+        });
+    }
+
     @Test
     void risingStartLevelsAreShown() throws Exception {
         training.risingStartLevels = true;
@@ -90,6 +119,7 @@ class TrainingScreenTest {
         training.history = Records.history(57);
         create(true);
         assertEquals("Training: generation 57, 0 of 750 games, start levels 1 to 3", status());
+        assertEquals("Best from level 1", find(screen, ProgressChart.class, null).bestLabel());
         onSwingThread(() -> Records.paint(screen, 1280, 900));
         training.highestStartLevel = 4;
         update();
