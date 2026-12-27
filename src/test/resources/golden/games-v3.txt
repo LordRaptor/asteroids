@@ -68,3 +68,13 @@ seed=9 player=spin-armoured steps=7200 score=10680 level=1 shieldHits=0 hash=267
 seed=9 player=random-armoured steps=7200 score=9380 level=1 shieldHits=0 hash=5e1f453ed61ae6d4
 seed=10 player=spin-armoured steps=7200 score=9955 level=1 shieldHits=0 hash=d3d2a79970f2a84a
 seed=10 player=random-armoured steps=7200 score=9505 level=1 shieldHits=0 hash=36706275396cbbe6
+seed=1 player=random-slowdown steps=7200 score=10530 level=1 shieldHits=1 hash=8e474c31d489c01a
+seed=2 player=random-slowdown steps=7200 score=8955 level=1 shieldHits=0 hash=46f060f82e222bef
+seed=3 player=random-slowdown steps=7200 score=10555 level=1 shieldHits=0 hash=8b1160a381f56bd4
+seed=4 player=random-slowdown steps=7200 score=7255 level=1 shieldHits=2 hash=4e377810063715cf
+seed=5 player=random-slowdown steps=7200 score=9230 level=1 shieldHits=0 hash=ac06f8979227116e
+seed=6 player=random-slowdown steps=7200 score=9530 level=1 shieldHits=0 hash=e213ae7f4101f7bd
+seed=7 player=random-slowdown steps=7200 score=8505 level=1 shieldHits=0 hash=0214948ad4ff0557
+seed=8 player=random-slowdown steps=7200 score=10055 level=1 shieldHits=0 hash=ed4a27a4dd33964a
+seed=9 player=random-slowdown steps=7200 score=8380 level=1 shieldHits=0 hash=e5c0a7f0784318da
+seed=10 player=random-slowdown steps=7200 score=9930 level=1 shieldHits=0 hash=31a08d1bd7eeca27

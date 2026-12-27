@@ -29,11 +29,14 @@ final class GoldenGames {
     private static final String RULES_FILE = "/golden/rules.json";
     /** The same with armoured asteroids. They have few hit points, so that players without aim break them too. */
     private static final String ARMOURED_RULES_FILE = "/golden/rules-armoured.json";
+    /** The same as the last, but the ship slows down by itself. In the others it doesn't, as when they were recorded. */
+    private static final String SLOWDOWN_RULES_FILE = "/golden/rules-slowdown.json";
     private static final int EXTRA_SHIPS = 3;
     private static final int SEEDS = 20;
     /** Games with the asteroids of a late level, because the others hardly get beyond level 1. */
     private static final int CROWDED_SEEDS = 5;
     private static final int ARMOURED_SEEDS = 10;
+    private static final int SLOWDOWN_SEEDS = 10;
     private static final int CROWDED_LEVEL = 9;
     private static final int PLENTY_OF_SHIPS = 1_000_000;
     private static final int MAX_STEPS = 7_200;
@@ -76,6 +79,12 @@ final class GoldenGames {
                     new World(seed, PLENTY_OF_SHIPS, armoured)));
             games.add(play(seed, "random-armoured", new RandomPlayer(seed),
                     new World(seed, PLENTY_OF_SHIPS, armoured), InputSet.DANGER));
+        }
+        // Only the random player ever thrusts.
+        Rules slowdown = Rules.fromJson(read(SLOWDOWN_RULES_FILE));
+        for (int seed = 1; seed <= SLOWDOWN_SEEDS; seed++) {
+            games.add(play(seed, "random-slowdown", new RandomPlayer(seed),
+                    new World(seed, PLENTY_OF_SHIPS, slowdown), InputSet.DANGER));
         }
         return games;
     }

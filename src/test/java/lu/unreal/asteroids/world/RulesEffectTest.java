@@ -110,6 +110,54 @@ class RulesEffectTest {
     }
 
     @Test
+    void slowdownHalvesTheSpeedInItsTime() {
+        Ship ship = new Ship(rulesWith("ship.slowdownHalfLifeSeconds = 0.5"), 640, 450);
+        Worlds.fly(ship, Controls.of(Turn.RIGHT, true, false), 40);
+        double velocityX = ship.velocityX();
+        double velocityY = ship.velocityY();
+        Worlds.fly(ship, Controls.of(Turn.RIGHT, false, false), 30);
+        assertEquals(velocityX / 2, ship.velocityX(), 1e-9);
+        assertEquals(velocityY / 2, ship.velocityY(), 1e-9);
+        Worlds.fly(ship, Controls.IDLE, 30);
+        assertEquals(velocityX / 4, ship.velocityX(), 1e-9);
+        assertEquals(velocityY / 4, ship.velocityY(), 1e-9);
+    }
+
+    @Test
+    void slowdownEndsAtRest() {
+        Ship ship = new Ship(rulesWith("ship.slowdownHalfLifeSeconds = 0.5"), 640, 450);
+        Worlds.fly(ship, Controls.of(Turn.NONE, true, false), 30);
+        Worlds.fly(ship, Controls.IDLE, 600);
+        assertEquals(0, ship.velocityX(), 0);
+        assertEquals(0, ship.velocityY(), 0);
+        double y = ship.y();
+        Worlds.fly(ship, Controls.IDLE, 60);
+        assertEquals(y, ship.y(), 0);
+    }
+
+    @Test
+    void thrustIsAsStrongAsWithoutSlowdown() {
+        Ship slowing = new Ship(rulesWith("ship.slowdownHalfLifeSeconds = 0.5"), 640, 450);
+        Ship other = new Ship(rulesWith("ship.slowdownHalfLifeSeconds = 0"), 640, 450);
+        for (int i = 0; i < 300; i++) {
+            slowing.step(Controls.of(Turn.NONE, true, false));
+            other.step(Controls.of(Turn.NONE, true, false));
+            assertEquals(other.velocityY(), slowing.velocityY(), 0);
+            assertEquals(other.y(), slowing.y(), 0);
+        }
+    }
+
+    @Test
+    void withoutSlowdownTheShipDriftsForever() {
+        Ship ship = new Ship(rulesWith("ship.slowdownHalfLifeSeconds = 0", "ship.thrust = 30"), 640, 450);
+        Worlds.fly(ship, Controls.of(Turn.NONE, true, false), 1);
+        double velocity = ship.velocityY();
+        assertTrue(velocity > 0 && velocity < 1);
+        Worlds.fly(ship, Controls.IDLE, 6000);
+        assertEquals(velocity, ship.velocityY(), 0);
+    }
+
+    @Test
     void shieldTime() {
         Ship ship = new Ship(rulesWith("ship.startShieldSeconds = 0.5"), 640, 450);
         Worlds.fly(ship, Controls.IDLE, 29);

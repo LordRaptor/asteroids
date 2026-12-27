@@ -29,6 +29,8 @@ public final class Rules {
     final double turnRate;
     final double thrust;
     final double maxSpeed;
+    /** What is left of the speed after a step without thrust: 1 if the ship never slows down by itself. */
+    final double speedKept;
     final double shieldSeconds;
     final int firstLarge;
     final int largeGrowth;
@@ -112,6 +114,8 @@ public final class Rules {
         turnRate = reader.decimal("ship.turnRadiansPerSecond", 0, 100);
         thrust = reader.decimal("ship.thrust", 0, 1_000_000);
         maxSpeed = reader.decimal("ship.maxSpeed", 0, MAX_SPEED);
+        double halfLife = reader.decimal("ship.slowdownHalfLifeSeconds", 0, MAX_SECONDS);
+        speedKept = halfLife == 0 ? 1 : StrictMath.pow(0.5, World.STEP_SECONDS / halfLife);
         shieldSeconds = reader.decimal("ship.startShieldSeconds", 0, MAX_SECONDS);
         extraShips = reader.whole("ship.extraShips", 0, MAX_AMOUNT);
 

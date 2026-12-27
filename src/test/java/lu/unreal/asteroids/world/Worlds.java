@@ -60,6 +60,7 @@ public final class Worlds {
                 "turnRadiansPerSecond": 4.0,
                 "thrust": 400,
                 "maxSpeed": 800,
+                "slowdownHalfLifeSeconds": 0,
                 "startShieldSeconds": 3.0,
                 "extraShips": 3
               },

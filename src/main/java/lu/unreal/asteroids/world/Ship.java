@@ -11,6 +11,8 @@ public final class Ship {
     public static final double HULL_RADIUS = 12;
 
     private static final double GUN_MOUNT_Y = 11;
+    /** A ship that slows down by itself stops below this speed, because halving alone would never end. */
+    private static final double STOP_SPEED = 1;
 
     private final Rules rules;
     private double x;
@@ -43,6 +45,8 @@ public final class Ship {
         }
         if (controls.thrust()) {
             accelerate();
+        } else if (rules.speedKept < 1) {
+            slowDown();
         }
         x = Field.wrapX(x + velocityX * World.STEP_SECONDS);
         y = Field.wrapY(y + velocityY * World.STEP_SECONDS);
@@ -65,6 +69,16 @@ public final class Ship {
         if (speed > rules.maxSpeed) {
             velocityX *= rules.maxSpeed / speed;
             velocityY *= rules.maxSpeed / speed;
+        }
+    }
+
+    /** Takes away the same share of the speed in every step, as in the game of 1979. The course stays the same. */
+    private void slowDown() {
+        velocityX *= rules.speedKept;
+        velocityY *= rules.speedKept;
+        if (velocityX * velocityX + velocityY * velocityY < STOP_SPEED * STOP_SPEED) {
+            velocityX = 0;
+            velocityY = 0;
         }
     }
 

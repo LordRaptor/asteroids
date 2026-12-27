@@ -1,5 +1,7 @@
 # Training settings
 
+All results here are from before the ship [slowed down by itself](ship-slowdown.md). Then, drifting was free.
+
 ## Do players learn to move when armoured asteroids come?
 
 Measured on 2026-12-27. **New runs keep the `basic` inputs**, although players with the `danger` inputs get more points: these inputs work out the next collision for the network, and the goal is to watch networks discover such things themselves. `--inputs danger` and the choice in the window are there for everyone who wants to compare.
