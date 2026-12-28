@@ -2,13 +2,13 @@
 
 ## Do later start levels or a ship that slows down help?
 
-The same comparison was made with a [reward for the hit rate](hit-rate-reward.md#training-with-it) and with a [limit of shots in flight](shot-limit.md#training-with-it).
+The same comparison was made with a [reward for the hit rate](hit-rate-reward.md#training-with-it), with a [limit of shots in flight](shot-limit.md#training-with-it) and in [survival mode](survival.md#training-with-it).
 
 Measured on 2026-12-27 with `basic` inputs. Three groups of runs, 800 million steps each, 150 players, 5 games of at most 3 minutes, with armoured asteroids and points for pickups:
 
-- **level 1:** seeds 601 to 608, all games start at level 1, no slowdown (commit c462202).
+- **level 1:** seeds 601 to 608, all games start at level 1, no slowdown (version 1.14.0, commit c462202).
 - **rising:** seeds 601 to 604, the same with `--rising-levels on`. Stopped after 4 seeds to save time: the partial runs with seeds 605 and 606 (22% and 14% of the steps) were not looked at.
-- **slowdown:** seeds 601 to 608, the same as "level 1" but with the [slowdown](ship-slowdown.md) of 1.5 seconds (commit 693219a). Nothing else that affects training had changed.
+- **slowdown:** seeds 601 to 608, the same as "level 1" but with the [slowdown](ship-slowdown.md) of 1.5 seconds (version 1.16.0, commit 693219a). Nothing else that affects training had changed.
 
 Every group was measured with the rules it was trained with, in the same 200 games from level 1 that nothing else uses. Two choices of players are shown, because they can be very different ones:
 
@@ -63,7 +63,7 @@ In the run with slowdown and seed 604, generation 47 hits with 50%, 74% of its s
 
 ### Generations worth watching
 
-Runs are only readable by a version with their format, so those of "level 1" need a build of commit c462202 and those with slowdown one of commit 693219a.
+Runs are only readable by a version with their format, so those of "level 1" need version 1.14.0 (commit c462202) and those with slowdown version 1.16.0 (commit 693219a).
 
 | Run | Generation | What it does |
 |---|---|---|
