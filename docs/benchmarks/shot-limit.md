@@ -122,9 +122,49 @@ If this feels too slow, try 25 damage for the basic weapon first: small asteroid
 
 3 pairs of runs of the same seeded games on one busy thread: about 2,750 ns per step with and without the change. No difference beyond the noise.
 
+## Training with it
+
+Measured on 2026-12-28: 8 runs with the limits (seeds 601 to 608, commit 90fe7a4, no reward for the hit rate) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). All have 800 million steps, `basic` inputs and start levels that don't rise. Besides the limits, only the values of the spread weapon differ. The measurements are the same as there.
+
+Points can't be compared with those of the older runs, because the rules are different. So their players were played again **under the new rules**. The limit alone raises their hit rate from 23 to 28%, although they learned nothing new.
+
+**With the limit, 3 of 8 runs learned to aim and kept it until the end. Without it, none of the 8 did.** That can still be chance (20% in Fisher's test).
+
+Best players of the last 10 generations, 200 games from level 1:
+
+| | Run 602 | Run 606 | Run 608 | The other 5 | All 8 | Without the limit, played again |
+|---|---|---|---|---|---|---|
+| Points | 6215 | 5544 | 8462 | 2537 to 3871 | 4466 | 2891 |
+| Hit rate | 58% | 58% | 58% | 27 to 31% | 40% | 28% |
+| Aims ahead of a moving target (50% is chance) | 80% | 77% | 74% | 43 to 50% | 59% | 49% |
+| Time a turn key is held | 26% | 27% | 90% | 87 to 100% | 78% | 87% |
+| Slower than 20 units per second | 36% | 43% | 10% | 3 to 17% | 16% | 8% |
+| Armour on collision course avoided | 21% | 32% | 27% | 79 to 87% | 62% | 84% |
+| Pickups taken / imaginary ones | 0.91 / 0.30 | 0.54 / 0.21 | 1.37 / 0.56 | 0.25 to 1.27 / 0.22 to 0.34 | 0.73 / 0.31 | 0.50 / 0.24 |
+
+Best so far, by the 10 test games, from any generation: 4790 points and 41% hits with the limit, 2565 and 32% without.
+
+| Points for each seed, 601 to 608 | |
+|---|---|
+| with the limit, last 10 generations | 2894, 6215, 3286, 3871, 2924, 5544, 2537, 8462 |
+| without, played again, last 10 generations | 2952, 2745, 3513, 3829, 3015, 2135, 2090, 2852 |
+
+- **Run 608 is the most interesting.** It aims, collects pickups and keeps flying, at 71 units per second on average. It turns nearly all the time and still aims, so much turning does not always mean spraying. Runs 602 and 606 stand more.
+- **The other 5 still spin.** They hit as often as the older players do under the new rules.
+- **Aiming and avoiding armour don't come together yet.** Those that aim leave the way of armour much less often than those that spin. Single generations of run 608 come nearest.
+
+Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need a build of commit 90fe7a4, because later versions have another format:
+
+| Run | Generation | Points | Hit rate | Armour avoided | Pickups taken / imaginary | |
+|---|---|---|---|---|---|---|
+| 608 | 310 | 16221 | 57% | 42% | 3.2 / 1.3 | the most points |
+| 608 | 358 | 9017 | 60% | 57% | 1.5 / 0.7 | loses only 13% of its games to armour |
+| 608 | 493 | 10978 | 58% | 48% | 2.2 / 0.8 | flies the fastest, 110 units per second |
+| 602 | 260 | 9804 | 52% | 28% | 2.6 / 0.3 | flies little, collects |
+
 ## Not checked
 
-- Whether evolution learns to aim with the limit. No network was trained with it.
+- More seeds, to see whether the limit makes aiming more frequent.
 - How it feels to a person, on a keyboard.
 - Whether an input for "a shot is free" helps networks.
 - The combination with the [hit rate reward](hit-rate-reward.md).
