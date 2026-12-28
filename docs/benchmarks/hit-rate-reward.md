@@ -80,7 +80,7 @@ Best so far, by the 10 test games, from any generation: 6171 points and 27% hits
 
 It starts with players that stand still. From about generation 24 on, they lead moving targets. By generation 60 they also fly: in the end at 62 units per second on average, at rest for 17% of the time, with about 7 stops per game. After generation 30, the best player of every generation hits with at least 40%. They lose the ship in 91% of the games, after 60 seconds on average, mostly to armour.
 
-Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower:
+Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need a build of commit 4ed2ac1, because later versions have other rules and another format:
 
 | Generation | Points | Hit rate | Armour avoided | Pickups taken / imaginary | |
 |---|---|---|---|---|---|
