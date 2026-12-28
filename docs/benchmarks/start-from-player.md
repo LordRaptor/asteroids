@@ -2,7 +2,7 @@
 
 Does a training keep and improve a player that already aims and avoids armour? In [earlier trainings](shot-limit.md#players-that-aim-and-avoid-armour) such players appeared once and were lost again.
 
-**It keeps the aiming, but not the avoiding.** All 8 runs still aim at the end. All 8 lost most of the avoiding within about 60 generations. So starting from a good player is a way to look for more good players, not a better way to train.
+**It keeps the aiming, but not the avoiding.** All 8 runs still aim at the end. All 8 lost most of the avoiding within about 80 generations, and only one found it again. So starting from a good player is a way to look for more good players, not a better way to train.
 
 Measured on 2026-12-28 with version 1.23.0 (commit 09fc340): 8 runs with `--from` generation 228 of `both-602`, `--hit-rate-power 1` and `--extra-games-for 10`, seeds 601 to 608, 800 million steps each. They are compared with the 8 runs with [extra games](selection.md) that start from random networks. Those had rules version 3, in which armoured asteroids appeared on the edge instead of coming in from outside.
 
@@ -39,7 +39,7 @@ Under the new rules the original player still does both: in 1000 games it has 11
 
 ## Worth watching
 
-The best ones of all trainings so far, chosen by how human they look: they aim, tap a turn key now and then, and either avoid armour or collect pickups on purpose. All were played under the rules of version 1.23.0, first in the usual 200 games and then in 1000 others that had no part in the choice:
+The best ones of all trainings so far, chosen by how human they look: they aim, tap a turn key now and then, and either avoid armour or collect pickups on purpose. All were played under the rules of version 1.23.0, first in the usual 200 games and then in 1000 others. The list was made with both results known, so usual points may be a little lower:
 
 | Run | Generation | Points in the 200 games | in 1000 others | Ship lost | Hit rate | Aims ahead | Armour avoided | Pickups taken / imaginary | Changes between left and right each second |
 |---|---|---|---|---|---|---|---|---|---|
@@ -50,7 +50,6 @@ The best ones of all trainings so far, chosen by how human they look: they aim, 
 | `extra-607` | 161 | 11554 | 11795 | 87% | 62% | 84% | 35% | 2.0 / 0.8 | 0.1 |
 
 Points in 1000 games have a standard error of 170 to 331, so the order of the last three is not certain. All other columns but the first one with points are from the 1000 games, the changes from 20.
-
 
 Imaginary pickups are on the opposite side of the ship and show what chance collects. No player does everything: those that avoid armour collect little more than chance would, and those that collect leave the way of armour much less often.
 
