@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 import lu.unreal.asteroids.Asteroids;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.InputSet;
@@ -102,6 +103,51 @@ class TrainCommandTest {
         assertTrue(err.contains("inputs danger,"), err);
         assertEquals(2, train("danger", "--generations", "1", "--start-connections", "97"));
         assertEquals(0, train("danger", "--generations", "1"), "the run was closed: " + err);
+    }
+
+    @Test
+    void aNewRunCanStartFromAPlayer() throws IOException {
+        Path folder = OldRuns.copy(OldRuns.FORMAT_7, root);
+        String[] small = {"--population", "10", "--games", "1", "--generations", "1", "--game-minutes", "1"};
+        assertEquals(0, train("best", with(small, "--from", "limit-602")), err);
+        assertTrue(out.contains("starting from generation 95 of limit-602,"), out);
+        assertEquals(0, train("chosen", with(small, "--from", folder.toString(), "--from-generation", "400",
+                "--inputs", "danger")), err);
+        for (Path file : new Path[] {folder.resolve("run.json"), folder.resolve("history.jsonl")}) {
+            Files.delete(file); // The new runs don't need it.
+        }
+        try (RunFolder run = RunFolder.open(root.resolve("best"))) {
+            assertEquals(OldRuns.player(OldRuns.FORMAT_7, 95), run.settings().origin().orElseThrow());
+            assertEquals(InputSet.BASIC, run.settings().evolution().inputs());
+        }
+        try (RunFolder run = RunFolder.open(root.resolve("chosen"))) {
+            assertEquals(OldRuns.player(OldRuns.FORMAT_7, 400), run.settings().origin().orElseThrow());
+            assertEquals(InputSet.DANGER, run.settings().evolution().inputs());
+        }
+        assertEquals(0, train("best", "--generations", "1"), err);
+        assertEquals(0, train("best", "--generations", "1", "--from", "limit-602", "--from-generation", "95"), err);
+        assertEquals(2, train("best", "--generations", "1", "--from", "limit-602", "--from-generation", "400"));
+        assertTrue(err.contains("starting from generation 95 of limit-602"), err);
+        assertEquals(2, train("best", "--generations", "1", "--from", "another"));
+    }
+
+    @Test
+    void impossibleOriginsAreRefused() throws IOException {
+        OldRuns.copy(OldRuns.FORMAT_8, root);
+        assertEquals(1, train("run", "--from", "nobody"));
+        assertTrue(err.contains("no run named nobody"), err);
+        assertEquals(1, train("run", "--from", "tough-607", "--from-generation", "3"));
+        assertTrue(err.contains("no generation 3") && err.contains("500"), err);
+        assertEquals(2, train("run", "--from", "tough-607", "--inputs", "basic"));
+        assertTrue(err.contains("Choose the inputs toughness"), err);
+        assertUsage("--train", "run", "--from-generation", "3");
+        assertUsage("--train", "run", "--from", "tough-607", "--from-generation", "-1");
+        assertUsage("--train", "run", "--from", "tough-607", "--start-connections", "6");
+        assertEquals(1, RunFolder.list(root).size());
+    }
+
+    private static String[] with(String[] options, String... more) {
+        return Stream.concat(Stream.of(options), Stream.of(more)).toArray(String[]::new);
     }
 
     @Test

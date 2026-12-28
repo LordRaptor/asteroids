@@ -39,7 +39,7 @@ import lu.unreal.omnius.training.Trainer;
  * The files of one training run. While it is open, no other window or program can open it.
  *
  * <ul>
- * <li>{@code run.json}: the settings, written once
+ * <li>{@code run.json}: the settings, written once, with the {@link Origin} if there is one
  * <li>{@code history.jsonl}: one line for each generation with its best player
  * <li>{@code history.jsonl.old}: a damaged history, copied before the damaged part was cut off
  * <li>{@code trainer.json}: the state of the Omnius trainer after the last generation, with the number of generations
@@ -71,7 +71,8 @@ public final class RunFolder implements AutoCloseable {
      * Raise it whenever the files change in a way that this or an earlier version would misread. Only runs with this
      * format can be opened.
      */
-    private static final int FORMAT = 9;
+    private static final int FORMAT = 10;
+    private static final String NEWER = " was written by a newer version of the game";
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -252,6 +253,14 @@ public final class RunFolder implements AutoCloseable {
             evolution.addProperty("sameGames", settings.evolution().selection().sameGames());
             evolution.addProperty("survivorsPerSpecies", settings.evolution().selection().survivorsPerSpecies());
             json.add("evolution", evolution);
+            settings.origin().ifPresent(origin -> {
+                JsonObject from = new JsonObject();
+                from.addProperty("run", origin.run());
+                from.addProperty("generation", origin.generation());
+                from.addProperty("inputs", origin.inputs().name());
+                from.add("player", JsonParser.parseString(origin.player().toJson()));
+                json.add("origin", from);
+            });
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
             Path temporary = folder.resolve(SETTINGS + TEMPORARY);
@@ -309,6 +318,37 @@ public final class RunFolder implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads the best players of a run, and nothing else. So this also works for runs of older versions of the game, which
+     * {@link #open} refuses, and while a run is open. It changes nothing.
+     *
+     * @throws RunVersionException if a newer version of the game made the run
+     * @throws IOException if there are no players, or they can't be read; the message says what is wrong
+     */
+    public static SavedPlayers players(Path folder) throws IOException {
+        FileOperations files = new FileOperations();
+        Path file = folder.resolve(SETTINGS);
+        byte[] content = readSettingsFile(file, files);
+        History history = History.read(readIfThere(folder.resolve(HISTORY), files));
+        try {
+            JsonObject json = parse(content);
+            int format = wholeNumber(json, "format");
+            if (format > FORMAT) {
+                throw new RunVersionException(file + NEWER + ": format " + format, null);
+            }
+            if (!(json.get("evolution") instanceof JsonObject evolution)) {
+                throw new IllegalArgumentException("it doesn't say what the players sense");
+            }
+            if (history.records.isEmpty()) {
+                throw new IOException(folder + " has no players that can be read: " + (history.lines == 0
+                        ? "no generation is finished" : HISTORY + ", " + history.problem()));
+            }
+            return new SavedPlayers(json.get("name").getAsString(), readInputs(evolution, file), history.records);
+        } catch (RuntimeException e) {
+            throw new IOException("The players in " + folder + " can't be used: " + e.getMessage(), e);
+        }
+    }
+
     private static FileChannel lock(Path folder, FileOperations files) throws IOException {
         List<FileChannel> opened = new ArrayList<>();
         retry(files, () -> opened.add(
@@ -357,12 +397,14 @@ public final class RunFolder implements AutoCloseable {
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
                         wholeNumber(json, "gameMinutes"), readMode(json), trueOrFalse(json, "risingStartLevels"),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
-                        readEvolution(json, file), Instant.parse(json.get("created").getAsString()));
+                        readEvolution(json, file), Instant.parse(json.get("created").getAsString()),
+                        json.has("origin") ? Optional.of(readOrigin(json.getAsJsonObject("origin"), file))
+                                : Optional.empty());
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        throw new RunVersionException(file + (format > FORMAT ? " was written by a newer version of the game"
+        throw new RunVersionException(file + (format > FORMAT ? NEWER
                 : " was written by an older version of the game, and this one can't read it") + ": format " + format, null);
     }
 
@@ -399,8 +441,13 @@ public final class RunFolder implements AutoCloseable {
                         wholeNumber(evolution, "survivorsPerSpecies")));
     }
 
-    private static InputSet readInputs(JsonObject evolution, Path file) throws RunVersionException {
-        JsonElement name = evolution.get("inputs");
+    private static Origin readOrigin(JsonObject origin, Path file) throws RunVersionException {
+        return new Origin(origin.get("run").getAsString(), wholeNumber(origin, "generation"),
+                readInputs(origin, file), Genome.fromJson(origin.get("player").toString()));
+    }
+
+    private static InputSet readInputs(JsonObject json, Path file) throws RunVersionException {
+        JsonElement name = json.get("inputs");
         for (InputSet set : InputSet.values()) {
             if (new JsonPrimitive(set.name()).equals(name)) {
                 return set;
@@ -408,7 +455,7 @@ public final class RunFolder implements AutoCloseable {
         }
         if (name instanceof JsonPrimitive primitive && primitive.isString()) {
             throw new RunVersionException("This version of the game doesn't know the inputs " + name + " in " + file
-                    + ". The run can only be continued with a version that does", null);
+                    + ". Use a version that does", null);
         }
         throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
                 + (name == null ? "it is missing" : name));
