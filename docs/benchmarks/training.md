@@ -2,6 +2,8 @@
 
 ## Do later start levels or a ship that slows down help?
 
+For the same comparison with a reward for the hit rate, see [there](hit-rate-reward.md#training-with-it).
+
 Measured on 2026-12-27 with `basic` inputs. Three groups of runs, 800 million steps each, 150 players, 5 games of at most 3 minutes, with armoured asteroids and points for pickups:
 
 - **level 1:** seeds 601 to 608, all games start at level 1, no slowdown (commit c462202).
@@ -36,6 +38,7 @@ Averages of the last 10 generations:
 
 - **All 20 runs learn to keep moving**, and with it to leave the way of most armour.
 - **Some runs learn to collect pickups**, now that these give points. In the last 10 generations, these take at least 1.5 times as many as imaginary pickups on the opposite side of the ship: level 1 with seeds 602, 603 and 607, rising with 603, and slowdown with 603 and 604. The strongest is level 1 with 602: 2.2 per game against 0.5. Others learn it and lose it again. Level 1 with 605 has a best so far that takes 2.7 (generation 156), but only 0.8 against 0.6 in the end.
+- **They mostly spin.** In the last 10 generations, a turn key is held for 97% of the time in "level 1", 93% in "rising" and 87% with slowdown.
 - **No run aims in the end.**
 - With slowdown, seeds 606 and 608 are slow for 12 and 18% of the time, but don't hit better then.
 
