@@ -47,6 +47,22 @@ class TextMenuTest {
         });
     }
 
+    @Test
+    void switchSaysWhatItIsAndStaysSelected() throws Exception {
+        List<Boolean> switched = new ArrayList<>();
+        menu.withSwitch("Third", true, switched::add);
+        SwingUtilities.invokeAndWait(() -> {
+            type(KeyEvent.VK_DOWN);
+            type(KeyEvent.VK_DOWN);
+            assertEquals("> Third: on <", menu.selected().getText());
+            type(KeyEvent.VK_ENTER);
+            assertEquals("> Third: off <", menu.selected().getText());
+            type(KeyEvent.VK_ENTER);
+            assertEquals("> Third: on <", menu.selected().getText());
+        });
+        assertEquals(List.of(false, true), switched);
+    }
+
     private void type(int keyCode) {
         JButton entry = menu.selected();
         for (int id : new int[] {KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED}) {

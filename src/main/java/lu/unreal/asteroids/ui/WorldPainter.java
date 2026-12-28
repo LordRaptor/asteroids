@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.function.Consumer;
 import lu.unreal.asteroids.world.Asteroid;
+import lu.unreal.asteroids.world.AsteroidPoints;
 import lu.unreal.asteroids.world.AsteroidSize;
 import lu.unreal.asteroids.world.Field;
 import lu.unreal.asteroids.world.GameMode;
@@ -38,8 +39,15 @@ public final class WorldPainter {
     private static final double MORE_ARMOUR = 0.37;
     private static final Font STATUS_FONT = new Font(Font.DIALOG, Font.PLAIN, 12);
     private static final Font POINTS_FONT = new Font(Font.DIALOG, Font.BOLD, 18);
-    /** How long the points for a pickup are shown, in steps of the game. */
+    /** How long the points for a pickup are shown, in steps of a game at normal speed. */
     private static final int POINTS_STEPS = 60;
+    /** Smaller, fainter, shorter and without a colour, so that many of them stay calm and pickups stand out. */
+    private static final Font ASTEROID_POINTS_FONT = new Font(Font.DIALOG, Font.BOLD, 13);
+    /** They grow in small windows to stay readable, but never to the size of the points for a pickup. */
+    private static final double SMALLEST_ASTEROID_POINTS_PIXELS = 9;
+    private static final double LARGEST_ASTEROID_POINTS_FONT = 16;
+    private static final int ASTEROID_POINTS_ALPHA = 190;
+    private static final int ASTEROID_POINTS_STEPS = 45;
     private static final Stroke DASHED = new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10,
             new float[] {3, 3}, 0);
     private static final Stroke HELD_SHIELD_RING = new BasicStroke(2.5f);
@@ -49,6 +57,19 @@ public final class WorldPainter {
     static final Path2D HULL = polygon(0, 10, -6, -10, 0, -6, 6, -10);
     private static final Path2D FLAME = polygon(-5, -12, 0, -25, 5, -12);
     private static final Path2D STARS = stars();
+
+    private boolean asteroidPoints = true;
+    private int speed = 1;
+
+    /** Sets whether the points for destroyed asteroids are shown. */
+    public void setAsteroidPoints(boolean shown) {
+        asteroidPoints = shown;
+    }
+
+    /** Sets how many times faster than normal the game runs, so that points can be read for the same time. */
+    public void setSpeed(int newSpeed) {
+        speed = newSpeed;
+    }
 
     /** Paints the playfield, the objects on it, and the status in its top left corner. */
     public void paint(Graphics2D g, World world, int width, int height) {
@@ -63,8 +84,17 @@ public final class WorldPainter {
     }
 
     /** Returns graphics that draw in units of the playfield, to be disposed by the caller. */
-    private static Graphics2D paintObjects(Graphics2D g, World world, int width, int height) {
+    private Graphics2D paintObjects(Graphics2D g, World world, int width, int height) {
         Graphics2D field = paintBackground(g, width, height);
+        if (asteroidPoints) {
+            // Below everything else, so that they hide nothing.
+            for (AsteroidPoints points : world.recentAsteroidPoints()) {
+                double age = (double) (world.steps() - points.step()) / (ASTEROID_POINTS_STEPS * speed);
+                if (points.points() > 0 && age < 1) {
+                    atEveryEdge(field, points.x(), points.y(), 60, at -> paint(at, points, age));
+                }
+            }
+        }
         for (Asteroid asteroid : world.asteroids()) {
             atEveryEdge(field, asteroid.x(), asteroid.y(), asteroid.outerRadius() + 1, at -> paint(at, asteroid));
         }
@@ -78,8 +108,8 @@ public final class WorldPainter {
         Ship ship = world.ship();
         atEveryEdge(field, ship.x(), ship.y(), 26, at -> paint(at, ship, world.lastControls().thrust()));
         PickupPoints points = world.lastPickupPoints();
-        if (points != null && points.points() > 0 && world.steps() - points.step() < POINTS_STEPS) {
-            double age = (double) (world.steps() - points.step()) / POINTS_STEPS;
+        if (points != null && points.points() > 0 && world.steps() - points.step() < POINTS_STEPS * speed) {
+            double age = (double) (world.steps() - points.step()) / (POINTS_STEPS * speed);
             atEveryEdge(field, points.x(), points.y(), 60, at -> paint(at, points, age));
         }
         return field;
@@ -218,11 +248,22 @@ public final class WorldPainter {
 
     /** Paints points that rise from where the pickup was, above the ship, and fade. */
     private static void paint(Graphics2D g, PickupPoints points, double age) {
-        Color color = color(points.type());
-        g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), (int) (255 * (1 - age * age))));
         g.setFont(POINTS_FONT);
-        String text = "+" + points.points();
-        g.drawString(text, -g.getFontMetrics().stringWidth(text) / 2f, (float) (-20 - 25 * age));
+        paintPoints(g, points.points(), color(points.type()), 255 * (1 - age * age), -20 - 25 * age);
+    }
+
+    /** Paints points that rise a little from the middle of where the asteroid was, and fade. */
+    private static void paint(Graphics2D g, AsteroidPoints points, double age) {
+        double readable = SMALLEST_ASTEROID_POINTS_PIXELS / g.getTransform().getScaleX();
+        g.setFont(ASTEROID_POINTS_FONT.deriveFont((float) Math.clamp(readable, ASTEROID_POINTS_FONT.getSize(),
+                LARGEST_ASTEROID_POINTS_FONT)));
+        paintPoints(g, points.points(), Color.WHITE, ASTEROID_POINTS_ALPHA * (1 - age * age), 5 - 15 * age);
+    }
+
+    private static void paintPoints(Graphics2D g, int points, Color color, double alpha, double y) {
+        g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), (int) alpha));
+        String text = "+" + points;
+        g.drawString(text, -g.getFontMetrics().stringWidth(text) / 2f, (float) y);
     }
 
     private static Color color(PickupType type) {

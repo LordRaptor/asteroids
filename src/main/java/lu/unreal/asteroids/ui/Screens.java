@@ -54,7 +54,7 @@ public final class Screens extends JPanel {
     }
 
     private void play(GameMode mode) {
-        showScreen(new PlayPanel(this::showMenu, Rules.standard(), mode));
+        showScreen(new PlayPanel(this::showMenu, Rules.standard(), mode, session));
     }
 
     private void showTraining(TrainingRun run, boolean start) {
