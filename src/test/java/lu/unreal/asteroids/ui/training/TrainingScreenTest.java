@@ -510,7 +510,7 @@ class TrainingScreenTest {
         click("testBest");
         await(() -> {
             update();
-            return find(screen, JTextArea.class, "testResult").getText().contains("points on average");
+            return find(screen, JTextArea.class, "testResult").getText().contains("seconds on average");
         });
         assertEquals(State.RUNNING, training.state);
         assertEquals(3, training.history.size());

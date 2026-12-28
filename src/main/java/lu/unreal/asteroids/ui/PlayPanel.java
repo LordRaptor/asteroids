@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
@@ -25,6 +26,7 @@ final class PlayPanel extends JPanel {
 
     private final Runnable toMenu;
     private final Rules rules;
+    private final GameMode mode;
     private final WorldPainter painter = new WorldPainter();
     private final KeyboardPlayer player = new KeyboardPlayer();
     private final StepClock clock = new StepClock();
@@ -48,16 +50,21 @@ final class PlayPanel extends JPanel {
     /** The window around this panel, or {@code null}. */
     private Window window;
 
-    PlayPanel(Runnable toMenu, Rules rules) {
+    PlayPanel(Runnable toMenu, Rules rules, GameMode mode) {
         super(new BorderLayout());
         this.toMenu = toMenu;
         this.rules = rules;
+        this.mode = mode;
         setFocusable(true);
         startGame();
     }
 
     private void startGame() {
-        world = new World(ThreadLocalRandom.current().nextLong(), rules.extraShips(), rules);
+        long seed = ThreadLocalRandom.current().nextLong();
+        world = switch (mode) {
+            case LEVELS -> new World(seed, rules.extraShips(), rules);
+            case SURVIVAL -> World.survival(seed, rules);
+        };
         player.reset();
         resume();
     }
@@ -81,7 +88,8 @@ final class PlayPanel extends JPanel {
             world.step(player.decide(world));
         }
         if (world.gameOver()) {
-            show(new TextMenu("GAME OVER", Color.RED, "Score: " + world.score() + "     Level: " + world.level())
+            show(new TextMenu("GAME OVER", Color.RED, "Score: " + world.score() + "     "
+                    + WorldPainter.progress(world))
                     .with("Play again", this::startGame)
                     .with("Menu", toMenu));
         } else if (due > 0) {

@@ -142,7 +142,7 @@ public final class ReplayPanel extends JPanel {
 
     /** The only place where replays start, so that they all use the rules and limits of the training. */
     private TrainingGame newGame(Replay replay, BrainPlayer player) {
-        return new TrainingGame(replay.seed(), settings.rules(), player, settings.maxSteps());
+        return new TrainingGame(replay.seed(), settings, player, settings.maxSteps());
     }
 
     /** The running game. */

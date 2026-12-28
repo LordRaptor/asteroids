@@ -98,3 +98,13 @@ seed=9 player=spin-shot-limit steps=7200 score=6480 level=1 shieldHits=0 hash=2c
 seed=9 player=random-shot-limit steps=7200 score=6695 level=1 shieldHits=0 hash=d8ba04134c3eae30
 seed=10 player=spin-shot-limit steps=7200 score=4355 level=1 shieldHits=1 hash=d0fc440b1fc6ef5f
 seed=10 player=random-shot-limit steps=7200 score=6005 level=1 shieldHits=1 hash=a3cf1d7b952e3f59
+seed=1 player=random-survival steps=982 score=2365 level=1 shieldHits=0 hash=6cd622b402a034fe
+seed=1 player=spin-survival-shielded steps=7200 score=23015 level=1 shieldHits=0 hash=088b28ab39ad88a3
+seed=2 player=random-survival steps=625 score=1025 level=1 shieldHits=0 hash=00c87caa61ff1c63
+seed=2 player=spin-survival-shielded steps=7200 score=23540 level=1 shieldHits=0 hash=f12875d51a36c76b
+seed=3 player=random-survival steps=980 score=1690 level=1 shieldHits=0 hash=9a817c1e4b0ebcb4
+seed=3 player=spin-survival-shielded steps=7200 score=23745 level=1 shieldHits=0 hash=d070f40562baab61
+seed=4 player=random-survival steps=865 score=1760 level=1 shieldHits=0 hash=4e079796a1c31c04
+seed=4 player=spin-survival-shielded steps=7200 score=23510 level=1 shieldHits=0 hash=6120d844f4e56e1e
+seed=5 player=random-survival steps=601 score=1150 level=1 shieldHits=0 hash=16199faf4c6898a3
+seed=5 player=spin-survival-shielded steps=7200 score=23290 level=1 shieldHits=0 hash=99973e9ecf76497c

@@ -3,15 +3,19 @@ package lu.unreal.asteroids.training;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.player.Player;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
 /**
- * A game with one ship and a limited length. Training, tests and replays all use it, so a replay ends exactly where
- * the original game did. Not thread-safe.
+ * A game with one ship and a limited length, with levels or of survival. Training, tests and replays all use it, so a
+ * replay ends exactly where the original game did. Not thread-safe.
  */
 public final class TrainingGame {
-    /** The longest time without hitting an asteroid: 20 seconds. */
+    /**
+     * The longest time without hitting an asteroid in games with levels: 20 seconds. Survival games need no such limit,
+     * because the asteroids that nobody destroys end them.
+     */
     public static final int MAX_STEPS_WITHOUT_HIT = 1_200;
 
     private static final int STEPS_BETWEEN_CHECKS = 600;
@@ -23,7 +27,24 @@ public final class TrainingGame {
     private final int startLevel;
 
     /**
-     * Starts a game and resets the player.
+     * Starts a game of a run and resets the player.
+     *
+     * @param settings decide the rules and the mode
+     * @param maxSteps when the game ends at the latest, usually {@link RunSettings#maxSteps}
+     */
+    public TrainingGame(long seed, RunSettings settings, Player player, int maxSteps) {
+        this(seed, settings, player, maxSteps, 1);
+    }
+
+    /** Starts a game of a run at a later level. */
+    TrainingGame(long seed, RunSettings settings, Player player, int maxSteps, int startLevel) {
+        this(settings.mode() == GameMode.SURVIVAL ? World.survival(seed, settings.rules())
+                : new World(seed, 0, settings.rules(), startLevel), player, maxSteps,
+                settings.mode() == GameMode.SURVIVAL ? Integer.MAX_VALUE : MAX_STEPS_WITHOUT_HIT);
+    }
+
+    /**
+     * Starts a game with levels and resets the player.
      *
      * @param maxSteps when the game ends at the latest, see {@link RunSettings#maxSteps}
      */
@@ -31,10 +52,14 @@ public final class TrainingGame {
         this(seed, rules, player, maxSteps, MAX_STEPS_WITHOUT_HIT, 1);
     }
 
-    /** Starts a game at a later level. */
+    /** Starts a game with levels at a later one. */
     TrainingGame(long seed, Rules rules, Player player, int maxSteps, int maxStepsWithoutHit, int startLevel) {
-        world = new World(seed, 0, rules, startLevel);
-        this.startLevel = startLevel;
+        this(new World(seed, 0, rules, startLevel), player, maxSteps, maxStepsWithoutHit);
+    }
+
+    private TrainingGame(World world, Player player, int maxSteps, int maxStepsWithoutHit) {
+        this.world = world;
+        startLevel = world.level();
         this.player = player;
         this.maxSteps = maxSteps;
         this.maxStepsWithoutHit = maxStepsWithoutHit;
@@ -47,7 +72,7 @@ public final class TrainingGame {
     }
 
     /**
-     * Plays a whole game.
+     * Plays a whole game with levels.
      *
      * @param cancelled asked before the game and every 10 seconds of game time
      * @throws CancellationException if the game was cancelled

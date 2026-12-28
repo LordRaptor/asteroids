@@ -18,6 +18,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
@@ -29,7 +30,7 @@ public final class TrainCommand {
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
-                        [--inputs basic|danger] [--hit-rate-power X]
+                        [--inputs basic|danger] [--hit-rate-power X] [--mode levels|survival]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
@@ -40,12 +41,14 @@ public final class TrainCommand {
             start at later levels once the players have mastered the earlier ones. --inputs says what the networks
             sense: basic, or danger to also sense the next collision. --hit-rate-power rewards aiming in training only:
             the points in the fitness are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
+            With --mode survival, games have no levels: asteroids keep coming until the ship is lost. Such games last at
+            most 15 minutes unless --game-minutes says something else, and can't have --rising-levels.
             These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
             "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs",
-            "--hit-rate-power");
+            "--hit-rate-power", "--mode");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -175,6 +178,15 @@ public final class TrainCommand {
         return Optional.of(InputSet.values()[labels.indexOf(value)]);
     }
 
+    private Optional<GameMode> mode() {
+        String value = options.get("--mode");
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Stream.of(GameMode.values()).filter(mode -> mode.label().equals(value)).findFirst()
+                .orElseThrow(() -> new UsageException("--mode must be levels or survival: " + value)));
+    }
+
     private Optional<Integer> startingConnections(InputSet inputs) {
         String option = "--start-connections";
         return switch (options.get(option)) {
@@ -237,6 +249,7 @@ public final class TrainCommand {
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
         Optional<Double> hitRatePower = decimal("--hit-rate-power", HitRateReward.LARGEST_POWER);
         Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
+        Optional<GameMode> mode = mode();
         Optional<Boolean> risingLevels = onOrOff("--rising-levels");
         TrainingLimit limit = new TrainingLimit(
                 number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
@@ -259,6 +272,7 @@ public final class TrainCommand {
                     || population.isPresent() && population.get() != saved.population()
                     || games.isPresent() && games.get() != saved.gamesPerPlayer()
                     || gameMinutes.isPresent() && gameMinutes.get() != saved.gameMinutes()
+                    || mode.isPresent() && mode.get() != saved.mode()
                     || risingLevels.isPresent() && risingLevels.get() != saved.risingStartLevels()
                     || inputs.isPresent() && inputs.get() != saved.evolution().inputs()
                     || start.isPresent() && !startsWith(saved.evolution(), start.get())
@@ -283,6 +297,10 @@ public final class TrainCommand {
                 throw new UsageException("--add-connection must be more than 0 if networks start with no connections");
             }
             int gamesPerPlayer = games.orElse((long) RunSettings.DEFAULT_GAMES_PER_PLAYER).intValue();
+            GameMode played = mode.orElse(GameMode.LEVELS);
+            if (risingLevels.orElse(false) && played != GameMode.LEVELS) {
+                throw new UsageException("--rising-levels on can't be used with --mode survival, which has no levels");
+            }
             if (risingLevels.orElse(false) && gamesPerPlayer < 2) {
                 throw new UsageException("--rising-levels on needs at least 2 --games");
             }
@@ -294,7 +312,8 @@ public final class TrainCommand {
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
                     population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
                     gamesPerPlayer,
-                    gameMinutes.orElse((long) RunSettings.DEFAULT_GAME_MINUTES).intValue(), risingLevels.orElse(false),
+                    gameMinutes.orElse((long) RunSettings.defaultGameMinutes(played)).intValue(), played,
+                    risingLevels.orElse(false),
                     World.RULES_VERSION, Rules.standard(), evolution, Instant.now()), threads);
             out.println("New run: " + run.folder());
         }
@@ -414,8 +433,8 @@ public final class TrainCommand {
         for (Evaluation.Comparison games : evaluation.comparisons()) {
             out.println();
             out.println("Games of at most " + games.minutes() + (games.minutes() == 1 ? " minute" : " minutes")
-                    + (games.isCommon() ? ", to compare players of all runs" : ", as in this run"));
-            out.println(format("%-24s  %8s  %8s", "", "Score", "Hit rate"));
+                    + (games.isCommon() ? ", to compare players of all runs with the same mode" : ", as in this run"));
+            out.println(format("%-24s  %8s  %8s  %8s", "", "Score", "Seconds", "Hit rate"));
             print("Best, from generation " + champion.get().generation(), games.player());
             print("SpinAndFirePlayer", games.spinAndFire());
             out.println(games.ratio().isEmpty() ? "Ratio: none, because SpinAndFirePlayer has no points"
@@ -425,7 +444,8 @@ public final class TrainCommand {
     }
 
     private void print(String player, Evaluation.Result result) {
-        out.println(format("%-24s  %8.1f  %7.1f%%", player, result.score(), 100 * result.hitRate()));
+        out.println(format("%-24s  %8.1f  %8.1f  %7.1f%%", player, result.score(), result.seconds(),
+                100 * result.hitRate()));
     }
 
     private void warnAboutRules(boolean changed) {
@@ -442,7 +462,8 @@ public final class TrainCommand {
 
     private static String describe(RunSettings settings) {
         return "seed " + settings.seed() + ", population " + settings.population() + ", games per player "
-                + settings.gamesPerPlayer() + ", minutes of a game " + settings.gameMinutes()
+                + settings.gamesPerPlayer() + ", mode " + settings.mode().label() + ", minutes of a game "
+                + settings.gameMinutes()
                 + ", inputs " + settings.evolution().inputs().label()
                 + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()

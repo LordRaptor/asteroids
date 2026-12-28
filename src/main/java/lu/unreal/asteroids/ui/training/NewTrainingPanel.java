@@ -35,6 +35,7 @@ import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 
@@ -53,6 +54,8 @@ public final class NewTrainingPanel extends Form {
             String.valueOf(RunSettings.DEFAULT_POPULATION));
     private final Field games = new Field(fields, "games", "Games per player",
             String.valueOf(RunSettings.DEFAULT_GAMES_PER_PLAYER));
+    private final Map<GameMode, JRadioButton> modeChoices = new EnumMap<>(GameMode.class);
+    private GameMode mode = GameMode.LEVELS;
     private final JPanel advanced = new JPanel(new GridBagLayout());
     private final JButton showAdvanced = Look.button("Advanced", () -> showAdvanced(!advanced.isVisible()));
     private final Map<InputSet, JRadioButton> inputChoices = new EnumMap<>(InputSet.class);
@@ -81,6 +84,7 @@ public final class NewTrainingPanel extends Form {
         this.created = created;
         fields.setOpaque(false);
         advanced.setOpaque(false);
+        addModeChoices();
         addInputChoices();
         startConnections = new Field(advanced, "startConnections", startConnectionsLabel(),
                 String.valueOf(Evolution.DEFAULT.startingConnections()));
@@ -95,7 +99,7 @@ public final class NewTrainingPanel extends Form {
                 String.valueOf(Evolution.DEFAULT.hitRateReward().power()));
         gameMinutes = new Field(advanced, "gameMinutes",
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
-                String.valueOf(RunSettings.DEFAULT_GAME_MINUTES));
+                String.valueOf(RunSettings.defaultGameMinutes(mode)));
         advanced.add(risingLevels, below());
         risingLevels.addActionListener(_ -> {
             if (games.isWrong()) {
@@ -123,6 +127,39 @@ public final class NewTrainingPanel extends Form {
         top.add(all, BorderLayout.NORTH);
         fill(Look.scrollable(top), List.of(start, folder, backButton()));
         useFolder();
+    }
+
+    private void addModeChoices() {
+        fields.add(Look.label("Game", Font.PLAIN, 14, Look.MUTED), below());
+        ButtonGroup group = new ButtonGroup();
+        for (GameMode choice : GameMode.values()) {
+            JRadioButton button = Look.radioButton("mode " + choice.label(), switch (choice) {
+                case LEVELS -> "levels: destroy all asteroids to reach the next one";
+                case SURVIVAL -> "survival: asteroids keep coming, and the time counts most";
+            });
+            button.setSelected(choice == mode);
+            button.addActionListener(_ -> choose(choice));
+            group.add(button);
+            modeChoices.put(choice, button);
+            GridBagConstraints at = below();
+            at.insets = new Insets(0, 0, choice.ordinal() == GameMode.values().length - 1 ? 10 : 3, 0);
+            fields.add(button, at);
+        }
+    }
+
+    private void choose(GameMode chosen) {
+        // Whoever typed another length still wants it.
+        if (gameMinutes.text().equals(String.valueOf(RunSettings.defaultGameMinutes(mode)))) {
+            gameMinutes.input.setText(String.valueOf(RunSettings.defaultGameMinutes(chosen)));
+        }
+        mode = chosen;
+        if (mode != GameMode.LEVELS) {
+            risingLevels.setSelected(false);
+        }
+        risingLevels.setEnabled(mode == GameMode.LEVELS);
+        if (games.isWrong()) {
+            checkGames(); // It may be right now.
+        }
     }
 
     private void addInputChoices() {
@@ -317,17 +354,17 @@ public final class NewTrainingPanel extends Form {
         }
     }
 
-    private static RunSettings settings(String name, long seed, int population, int games,
-                                        int gameMinutes, boolean risingLevels, Evolution evolution) {
-        return new RunSettings(name, seed, population, games, gameMinutes, risingLevels, World.RULES_VERSION, Rules.standard(),
-                evolution, Instant.now());
+    private static RunSettings settings(String name, long seed, int population, int games, int gameMinutes,
+                                        GameMode mode, boolean risingLevels, Evolution evolution) {
+        return new RunSettings(name, seed, population, games, gameMinutes, mode, risingLevels, World.RULES_VERSION,
+                Rules.standard(), evolution, Instant.now());
     }
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */
     boolean check() {
         int players = RunSettings.DEFAULT_POPULATION;
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
-        int length = RunSettings.DEFAULT_GAME_MINUTES;
+        int length = RunSettings.defaultGameMinutes(mode);
         Evolution usual = Evolution.DEFAULT;
         boolean startIsRight = checkStartConnections();
         int connections = startIsRight ? startConnections.count() : Evolution.allConnections(inputs);
@@ -341,16 +378,16 @@ public final class NewTrainingPanel extends Form {
                         weightNudge.decimal()))
                 & hitRatePower.check(() -> HitRateReward.ofPower(hitRatePower.decimal()));
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
-                () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, false, usual)));
+                () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, mode, false, usual)));
         if (!advancedIsRight) {
             showAdvanced(true); // Otherwise nobody would see what is wrong.
         }
         // No short circuit: every field shows its own error.
         boolean right = advancedIsRight & name.check(() -> settings(name.text(), 0, players, plays, length,
-                        false, usual))
+                        mode, false, usual))
                 & seed.check(seed::seed)
                 & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, length,
-                        false, usual)))
+                        mode, false, usual)))
                 & checkGames();
         Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
                         hitRatePower, gameMinutes)
@@ -367,7 +404,7 @@ public final class NewTrainingPanel extends Form {
 
     private boolean checkGames() {
         return games.check(() -> games.checkCount(count -> settings("run", 0, RunSettings.DEFAULT_POPULATION, count,
-                RunSettings.DEFAULT_GAME_MINUTES, risingLevels.isSelected(), Evolution.DEFAULT)));
+                RunSettings.defaultGameMinutes(mode), mode, risingLevels.isSelected(), Evolution.DEFAULT)));
     }
 
     private void create() {
@@ -375,7 +412,7 @@ public final class NewTrainingPanel extends Form {
             return;
         }
         RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
-                gameMinutes.count(), risingLevels.isSelected(),
+                gameMinutes.count(), mode, risingLevels.isSelected(),
                 new Evolution(inputs, startConnections.count(), addNode.decimal(),
                         addConnection.decimal(), weightNudge.decimal(),
                         HitRateReward.ofPower(hitRatePower.decimal())));
@@ -405,7 +442,7 @@ public final class NewTrainingPanel extends Form {
             throw new NameTakenException();
         }
         RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
-                settings.gamesPerPlayer(), settings.gameMinutes(), settings.risingStartLevels(),
+                settings.gamesPerPlayer(), settings.gameMinutes(), settings.mode(), settings.risingStartLevels(),
                 settings.evolution());
         return TrainingRun.create(root, named, threads);
     }
@@ -417,7 +454,8 @@ public final class NewTrainingPanel extends Form {
                 weightNudge, hitRatePower, gameMinutes)) {
             field.input.setEnabled(!busy);
         }
-        risingLevels.setEnabled(!busy);
+        risingLevels.setEnabled(!busy && mode == GameMode.LEVELS);
+        modeChoices.values().forEach(choice -> choice.setEnabled(!busy));
         inputChoices.values().forEach(choice -> choice.setEnabled(!busy));
     }
 

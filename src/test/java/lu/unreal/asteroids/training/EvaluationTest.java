@@ -62,23 +62,26 @@ class EvaluationTest {
 
     private static Evaluation.Result result(Player player, int minutes) {
         double points = 0;
+        double seconds = 0;
         long fired = 0;
         long hit = 0;
         for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
             GameResult result = TrainingGame.play(Seeds.evaluation(game), RULES, player, settings(minutes).maxSteps(),
                     () -> false);
             points += result.score();
+            seconds += result.seconds();
             fired += result.shotsFired();
             hit += result.shotsHit();
         }
-        return new Evaluation.Result(points / Seeds.EVALUATION_GAMES, fired == 0 ? 0 : (double) hit / fired);
+        return new Evaluation.Result(points / Seeds.EVALUATION_GAMES, seconds / Seeds.EVALUATION_GAMES,
+                fired == 0 ? 0 : (double) hit / fired);
     }
 
     @Test
     void ratioNeedsPointsOfTheScript() {
-        Evaluation.Result two = new Evaluation.Result(2, 0);
-        Evaluation.Result none = new Evaluation.Result(0, 0);
-        assertEquals(OptionalDouble.of(2), new Evaluation.Comparison(3, two, new Evaluation.Result(1, 0)).ratio());
+        Evaluation.Result two = new Evaluation.Result(2, 0, 0);
+        Evaluation.Result none = new Evaluation.Result(0, 0, 0);
+        assertEquals(OptionalDouble.of(2), new Evaluation.Comparison(3, two, new Evaluation.Result(1, 0, 0)).ratio());
         assertTrue(new Evaluation.Comparison(3, two, none).ratio().isEmpty());
     }
 

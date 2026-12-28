@@ -26,6 +26,7 @@ import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 import org.junit.jupiter.api.Test;
@@ -216,12 +217,41 @@ class NewTrainingPanelTest {
     }
 
     @Test
+    void survivalHasOtherUsualMinutesAndNoLevels() throws Exception {
+        String levels = String.valueOf(RunSettings.defaultGameMinutes(GameMode.LEVELS));
+        String survival = String.valueOf(RunSettings.defaultGameMinutes(GameMode.SURVIVAL));
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            JCheckBox rising = find(panel, JCheckBox.class, "risingLevels");
+            JTextField minutes = find(panel, JTextField.class, "gameMinutes");
+            rising.doClick(0);
+            find(panel, JRadioButton.class, "mode survival").doClick(0);
+            assertFalse(rising.isSelected());
+            assertFalse(rising.isEnabled());
+            assertEquals(survival, minutes.getText());
+            find(panel, JRadioButton.class, "mode levels").doClick(0);
+            assertTrue(rising.isEnabled());
+            assertEquals(levels, minutes.getText());
+            type(panel, "gameMinutes", "7");
+            find(panel, JRadioButton.class, "mode survival").doClick(0);
+            assertEquals("7", minutes.getText(), "what the user typed stays");
+            Records.paint(panel, 1280, 900);
+            click(panel, "Start training");
+            assertFalse(find(panel, JRadioButton.class, "mode levels").isEnabled());
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(GameMode.SURVIVAL, run.settings().mode());
+            assertEquals(7, run.settings().gameMinutes());
+        }
+    }
+
+    @Test
     void unchangedAdvancedFieldsGiveTheDefaults() throws Exception {
         onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }),
                 "Start training"));
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
             assertEquals(Evolution.DEFAULT, run.settings().evolution());
-            assertEquals(RunSettings.DEFAULT_GAME_MINUTES, run.settings().gameMinutes());
+            assertEquals(RunSettings.defaultGameMinutes(GameMode.LEVELS), run.settings().gameMinutes());
             assertFalse(run.settings().risingStartLevels());
         }
     }

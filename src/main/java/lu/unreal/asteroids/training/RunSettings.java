@@ -2,6 +2,7 @@ package lu.unreal.asteroids.training;
 
 import java.time.Instant;
 import java.util.Objects;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 
 /**
@@ -13,34 +14,48 @@ import lu.unreal.asteroids.world.Rules;
  * @param gamesPerPlayer the number of games that every player plays, from 1 to 100
  * @param gameMinutes the longest time of a game, from 1 to {@link #LONGEST_GAME_MINUTES}; training, test games and
  *        replays all have it
+ * @param mode what all games of the run are about
  * @param risingStartLevels whether training games also start at later levels once the players have mastered the earlier
- *        ones, see {@link StartLevels}. Then every player needs at least 2 games.
+ *        ones, see {@link StartLevels}. Then every player needs at least 2 games, and the games must have levels.
  * @param rulesVersion the value of {@link lu.unreal.asteroids.world.World#RULES_VERSION} at the start
  * @param rules the balance of all games of the run, also after {@code balance.json} has changed
  * @param evolution how the networks start and grow
  */
 public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes,
-                          boolean risingStartLevels, int rulesVersion, Rules rules, Evolution evolution, Instant created) {
+                          GameMode mode, boolean risingStartLevels, int rulesVersion, Rules rules,
+                          Evolution evolution, Instant created) {
     public static final int DEFAULT_POPULATION = 150;
     public static final int DEFAULT_GAMES_PER_PLAYER = 5;
-    public static final int DEFAULT_GAME_MINUTES = 3;
     public static final int LONGEST_GAME_MINUTES = 60;
 
-    /** Settings with the usual evolution and length of games. */
+    /**
+     * The usual longest time of a game. In survival games it only stops a player that would never lose its ship:
+     * others end by themselves, and those that take long are good ones and worth the time.
+     */
+    public static int defaultGameMinutes(GameMode mode) {
+        return switch (mode) {
+            case LEVELS -> 3;
+            case SURVIVAL -> 15;
+        };
+    }
+
+    /** Settings for games with levels, with the usual evolution and length of games. */
     public RunSettings(String name, long seed, int population, int gamesPerPlayer, int rulesVersion, Rules rules,
                        Instant created) {
-        this(name, seed, population, gamesPerPlayer, DEFAULT_GAME_MINUTES, rulesVersion, rules, Evolution.DEFAULT,
-                created);
+        this(name, seed, population, gamesPerPlayer, defaultGameMinutes(GameMode.LEVELS), rulesVersion, rules,
+                Evolution.DEFAULT, created);
     }
 
     /** Settings whose games all start at level 1. */
     public RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes, int rulesVersion,
                        Rules rules, Evolution evolution, Instant created) {
-        this(name, seed, population, gamesPerPlayer, gameMinutes, false, rulesVersion, rules, evolution, created);
+        this(name, seed, population, gamesPerPlayer, gameMinutes, GameMode.LEVELS, false, rulesVersion, rules,
+                evolution, created);
     }
 
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public RunSettings {
+        Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(rules, "rules");
         Objects.requireNonNull(evolution, "evolution");
         Objects.requireNonNull(created, "created");
@@ -52,6 +67,9 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
         }
         if (gamesPerPlayer < 1 || gamesPerPlayer > 100) {
             throw new IllegalArgumentException("The games per player must be from 1 to 100: " + gamesPerPlayer);
+        }
+        if (risingStartLevels && mode != GameMode.LEVELS) {
+            throw new IllegalArgumentException("Survival games have no levels, so they can't start at later ones");
         }
         if (risingStartLevels && gamesPerPlayer < 2) {
             throw new IllegalArgumentException("The games per player must be at least 2 to also start at later levels: "

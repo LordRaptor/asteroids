@@ -102,5 +102,12 @@
       "secondsBetween": 7,
       "safeDistance": 350
     }
+  },
+  "survival": {
+    "asteroidsAtStart": 5,
+    "secondsBetweenAsteroids": 1.5,
+    "speed": 60,
+    "safeDistance": 220,
+    "pointsPerSecond": 90
   }
 }

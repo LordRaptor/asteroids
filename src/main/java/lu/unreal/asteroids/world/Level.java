@@ -5,7 +5,7 @@ import java.util.List;
 import lu.unreal.omnius.neat.SeededRandom;
 
 /**
- * Decides which asteroids a level starts with, and where an armoured one enters later. The start depends on the rules,
+ * Decides which asteroids a level starts with, and where others enter later. The start depends on the rules,
  * the seed and the level's number only.
  */
 final class Level {
@@ -14,6 +14,12 @@ final class Level {
     static final double START_Y = Field.HEIGHT / 2;
 
     private static final long RANDOM_STREAM = 1;
+
+    /**
+     * What enters survival games. Larger ones break into so many parts that a player who aims badly would live longer
+     * without shooting, see {@code docs/benchmarks/survival.md}.
+     */
+    static final AsteroidSize SURVIVAL_SIZE = AsteroidSize.SMALL;
 
     private Level() {
     }
@@ -59,19 +65,39 @@ final class Level {
      * flies straight at the place where the ship is now, the shortest way, which may lead across an edge.
      */
     static Asteroid armoured(Rules rules, int level, Ship ship, SeededRandom random) {
-        double nearest = rules.armoured.safeDistance() + Asteroid.ARMOURED_SIZE.largestRadius();
+        Vector place = edge(rules.armoured.safeDistance() + Asteroid.ARMOURED_SIZE.largestRadius(), ship, random);
+        Vector toShip = toShip(place.x(), place.y(), ship);
+        Vector velocity = toShip.times(rules.armoured.speed() * speedFactor(rules, level) / toShip.length());
+        return Asteroid.armoured(rules, place.x(), place.y(), velocity.x(), velocity.y(),
+                Asteroid.between(random, -1, 1), random);
+    }
+
+    /** Creates an asteroid that enters a survival game on the edge, like an armoured one, but in any direction. */
+    static Asteroid survivor(Rules rules, Ship ship, SeededRandom random) {
+        Rules.SurvivalRules survival = rules.survival;
+        Vector place = edge(survival.safeDistance() + SURVIVAL_SIZE.largestRadius(), ship, random);
+        double velocityX = Asteroid.between(random, -survival.speed(), survival.speed());
+        double velocityY = Asteroid.between(random, -survival.speed(), survival.speed());
+        return new Asteroid(rules, SURVIVAL_SIZE, place.x(), place.y(), velocityX, velocityY,
+                Asteroid.between(random, -1, 1), random);
+    }
+
+    /** Returns a random place on the playfield's edge that has at least the given distance from the ship. */
+    private static Vector edge(double nearest, Ship ship, SeededRandom random) {
         double x;
         double y;
-        Vector toShip;
         do {
             // Opposite edges are the same place, so there are only two.
             double place = random.nextDouble() * (Field.WIDTH + Field.HEIGHT);
             x = place < Field.WIDTH ? place : 0;
             y = place < Field.WIDTH ? 0 : place - Field.WIDTH;
-            toShip = new Vector(Field.deltaX(x, ship.x()), Field.deltaY(y, ship.y()));
-        } while (toShip.length() < nearest);
-        Vector velocity = toShip.times(rules.armoured.speed() * speedFactor(rules, level) / toShip.length());
-        return Asteroid.armoured(rules, x, y, velocity.x(), velocity.y(), Asteroid.between(random, -1, 1), random);
+        } while (toShip(x, y, ship).length() < nearest);
+        return new Vector(x, y);
+    }
+
+    /** The shortest way to the ship, which may lead across an edge. */
+    private static Vector toShip(double x, double y, Ship ship) {
+        return new Vector(Field.deltaX(x, ship.x()), Field.deltaY(y, ship.y()));
     }
 
     private static double distanceFromStart(Asteroid asteroid) {

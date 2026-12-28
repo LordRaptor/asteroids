@@ -11,11 +11,13 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Locale;
 import java.util.Random;
 import java.util.function.Consumer;
 import lu.unreal.asteroids.world.Asteroid;
 import lu.unreal.asteroids.world.AsteroidSize;
 import lu.unreal.asteroids.world.Field;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Pickup;
 import lu.unreal.asteroids.world.PickupPoints;
 import lu.unreal.asteroids.world.PickupType;
@@ -241,10 +243,23 @@ public final class WorldPainter {
         String ammo = weapon.ammo() < 0 ? "\u221e" : String.valueOf(weapon.ammo());
         g.setColor(Color.WHITE);
         g.setFont(STATUS_FONT);
-        g.drawString("Level: " + world.level(), 15, 15);
+        g.drawString(progress(world), 15, 15);
         g.drawString("Score: " + world.score(), 15, 30);
-        g.drawString("Extra ships: " + world.extraShips(), 15, 45);
-        g.drawString("Weapon: " + weapon.type().label() + " [" + ammo + "]", 15, 60);
+        int y = 45;
+        if (world.mode() == GameMode.LEVELS) {
+            g.drawString("Extra ships: " + world.extraShips(), 15, y);
+            y += 15;
+        }
+        g.drawString("Weapon: " + weapon.type().label() + " [" + ammo + "]", 15, y);
+    }
+
+    /** How far the player has come: the level, or the time in a survival game. */
+    static String progress(World world) {
+        int seconds = (int) world.seconds();
+        return switch (world.mode()) {
+            case LEVELS -> "Level: " + world.level();
+            case SURVIVAL -> String.format(Locale.ENGLISH, "Time: %d:%02d", seconds / 60, seconds % 60);
+        };
     }
 
     private static Ellipse2D circle(double x, double y, double radius) {

@@ -16,6 +16,7 @@ import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
 
@@ -59,7 +60,8 @@ final class FakeTraining implements Training {
 
     @Override
     public RunSettings settings() {
-        return new RunSettings(name, 42, 150, 5, 7, risingStartLevels, World.RULES_VERSION, Worlds.RULES,
+        return new RunSettings(name, 42, 150, 5, 7, GameMode.LEVELS, risingStartLevels, World.RULES_VERSION,
+                Worlds.RULES,
                 new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5, hitRateReward),
                 Instant.EPOCH);
     }

@@ -16,6 +16,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -258,7 +259,8 @@ class TrainingRunTest {
     @Test
     void theLevelRisesIfTheBestPlayerMastersHalfOfOtherGames() throws IOException {
         int risen = 0;
-        try (TrainingRun run = TrainingRun.create(root, new RunSettings("run", 42, 20, 2, 3, true, World.RULES_VERSION,
+        try (TrainingRun run = TrainingRun.create(root, new RunSettings("run", 42, 20, 2, 3, GameMode.LEVELS, true,
+                World.RULES_VERSION,
                 Worlds.RULES, Evolution.DEFAULT, Instant.now()), 4, SHORT_GAMES, new FileOperations())) {
             for (int generation = 0; generation < 12; generation++) {
                 StartLevels before = run.startLevels();
@@ -285,8 +287,32 @@ class TrainingRunTest {
     }
 
     private TrainingRun createRising(String name, int threads) throws IOException {
-        return TrainingRun.create(root, new RunSettings(name, 42, 20, 2, 3, true, World.RULES_VERSION, SAFE,
+        return TrainingRun.create(root, new RunSettings(name, 42, 20, 2, 3, GameMode.LEVELS, true,
+                World.RULES_VERSION, SAFE,
                 Evolution.DEFAULT, Instant.now()), threads, SHORT_GAMES, new FileOperations());
+    }
+
+    @Test
+    void survivalIsTheSameInTrainingTestsAndWithAnyNumberOfThreads() throws IOException {
+        List<List<GenerationRecord>> histories = new ArrayList<>();
+        RunSettings settings = null;
+        for (int threads : new int[] {1, 4}) {
+            settings = new RunSettings("survival" + threads, 42, 20, 2, 3, GameMode.SURVIVAL, false,
+                    World.RULES_VERSION, Worlds.RULES, Evolution.DEFAULT, Instant.now());
+            try (TrainingRun run = TrainingRun.create(root, settings, threads, SHORT_GAMES, new FileOperations())) {
+                train(run, 3);
+                histories.add(run.history());
+            }
+        }
+        assertEquals(histories.getFirst(), histories.getLast());
+        for (GenerationRecord record : histories.getFirst()) {
+            double points = 0;
+            for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+                points += new TrainingGame(Seeds.test(game), settings,
+                        new BrainPlayer(record.best(), Evolution.DEFAULT.inputs()), SHORT_GAMES).play(NEVER).score();
+            }
+            assertEquals(points / Seeds.TEST_GAMES, record.testScore());
+        }
     }
 
     @Test
@@ -297,7 +323,8 @@ class TrainingRunTest {
                 usual.addConnection(), usual.weightNudge(), reward);
         List<List<GenerationRecord>> histories = new ArrayList<>();
         for (int threads : new int[] {1, 4}) {
-            RunSettings settings = new RunSettings("run" + threads, 42, 20, 2, 3, true, World.RULES_VERSION,
+            RunSettings settings = new RunSettings("run" + threads, 42, 20, 2, 3, GameMode.LEVELS, true,
+                World.RULES_VERSION,
                     Worlds.RULES, evolution, Instant.now());
             try (TrainingRun run = TrainingRun.create(root, settings, threads, SHORT_GAMES, new FileOperations())) {
                 train(run, 4);

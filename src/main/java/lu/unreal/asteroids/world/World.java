@@ -8,8 +8,9 @@ import java.util.Objects;
 import lu.unreal.omnius.neat.SeededRandom;
 
 /**
- * One game. It has no clock of its own: every call of {@link #step} advances it by {@link #STEP_SECONDS}. The same
- * seed and controls always give the same game. Not thread-safe, but any number of worlds can run side by side.
+ * One game, with levels or of {@linkplain GameMode#SURVIVAL survival}. It has no clock of its own: every call of
+ * {@link #step} advances it by {@link #STEP_SECONDS}. The same seed and controls always give the same game. Not
+ * thread-safe, but any number of worlds can run side by side.
  */
 public final class World {
     /**
@@ -18,21 +19,25 @@ public final class World {
      * repeat a game later must store its rules.
      */
     public static final int RULES_VERSION = 3;
+    private static final int STEPS_PER_SECOND = 60;
     /** The game time that passes in one step. */
-    public static final double STEP_SECONDS = 1.0 / 60;
+    public static final double STEP_SECONDS = 1.0 / STEPS_PER_SECOND;
 
     // Stream 1 belongs to Level.
     private static final long PICKUP_STREAM = 2;
     private static final long SPLIT_STREAM = 3;
     private static final long ARMOURED_STREAM = 4;
+    private static final long SURVIVAL_STREAM = 5;
 
     private static final double PICKUP_DISTANCE = 25;
 
     private final Rules rules;
+    private final GameMode mode;
     private final long seed;
     private final SeededRandom pickupRandom;
     private final SeededRandom splitRandom;
     private final SeededRandom armouredRandom;
+    private final SeededRandom survivalRandom;
     private final List<Asteroid> asteroids;
     private final List<Shot> shots;
     private final List<Pickup> pickups;
@@ -82,17 +87,27 @@ public final class World {
      * @param level the first level, from 1
      */
     public World(long seed, int extraShips, Rules rules, int level) {
-        this(seed, extraShips, rules, level, newShip(rules), Level.create(rules, seed, level), List.of(), List.of());
+        this(seed, extraShips, rules, GameMode.LEVELS, level, newShip(rules), Level.create(rules, seed, level),
+                List.of(), List.of());
+    }
+
+    /** Starts a {@linkplain GameMode#SURVIVAL survival} game, which has only one ship. */
+    public static World survival(long seed, Rules rules) {
+        World world = new World(seed, 0, rules, GameMode.SURVIVAL, 1, newShip(rules), List.of(), List.of(), List.of());
+        for (int i = 0; i < rules.survival.atStart(); i++) {
+            world.asteroids.add(Level.survivor(rules, world.ship, world.survivalRandom));
+        }
+        return world;
     }
 
     /** Starts a game at level 1 with chosen objects, for tests. */
     World(long seed, int extraShips, Rules rules, Ship ship, List<Asteroid> asteroids, List<Shot> shots,
           List<Pickup> pickups) {
-        this(seed, extraShips, rules, 1, ship, asteroids, shots, pickups);
+        this(seed, extraShips, rules, GameMode.LEVELS, 1, ship, asteroids, shots, pickups);
     }
 
-    private World(long seed, int extraShips, Rules rules, int level, Ship ship, List<Asteroid> asteroids,
-                  List<Shot> shots, List<Pickup> pickups) {
+    private World(long seed, int extraShips, Rules rules, GameMode mode, int level, Ship ship,
+                  List<Asteroid> asteroids, List<Shot> shots, List<Pickup> pickups) {
         if (level < 1) {
             throw new IllegalArgumentException("level must be at least 1: " + level);
         }
@@ -100,6 +115,7 @@ public final class World {
             throw new IllegalArgumentException("extraShips must not be negative: " + extraShips);
         }
         this.rules = rules;
+        this.mode = mode;
         this.seed = seed;
         this.extraShips = extraShips;
         this.level = level;
@@ -113,6 +129,7 @@ public final class World {
         pickupRandom = SeededRandom.derived(seed, PICKUP_STREAM);
         splitRandom = SeededRandom.derived(seed, SPLIT_STREAM);
         armouredRandom = SeededRandom.derived(seed, ARMOURED_STREAM);
+        survivalRandom = SeededRandom.derived(seed, SURVIVAL_STREAM);
     }
 
     private static Ship newShip(Rules rules) {
@@ -145,16 +162,31 @@ public final class World {
             ship.fire(shots);
             shotsFired += shots.size() - before;
         }
-        if (asteroids.isEmpty()) {
+        if (mode == GameMode.SURVIVAL) {
+            survive();
+        } else if (asteroids.isEmpty()) {
             startNextLevel();
         } else {
             letArmouredEnter();
         }
     }
 
+    /** Rewards the time and lets asteroids enter, no matter how many there are. */
+    private void survive() {
+        if (steps % STEPS_PER_SECOND == 0) {
+            score += rules.survival.pointsPerSecond();
+        }
+        if (steps % rules.survival.stepsBetween() == 0) {
+            asteroids.add(Level.survivor(rules, ship, survivalRandom));
+        }
+        letArmouredEnter();
+    }
+
     private void letArmouredEnter() {
         Rules.ArmouredRules armoured = rules.armoured;
-        if (armoured != null && level >= armoured.firstLevel() && armouredEntered < armoured.perLevel()
+        if (armoured != null
+                && (mode == GameMode.SURVIVAL
+                        || level >= armoured.firstLevel() && armouredEntered < armoured.perLevel())
                 && steps - levelStart >= armoured.firstStep() + armouredEntered * armoured.stepsBetween()) {
             armouredEntered++;
             asteroids.add(Level.armoured(rules, level, ship, armouredRandom));
@@ -345,7 +377,11 @@ public final class World {
         return steps * STEP_SECONDS;
     }
 
-    /** The current level. Normal games start with 1. */
+    public GameMode mode() {
+        return mode;
+    }
+
+    /** The current level. Normal games start with 1. A survival game has no levels and always says 1. */
     public int level() {
         return level;
     }
