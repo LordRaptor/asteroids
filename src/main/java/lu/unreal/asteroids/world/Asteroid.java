@@ -23,6 +23,8 @@ public final class Asteroid {
     private static final double EDGE_MARGIN = 1;
     /** An asteroid must come in at least this fast, as a share of the full speed. */
     private static final double SLOWEST_ENTRY = 0.3;
+    /** Slower asteroids would take minutes to come in, or for ever. */
+    static final double LEAST_ENTRY_SPEED = 5;
     /** What an entering asteroid leaves behind is at least this far from the edge, so that all of it can be seen. */
     private static final double LEFT_INSIDE = 25;
 
@@ -41,8 +43,6 @@ public final class Asteroid {
     private final double[] outlineX;
     private final double[] outlineY;
     private boolean outlineValid;
-    /** The x and the y of the corners of what is inside the playfield. Only used while entering. */
-    private double[][] insideOutline;
     private boolean enteringX;
     private boolean enteringY;
     private double x;
@@ -92,7 +92,6 @@ public final class Asteroid {
 
     void moveTo(double newX, double newY) {
         if (enteringX || enteringY) {
-            insideOutline = null;
             enteringX &= !inside(newX, Field.WIDTH);
             enteringY &= !inside(newY, Field.HEIGHT);
         }
@@ -117,7 +116,7 @@ public final class Asteroid {
      */
     boolean startOutside(double edgeX, double edgeY, boolean sideways, double fullSpeed) {
         double inwards = Math.abs(sideways ? velocityX : velocityY);
-        if (inwards == 0 || inwards < SLOWEST_ENTRY * fullSpeed) {
+        if (fullSpeed < LEAST_ENTRY_SPEED || inwards < SLOWEST_ENTRY * fullSpeed) {
             return false;
         }
         // From completely outside to the edge, and as long again until it is completely inside.
@@ -212,9 +211,24 @@ public final class Asteroid {
         return enteringY;
     }
 
+    /** Whether it is entering along any axis. */
+    boolean entering() {
+        return enteringX || enteringY;
+    }
+
     /** Whether anything of it is inside the playfield. */
     public boolean visible() {
-        return !enteringX && !enteringY || insideOutline()[0].length > 0;
+        return (!enteringX || anyInside(outlineX(), x, Field.WIDTH))
+                && (!enteringY || anyInside(outlineY(), y, Field.HEIGHT));
+    }
+
+    private static boolean anyInside(double[] corners, double centre, double fieldSize) {
+        for (double corner : corners) {
+            if (centre + corner > 0 && centre + corner < fieldSize) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -303,34 +317,6 @@ public final class Asteroid {
     double[] outlineY() {
         updateOutline();
         return outlineY;
-    }
-
-    /**
-     * The corners of what can hit and be hit, relative to the centre: the whole outline, or only the part inside the
-     * playfield while entering, which can be empty. So collisions may take the shortest way across the edges as for all
-     * others, because nothing sticks out over the edge. Must not be changed.
-     */
-    double[] solidX() {
-        return enteringX || enteringY ? insideOutline()[0] : outlineX();
-    }
-
-    /** The other coordinate of {@link #solidX}. */
-    double[] solidY() {
-        return enteringX || enteringY ? insideOutline()[1] : outlineY();
-    }
-
-    private double[][] insideOutline() {
-        if (insideOutline == null) {
-            double[][] outline = {outlineX(), outlineY()};
-            if (enteringX) {
-                outline = Polygons.between(outline, 0, -x, Field.WIDTH - x);
-            }
-            if (enteringY) {
-                outline = Polygons.between(outline, 1, -y, Field.HEIGHT - y);
-            }
-            insideOutline = outline;
-        }
-        return insideOutline;
     }
 
     private void updateOutline() {

@@ -232,8 +232,11 @@ public final class World {
             if (startX * startX + startY * startY > reach * reach) {
                 continue;
             }
-            double time = Polygons.firstHit(asteroid.solidX(), asteroid.solidY(),
-                    startX, startY, startX + pathX, startY + pathY);
+            double time = asteroid.entering()
+                    ? EntryCollisions.firstHit(asteroid, startX, startY, shot.velocityX() * STEP_SECONDS,
+                            shot.velocityY() * STEP_SECONDS)
+                    : Polygons.firstHit(asteroid.outlineX(), asteroid.outlineY(),
+                            startX, startY, startX + pathX, startY + pathY);
             if (time < firstTime) { // false for NaN
                 firstTime = time;
                 first = asteroid;
@@ -331,15 +334,20 @@ public final class World {
         double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
         double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
         double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
-        if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach || !asteroid.visible()) {
+        if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
             return false;
         }
         for (int i = 0; i < hullX.length; i++) {
             hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
             hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
         }
-        return Polygons.touch(hullX, hullY, asteroid.solidX(), asteroid.solidY())
-                || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.solidX(), asteroid.solidY(),
+        if (asteroid.entering()) {
+            return EntryCollisions.touch(asteroid, hullX, hullY)
+                    || wholeStep && EntryCollisions.touchOnPath(asteroid, hullX, hullY,
+                            ship.velocityX() * STEP_SECONDS, ship.velocityY() * STEP_SECONDS);
+        }
+        return Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
+                || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
                         pathX, pathY);
     }
 

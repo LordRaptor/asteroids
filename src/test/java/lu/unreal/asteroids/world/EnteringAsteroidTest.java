@@ -5,8 +5,10 @@ import static lu.unreal.asteroids.world.Worlds.armouredRules;
 import static lu.unreal.asteroids.world.Worlds.rulesWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -169,6 +171,87 @@ class EnteringAsteroidTest {
         World world = Worlds.withShot(shot, halfInside());
         Worlds.step(world, Controls.IDLE, steps);
         return world.shotsHit() > 0;
+    }
+
+    @Test
+    void theDentBetweenTwoVisibleTipsIsEmpty() {
+        int dents = 0;
+        for (int seed = 1; seed <= 60; seed++) {
+            for (int steps = 1; steps < 40; steps += 6) {
+                for (int y = 380; y <= 520; y += 7) {
+                    // It crosses the edge within the step, at y.
+                    Shot shot = new Shot(1277.5, y, 300, 0, 1, 2);
+                    Asteroid asteroid = armoured(seed, 100, steps);
+                    World world = Worlds.withShot(shot, asteroid);
+                    world.step(Controls.IDLE);
+                    boolean hit = false;
+                    boolean nearTips = false;
+                    for (double x = 0; x <= 2.5; x += 0.05) {
+                        hit |= Polygons.contains(asteroid.outlineX(), asteroid.outlineY(), x - asteroid.x(),
+                                y - asteroid.y());
+                        nearTips |= Polygons.contains(asteroid.outlineX(), asteroid.outlineY(),
+                                x + 2 - asteroid.x(), y - asteroid.y());
+                    }
+                    if (!hit && !nearTips) {
+                        assertEquals(0, world.shotsHit(), "seed " + seed + ", steps " + steps + ", y " + y);
+                        dents++;
+                    }
+                }
+            }
+        }
+        assertTrue(dents > 0);
+        // The outline of this one has two tips there.
+        World world = Worlds.withShot(new Shot(1277.5, 450, 300, 0, 1, 2), armoured(14, 100, 1));
+        world.step(Controls.IDLE);
+        assertEquals(0, world.shotsHit());
+    }
+
+    @Test
+    void nothingAtTheOppositeEdgeIsHitHoweverFastItIs() {
+        for (double speed : new double[] {55, 100, 1000, 5000}) {
+            for (int steps = 0; steps < 60; steps++) {
+                Asteroid asteroid = armoured(3, speed, 0);
+                for (int i = 0; i < steps && asteroid.x() < 0; i++) {
+                    asteroid.step();
+                }
+                // The hull ends just before the edge.
+                World world = Worlds.with(0, Worlds.unshieldedShip(1273.9, 455), asteroid);
+                world.step(Controls.IDLE);
+                assertFalse(asteroid.enteringX() && world.gameOver(), "speed " + speed + ", steps " + steps);
+            }
+        }
+    }
+
+    private static Asteroid armoured(int seed, double speed, int steps) {
+        Asteroid asteroid = Asteroid.armoured(armouredRules(), 0, 0, speed, 0, 0, new SeededRandom(seed));
+        assertTrue(asteroid.startOutside(0, 450, true, speed));
+        for (int i = 0; i < steps; i++) {
+            asteroid.step();
+        }
+        return asteroid;
+    }
+
+    @Test
+    void extremeRulesStillGiveAnAsteroid() {
+        for (String speed : new String[] {"1e-15", "0.00001", "0.01", "1", "1000"}) {
+            for (int level : new int[] {1, 31, 91}) {
+                Rules rules = armouredRules("levels.armouredAsteroids.safeDistance = 500",
+                        "survival.safeDistance = 500", "levels.armouredAsteroids.startSpeed = " + speed,
+                        "survival.speed = " + speed, "levels.maxSpeedFactor = 10");
+                for (double[] place : new double[][] {{320, 100}, {320, 225}, {640, 450}, {5, 5}}) {
+                    Ship ship = new Ship(rules, place[0], place[1]);
+                    assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                        Asteroid armoured = Level.armoured(rules, level, ship, new SeededRandom(1));
+                        Asteroid normal = Level.entering(rules, ship, new SeededRandom(1));
+                        for (Asteroid asteroid : List.of(armoured, normal)) {
+                            double distance = Math.hypot(Field.deltaX(asteroid.x(), ship.x()),
+                                    Field.deltaY(asteroid.y(), ship.y()));
+                            assertTrue(distance - asteroid.outerRadius() >= 500);
+                        }
+                    });
+                }
+            }
+        }
     }
 
     @Test

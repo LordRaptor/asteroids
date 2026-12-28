@@ -24,6 +24,12 @@ final class Level {
     /** How often to look for a way in over the nearer edge before trying the farther one too. */
     private static final int NEARER_EDGE_TRIES = 100;
 
+    /**
+     * How often to look for a way in at all. With the shipped rules, a few hundred are always enough. With extreme ones,
+     * such as very fast asteroids far from the ship, there can be none, and the asteroid appears on the edge.
+     */
+    private static final int MOST_TRIES = 10_000;
+
     private Level() {
     }
 
@@ -67,18 +73,16 @@ final class Level {
      * Creates an armoured asteroid just outside the playfield, far enough from the ship. It comes in over an edge and
      * flies straight at the place where the ship is now, without crossing another edge. That is also the shortest way
      * to it, so that a ship can't shoot at it across the edge behind itself. Only for a ship close to a corner there is
-     * no such way in, and it comes from a farther edge.
+     * no such way in, and it comes from a farther edge. One that is far too slow or fast to come in like that appears on
+     * the edge.
      */
     static Asteroid armoured(Rules rules, int level, Ship ship, SeededRandom random) {
         double speed = rules.armoured.speed() * speedFactor(rules, level);
         // It moves for one step before anybody can see it.
         double nearest = rules.armoured.safeDistance() + Asteroid.ARMOURED_SIZE.largestRadius()
                 + speed * World.STEP_SECONDS;
-        if (speed == 0) { // It would never come in.
-            Vector place = edge(nearest, ship, random);
-            return Asteroid.armoured(rules, place.x(), place.y(), 0, 0, Asteroid.between(random, -1, 1), random);
-        }
-        for (int tries = 1; ; tries++) {
+        int mostTries = speed < Asteroid.LEAST_ENTRY_SPEED ? 0 : MOST_TRIES;
+        for (int tries = 1; tries <= mostTries; tries++) {
             Vector place = anyEdge(random);
             boolean sideways = place.x() == 0;
             boolean opposite = random.nextBoolean();
@@ -99,21 +103,24 @@ final class Level {
                 return asteroid;
             }
         }
+        Vector place = edge(rules.armoured.safeDistance() + Asteroid.ARMOURED_SIZE.largestRadius(), ship, random);
+        Vector toShip = toShip(place.x(), place.y(), ship);
+        Vector velocity = toShip.times(speed / toShip.length());
+        return Asteroid.armoured(rules, place.x(), place.y(), velocity.x(), velocity.y(),
+                Asteroid.between(random, -1, 1), random);
     }
 
     /**
      * Creates an asteroid that enters a survival game: just outside the playfield, far enough from the ship, and in a
-     * random direction that leads in.
+     * random direction that leads in. One that is far too slow or fast to come in like that appears on the edge.
      */
     static Asteroid entering(Rules rules, Ship ship, SeededRandom random) {
         double speed = rules.survival.speed();
-        if (speed == 0) { // It would never come in.
-            return onEdge(rules, ship, random);
-        }
         // It moves for one step before anybody can see it.
         double nearest = rules.survival.safeDistance() + SURVIVAL_SIZE.largestRadius()
                 + 2 * speed * World.STEP_SECONDS;
-        while (true) {
+        int mostTries = speed < Asteroid.LEAST_ENTRY_SPEED ? 0 : MOST_TRIES;
+        for (int tries = 1; tries <= mostTries; tries++) {
             Vector place = anyEdge(random);
             boolean sideways = place.x() == 0;
             // The faster axis leads inwards. So the speeds are as random as those of other asteroids.
@@ -132,9 +139,10 @@ final class Level {
                 return asteroid;
             }
         }
+        return onEdge(rules, ship, random);
     }
 
-    /** Creates an asteroid for the start of a survival game: on the edge, far enough from the ship. */
+    /** Creates an asteroid on the edge, as at the start of a survival game, far enough from the ship. */
     static Asteroid onEdge(Rules rules, Ship ship, SeededRandom random) {
         Rules.SurvivalRules survival = rules.survival;
         Vector place = edge(survival.safeDistance() + SURVIVAL_SIZE.largestRadius(), ship, random);
