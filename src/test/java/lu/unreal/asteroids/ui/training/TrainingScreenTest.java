@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
@@ -438,6 +439,15 @@ class TrainingScreenTest {
         await(() -> !status().contains("generation 0"));
         click("Menu");
         await(() -> menus.get() == 1);
+    }
+
+    @Test
+    void asteroidPointsAreRememberedForTheNextScreen() throws Exception {
+        create(false);
+        onSwingThread(() -> find(screen, JCheckBox.class, "asteroidPoints").doClick(0));
+        assertFalse(training.session.asteroidPoints());
+        create(false);
+        onSwingThread(() -> assertFalse(find(screen, JCheckBox.class, "asteroidPoints").isSelected()));
     }
 
     private void create(boolean start) throws Exception {

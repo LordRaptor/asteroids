@@ -110,6 +110,13 @@ public final class ReplayPanel extends JPanel {
     /** Sets the speed of this and all following replays. It changes the time a game takes, but not the game. */
     void setSpeed(int newSpeed) {
         speed = Math.clamp(newSpeed, 1, HIGHEST_SPEED);
+        painter.setSpeed(speed);
+    }
+
+    /** Sets whether the points for destroyed asteroids are shown. */
+    void setAsteroidPoints(boolean shown) {
+        painter.setAsteroidPoints(shown);
+        repaint();
     }
 
     /** Sets what is shown before the first generation. */

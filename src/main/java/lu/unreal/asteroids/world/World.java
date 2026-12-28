@@ -1,7 +1,10 @@
 package lu.unreal.asteroids.world;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
@@ -22,6 +25,9 @@ public final class World {
     private static final int STEPS_PER_SECOND = 60;
     /** The game time that passes in one step. */
     public static final double STEP_SECONDS = 1.0 / STEPS_PER_SECOND;
+
+    /** So few that a world stays small however long its game is. */
+    static final int MOST_ASTEROID_POINTS = 20;
 
     // Stream 1 belongs to Level.
     private static final long PICKUP_STREAM = 2;
@@ -64,6 +70,8 @@ public final class World {
     private long shotsHit;
     private long lastHitStep;
     private PickupPoints lastPickupPoints;
+    /** The newest is the last. */
+    private final Deque<AsteroidPoints> asteroidPoints = new ArrayDeque<>(MOST_ASTEROID_POINTS);
 
     /** Starts a game with level 1 and the {@linkplain Rules#standard() standard rules}. */
     public World(long seed, int extraShips) {
@@ -238,11 +246,20 @@ public final class World {
         shotsHit++;
         lastHitStep = steps;
         if (asteroid.damage(damage)) {
-            score += asteroid.points();
+            reward(asteroid);
             asteroids.remove(asteroid);
             dropPickup(asteroid.x(), asteroid.y());
             asteroid.split(splitRandom, newParts);
         }
+    }
+
+    /** Gives the points for a destroyed asteroid. */
+    private void reward(Asteroid asteroid) {
+        score += asteroid.points();
+        if (asteroidPoints.size() == MOST_ASTEROID_POINTS) {
+            asteroidPoints.removeFirst();
+        }
+        asteroidPoints.addLast(new AsteroidPoints(asteroid.x(), asteroid.y(), asteroid.points(), steps));
     }
 
     private void dropPickup(double x, double y) {
@@ -300,7 +317,7 @@ public final class World {
                 loseShip();
                 return;
             }
-            score += asteroid.points();
+            reward(asteroid);
             iterator.remove();
             ship.loseShield();
         }
@@ -413,6 +430,14 @@ public final class World {
     /** The points for the pickup that was taken last, or {@code null} before the first one. */
     public PickupPoints lastPickupPoints() {
         return lastPickupPoints;
+    }
+
+    /**
+     * The points for the asteroids that were destroyed last, the newest at the end. These are only a few, for showing
+     * them: use {@link #score()} to count. The collection is unmodifiable and follows the game.
+     */
+    public Collection<AsteroidPoints> recentAsteroidPoints() {
+        return Collections.unmodifiableCollection(asteroidPoints);
     }
 
     /** The current ship, never {@code null}. After game over it is the lost ship as it was at the end. */

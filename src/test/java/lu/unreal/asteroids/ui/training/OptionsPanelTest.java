@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -17,6 +18,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -38,6 +40,7 @@ class OptionsPanelTest {
 
     private final FakeTraining training = new FakeTraining();
     private final AtomicInteger threadsHeard = new AtomicInteger();
+    private final List<Boolean> pointsHeard = new ArrayList<>();
     private OptionsPanel panel;
 
     @Test
@@ -192,8 +195,20 @@ class OptionsPanelTest {
         }
     }
 
+    @Test
+    void asteroidPointsCanBeSwitchedOffAndOn() throws Exception {
+        create((_, _, _, _) -> RESULT);
+        onSwingThread(() -> {
+            JCheckBox points = find(panel, JCheckBox.class, "asteroidPoints");
+            assertTrue(points.isSelected());
+            points.doClick(0);
+            points.doClick(0);
+        });
+        assertEquals(List.of(false, true), pointsHeard);
+    }
+
     private void create(OptionsPanel.Tester tester) throws Exception {
-        onSwingThread(() -> panel = new OptionsPanel(training, threadsHeard::set, tester));
+        onSwingThread(() -> panel = new OptionsPanel(training, threadsHeard::set, true, pointsHeard::add, tester));
         update();
     }
 

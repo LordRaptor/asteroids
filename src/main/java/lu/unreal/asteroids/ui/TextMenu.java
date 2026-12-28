@@ -10,6 +10,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.InputMap;
 import javax.swing.JButton;
@@ -59,9 +60,34 @@ final class TextMenu extends JPanel {
 
     /** Adds an entry below the others. */
     TextMenu with(String name, Runnable whenChosen) {
-        JButton button = new JButton(name);
+        addEntry(name).addActionListener(_ -> whenChosen.run());
+        return this;
+    }
+
+    /** Adds an entry that switches something on and off, and says which of them it is now. The menu stays open. */
+    TextMenu withSwitch(String name, boolean on, Consumer<Boolean> whenSwitched) {
+        JButton button = addEntry(switchName(name, on));
+        button.addActionListener(_ -> {
+            boolean nowOn = !button.getName().equals(switchName(name, true));
+            rename(button, switchName(name, nowOn));
+            mark(button);
+            whenSwitched.accept(nowOn);
+        });
+        return this;
+    }
+
+    private static String switchName(String name, boolean on) {
+        return name + (on ? ": on" : ": off");
+    }
+
+    private static void rename(JButton button, String name) {
         button.setName(name);
         button.getAccessibleContext().setAccessibleName(name);
+    }
+
+    private JButton addEntry(String name) {
+        JButton button = new JButton(name);
+        rename(button, name);
         button.setContentAreaFilled(false);
         button.setBorderPainted(false);
         button.setFocusPainted(false);
@@ -70,7 +96,6 @@ final class TextMenu extends JPanel {
         keys.put(KeyStroke.getKeyStroke("released SPACE"), "none");
         keys.put(KeyStroke.getKeyStroke("ENTER"), "pressed");
         keys.put(KeyStroke.getKeyStroke("released ENTER"), "released");
-        button.addActionListener(_ -> whenChosen.run());
         button.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
@@ -87,7 +112,7 @@ final class TextMenu extends JPanel {
         add(button);
         mark(buttons.getFirst());
         scale = 0; // the new button has no font yet
-        return this;
+        return button;
     }
 
     private static AbstractAction action(Runnable action) {

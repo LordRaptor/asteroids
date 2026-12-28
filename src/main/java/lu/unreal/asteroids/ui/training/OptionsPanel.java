@@ -16,9 +16,11 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -80,8 +82,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
      * Creates the panel. It shows nothing useful before the first {@link #update}.
      *
      * @param threadsChanged told how many games are played at the same time, once the user has changed it
+     * @param asteroidPoints whether the replay shows the points for destroyed asteroids now
+     * @param asteroidPointsChanged told whether to show them, once the user has changed it
      */
-    OptionsPanel(Training training, IntConsumer threadsChanged, Tester tester) {
+    OptionsPanel(Training training, IntConsumer threadsChanged, boolean asteroidPoints,
+                 Consumer<Boolean> asteroidPointsChanged, Tester tester) {
         super(new Stack());
         this.training = training;
         this.threadsChanged = threadsChanged;
@@ -104,6 +109,12 @@ final class OptionsPanel extends JPanel implements Scrollable {
         fewer.setName("fewerThreads");
         more.setName("moreThreads");
         add(row(fewer, threads, more));
+
+        add(heading("Replay"));
+        JCheckBox points = Look.checkBox("asteroidPoints", "Show the points for destroyed asteroids");
+        points.setSelected(asteroidPoints);
+        points.addActionListener(_ -> asteroidPointsChanged.accept(points.isSelected()));
+        add(row(points));
 
         add(heading("Test a player"));
         add(paragraph("Compares a player with a simple script that only spins and fires, in " + Seeds.EVALUATION_GAMES

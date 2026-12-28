@@ -7,10 +7,11 @@ import java.util.function.BiFunction;
 import javax.swing.JFileChooser;
 import lu.unreal.asteroids.training.TrainingRun;
 
-/** What the user chose for all trainings, until the program ends. Only for Swing's thread. */
+/** What the user chose for all trainings and games, until the program ends. Only for Swing's thread. */
 public final class Session {
     private final BiFunction<Component, Path, Optional<Path>> chooser;
     private Path runs;
+    private boolean asteroidPoints = true;
     private int threads = TrainingRun.defaultThreads();
 
     /** @param runs the folder with the training runs; it does not have to exist */
@@ -43,6 +44,15 @@ public final class Session {
 
     void setThreads(int newThreads) {
         threads = newThreads;
+    }
+
+    /** Whether games and replays show the points for destroyed asteroids. */
+    public boolean asteroidPoints() {
+        return asteroidPoints;
+    }
+
+    public void setAsteroidPoints(boolean shown) {
+        asteroidPoints = shown;
     }
 
     private static Optional<Path> askForFolder(Component parent, Path current) {

@@ -18,6 +18,8 @@ Your ship slows down by itself while you don't thrust, and comes to rest after a
 
 Some asteroids leave a weapon or a shield behind. Fly over it to take it. That also gives points.
 
+The points for a destroyed asteroid appear where it was. To hide them, pause with Escape and choose *Asteroid points*. This lasts until you close the game, and also counts for replays.
+
 To choose the size of the window, add it: `bin/asteroids 1024x768`.
 
 ## Build from source
@@ -38,7 +40,7 @@ You need Java 25 here too.
 
 Choose *New training* in the start menu. While it runs, the window shows the best player of the newest generation at work, its network and the progress of the run. *Older*, *Newer* and the history show earlier players, all in the same test game; *Latest* goes back to the newest. You can close the window at any time: *Continue training* opens the run again, and only the unfinished generation is repeated.
 
-*−* and *+* (or the keys - and +) change the speed of the replay up to 16 times. *Options* has what you rarely need: limits after which training pauses, how much of the computer it uses, and a test that compares a player with a simple script.
+*−* and *+* (or the keys - and +) change the speed of the replay up to 16 times. *Options* has what you rarely need: limits after which training pauses, how much of the computer it uses, whether the replay shows the points for destroyed asteroids, and a test that compares a player with a simple script.
 
 ### Without a window
 
