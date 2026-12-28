@@ -60,4 +60,12 @@ class PolygonsTest {
         }
         return result;
     }
+
+    @Test
+    void linesCrossOnlyWhereBothAre() {
+        assertEquals(0.25, Polygons.crossing(0, 0, 8, 0, 2, -1, 0, 2), 1e-12);
+        assertEquals(Double.NaN, Polygons.crossing(0, 0, 8, 0, 9, -1, 0, 2));
+        assertEquals(Double.NaN, Polygons.crossing(0, 0, 8, 0, 2, 1, 0, 2));
+        assertEquals(Double.NaN, Polygons.crossing(0, 0, 8, 0, 0, 1, 8, 0));
+    }
 }

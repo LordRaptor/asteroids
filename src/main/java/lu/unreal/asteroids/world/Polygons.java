@@ -79,6 +79,19 @@ final class Polygons {
         return false;
     }
 
+    /**
+     * Finds where two straight lines cross, each given by its start and its way.
+     *
+     * @return the part of the first line before the crossing, or NaN if they don't cross or are parallel
+     */
+    static double crossing(double ax, double ay, double wayAX, double wayAY,
+                           double bx, double by, double wayBX, double wayBY) {
+        double cross = wayAX * wayBY - wayAY * wayBX;
+        double alongA = ((bx - ax) * wayBY - (by - ay) * wayBX) / cross;
+        double alongB = ((bx - ax) * wayAY - (by - ay) * wayAX) / cross;
+        return alongA >= 0 && alongA <= 1 && alongB >= 0 && alongB <= 1 ? alongA : Double.NaN; // also if cross is 0
+    }
+
     private static boolean edgesMeet(double ax, double ay, double bx, double by,
                                      double cx, double cy, double dx, double dy) {
         // Overlapping bounds make the test below right for edges on one line too.

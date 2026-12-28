@@ -43,6 +43,23 @@ The script that steps aside turns away from the line of an armoured asteroid, th
 - From level 1, because otherwise standing still is enough for the first level.
 - 75 points, as for a normal large asteroid, so that it is not worth waiting for one.
 
+## Coming in from outside
+
+Until rules version 3, an armoured asteroid appeared with its centre on an edge, half of it on the opposite side. Since version 4 it starts just outside and glides in over one edge, still straight at where the ship is when it enters. It comes over the nearer edges, because a longer way would give the ship more time to break it. Only for a ship close to a corner there is no such way, and it comes from a farther edge.
+
+Measured on 2026-12-28 with the balance of that day, the same seeds before and after, one ship and at most 3 minutes. 300 games each, 200 for the other places. The last script is the one that stands still, but dodges everything:
+
+| Player | Points before | after | Lost before | after | of those to armour before | after |
+|---|---|---|---|---|---|---|
+| stands still in the centre and leads its targets | 2,493 ± 55 | 2,527 ± 43 | 100% | 100% | 96% | 97% |
+| the same at a random place | 2,563 ± 53 | 2,602 ± 59 | 100% | 100% | 98% | 96% |
+| the same in the corner, at 20, 20 | 2,457 ± 47 | 3,283 ± 56 | 100% | 100% | 98% | 97% |
+| `SpinAndFirePlayer` | 86 ± 6 | 90 ± 6 | 100% | 100% | 68% | 67% |
+| steps aside of armour 2 seconds ahead | 17,827 ± 333 | 17,643 ± 354 | 24% | 26% | 3% | 0% |
+| dodges everything | 18,273 ± 210 | 18,477 ± 201 | 7% | 7% | 5% | 0% |
+
+In a corner a ship that stays lives 26 seconds instead of 19, because the way of the asteroid is longer. It is still always lost.
+
 ## Not checked
 
 - Whether evolution learns to step aside, when this was written. Later and longer runs learned to keep moving, but not to aim at the same time: see [training settings](training.md). In one short trial (seed 301, 8 minutes on 2 threads, 120 generations, basic inputs) it had not: the best player got 3,458 points in the evaluation and there was no clear progress after generation 17. Without armoured asteroids, the same seed had 19,542 after 5 minutes. The networks can't sense the armour, and the basic inputs don't say either which asteroid is on course for the ship.

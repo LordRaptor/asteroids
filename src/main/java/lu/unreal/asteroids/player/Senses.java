@@ -104,8 +104,11 @@ public final class Senses {
         double nearest = Double.POSITIVE_INFINITY;
         for (int i = 0; i < asteroids.size(); i++) { // An iterator would allocate memory.
             Asteroid asteroid = asteroids.get(i);
-            double x = Field.deltaX(ship.x(), asteroid.x());
-            double y = Field.deltaY(ship.y(), asteroid.y());
+            if (!asteroid.visible()) {
+                continue;
+            }
+            double x = asteroid.wayX(ship.x());
+            double y = asteroid.wayY(ship.y());
             double velocityX = asteroid.velocityX() - ship.velocityX();
             double velocityY = asteroid.velocityY() - ship.velocityY();
             double toCentre = Math.sqrt(x * x + y * y);
@@ -241,14 +244,19 @@ public final class Senses {
         double fromY = 0;
         for (int i = 0; i < asteroids.size(); i++) {
             Asteroid asteroid = asteroids.get(i);
+            if (!asteroid.visible()) {
+                continue;
+            }
             double velocityX = asteroid.velocityX() - ship.velocityX();
             double velocityY = asteroid.velocityY() - ship.velocityY();
             double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
-            // It can also come across the edges, from the side that it moves away from.
-            double otherX = velocityX > 0 ? -Field.WIDTH : Field.WIDTH;
-            double otherY = velocityY > 0 ? -Field.HEIGHT : Field.HEIGHT;
-            double nearestY = Field.deltaY(ship.y(), asteroid.y());
-            for (double x = Field.deltaX(ship.x(), asteroid.x());
+            // It can also come across the edges, from the side that it moves away from, but not while it is entering.
+            double otherX = asteroid.enteringX() ? Double.POSITIVE_INFINITY
+                    : velocityX > 0 ? -Field.WIDTH : Field.WIDTH;
+            double otherY = asteroid.enteringY() ? Double.POSITIVE_INFINITY
+                    : velocityY > 0 ? -Field.HEIGHT : Field.HEIGHT;
+            double nearestY = asteroid.wayY(ship.y());
+            for (double x = asteroid.wayX(ship.x());
                     Math.abs(x) - reach <= Math.abs(velocityX) * soonest; x += otherX) {
                 for (double y = nearestY; Math.abs(y) - reach <= Math.abs(velocityY) * soonest; y += otherY) {
                     double seconds = secondsToImpact(x, y, velocityX, velocityY, reach);

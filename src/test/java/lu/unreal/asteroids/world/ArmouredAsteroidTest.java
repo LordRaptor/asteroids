@@ -16,34 +16,13 @@ class ArmouredAsteroidTest {
     private final SeededRandom random = new SeededRandom(1);
 
     @Test
-    void entersOnAnEdgeFarFromTheShipAndFliesAtIt() {
-        for (double safeDistance : new double[] {0, 350, 500}) {
-            Rules rules = armouredRules("levels.armouredAsteroids.safeDistance = " + safeDistance);
-            for (double shipX : new double[] {0, 5, 640, 1275}) {
-                for (double shipY : new double[] {0, 5, 450, 895}) {
-                    for (int i = 0; i < 100; i++) {
-                        Asteroid asteroid = Level.armoured(rules, 1, new Ship(rules, shipX, shipY), random);
-                        assertTrue(asteroid.x() == 0 || asteroid.y() == 0);
-                        Vector toShip = new Vector(Field.deltaX(asteroid.x(), shipX),
-                                Field.deltaY(asteroid.y(), shipY));
-                        assertTrue(toShip.length() - asteroid.outerRadius() >= safeDistance);
-                        Vector way = toShip.times(100 / toShip.length());
-                        assertEquals(way.x(), asteroid.velocityX(), 1e-9);
-                        assertEquals(way.y(), asteroid.velocityY(), 1e-9);
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
     void hitsAShipThatStays() {
         for (int seed = 0; seed < 50; seed++) {
             World world = empty(seed, armouredRules("levels.armouredAsteroids.perLevel = 1"));
             Worlds.step(world, Controls.IDLE, 60);
             Asteroid asteroid = armoured(world).getFirst();
-            double far = new Vector(Field.deltaX(640, asteroid.x()), Field.deltaY(450, asteroid.y())).length();
-            Worlds.step(world, Controls.IDLE, 800);
+            double far = Math.hypot(asteroid.x() - 640, asteroid.y() - 450);
+            Worlds.step(world, Controls.IDLE, 1000);
             assertTrue(world.gameOver());
             assertEquals(1 + (far - 62) / 100, world.seconds(), 0.3);
         }

@@ -4,7 +4,7 @@ A game without levels, for training and for people. It should reward what makes 
 
 ## Rules
 
-- 4 small asteroids at the start, then one more every 2.5 seconds, however many there are. They enter on an edge, at least 250 units from the ship, in a random direction.
+- 4 small asteroids at the start, then one more every 2.5 seconds, however many there are. They come in over an edge, at least 250 units from the ship, in a random direction. Until rules version 3 they appeared on the edge at once; see [below](#coming-in-from-outside).
 - Armoured asteroids enter at the times of a level, after 15 seconds and then every 30, but without end. Pickups work as in levels, but stay until they are taken, because no new level clears them.
 - One ship. There is no end of a level and no pause.
 - Every second gives 300 points. Hits and pickups give the usual points on top.
@@ -50,6 +50,20 @@ An earlier version of the scripts did not allow for those turns. It overshot by 
 - Hit rates are nearly the same, because a crowded field is hard to miss. A better aim shows in the time, and in how empty the field stays.
 - Collecting pickups pays: with 0.1 s delay and an error of 4 degrees, 782 ± 40 seconds instead of 496 ± 53 (40 games).
 - With a limit of an hour, 10 games each: the script without error lost in 5 of them, the one that collects in 9, and the one that only dodges in all, after 274 seconds at most.
+
+### Coming in from outside
+
+Since rules version 4, asteroids start just outside the playfield and glide in over one edge. Of the two parts of the random speed, the larger one leads inwards, and very slow ones are drawn again, so that all of them come in soon. That makes them 7% faster on average (45 instead of 42 units per second). The first ones of a game are still on the edge from the start.
+
+The order of the scripts is the same. Measured on 2026-12-28 with the same seeds before and after, 120 games each of at most 10 minutes, delay 0.1 s, average seconds:
+
+| Script | Before | After |
+|---|---|---|
+| only dodges | 226 ± 6 | 221 ± 6 |
+| dodges and sprays | 298 ± 14 | 277 ± 15 |
+| dodges and aims, error 16 degrees | 346 ± 19 | 358 ± 17 |
+| error 4 degrees | 461 ± 18 | 458 ± 19 |
+| error 0 | 490 ± 17 | 485 ± 16 |
 
 ## Choosing the rules
 
