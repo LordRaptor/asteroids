@@ -1,5 +1,6 @@
 package lu.unreal.asteroids.ui.training;
 
+import java.awt.Cursor;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -152,6 +153,8 @@ public final class RunListPanel extends Form {
         open.setEnabled(!busy);
         folder.setEnabled(!busy);
         table.setEnabled(!busy);
+        // The message is at the bottom, but whoever has just clicked looks at the list.
+        setCursor(Cursor.getPredefinedCursor(busy ? Cursor.WAIT_CURSOR : Cursor.DEFAULT_CURSOR));
     }
 
     @Override
