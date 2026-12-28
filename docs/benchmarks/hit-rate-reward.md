@@ -88,7 +88,10 @@ Generations worth watching, 40 games each. They were picked from many, so their 
 | 217 | 14856 | 51% | 29% | 2.4 / 0.5 | nearly the most points |
 | 220 | 8043 | 56% | 42% | 1.4 / 0.3 | flies faster, loses only 15% of its games to armour |
 
+## Together with the limit of shots in flight
+
+With both, 4 of 8 runs aim at the end, and one had players that also avoid armour: see [there](shot-limit.md#training-with-the-limit-and-the-hit-rate-reward).
+
 ## Not checked
 
 - More seeds, to see whether the reward makes runs like 606 more frequent.
-- The combination with the [limit of shots in flight](shot-limit.md).

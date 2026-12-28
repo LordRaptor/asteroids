@@ -162,10 +162,51 @@ Generations worth watching, 40 games each. They were picked from many, so their 
 | 608 | 493 | 10978 | 58% | 48% | 2.2 / 0.8 | flies the fastest, 110 units per second |
 | 602 | 260 | 9804 | 52% | 28% | 2.6 / 0.3 | flies little, collects |
 
+## Training with the limit and the hit rate reward
+
+Measured on 2026-12-28: 8 more runs like those with the limit above, but also with [`--hit-rate-power 1`](hit-rate-reward.md) (seeds 601 to 608, version 1.19.0, commit c5b1c24). Levels are the same in both versions: 14 generations of seed 601 gave the same files, byte for byte.
+
+**4 of 8 runs aim at the end, with the limit alone 3 of 8. And one run had players for a while that aim and also avoid armour**, the first ones that were found in these experiments with `basic` inputs.
+
+Here a run aims at the end if the best players of its last 10 generations hit with at least 40% and aim ahead in at least 60%. Chance is 50% for aiming ahead, and 28% is the hit rate of players that spin under the limit. Averages of the last 10 generations, 200 games from level 1:
+
+| | Runs 602, 604, 606, 608 | Runs 601, 603, 605, 607 | All 8 | With the limit alone, all 8 |
+|---|---|---|---|---|
+| Points | 5861, 5028, 10087, 6256 | 3442, 2668, 2723, 5357 | 5177 | 4466 |
+| Hit rate | 62%, 61%, 62%, 58% | 28%, 29%, 28%, 57% | 48% | 40% |
+| Aims ahead of a moving target | 80%, 81%, 82%, 64% | 52%, 49%, 50%, 44% | 63% | 59% |
+| Time a turn key is held | 25%, 94%, 26%, 85% | 100%, 100%, 98%, 53% | 73% | 78% |
+| Armour on collision course avoided | 24%, 25%, 24%, 27% | 84%, 83%, 81%, 21% | 46% | 62% |
+| Games ended by armour | 72%, 70%, 53%, 48% | 26%, 28%, 31%, 52% | 47% | 35% |
+
+Best so far, by the 10 test games, from any generation: 6696 points and 48% hits, with the limit alone 4790 and 41%.
+
+- **Whether the reward helps is still open.** 4 against 3 runs says nothing.
+- **The limit probably helps.** With it, 7 of 16 runs aim at the end, with and without the reward together. Without it, 1 of 16 does. That is chance in 4% of the cases (Fisher's test). The runs were put together like this only after the results were known, so it is a strong hint and not a proof.
+- **Run 607** aimed from about generation 240 to 480 and was losing it at the end.
+- **There are two ways to hold a direction.** Runs 602 and 606 tap a key now and then, as a person would. Runs 604, 607 and 608 switch between left and right 19 to 43 times a second, like run 608 above. Runs 601, 603 and 605 hold one key all the time.
+
+### Players that aim and avoid armour
+
+In run 602, the best player of 12 of the 31 generations from 218 to 248 did both, taking turns with aimers that don't avoid armour. They were found in 40 games each. These are the results of six of them in 200 other games:
+
+| Generation | Points | Seconds | Hit rate | Aims ahead | Armour avoided | Games ended by armour |
+|---|---|---|---|---|---|---|
+| 218 | 8751 | 98 | 51% | 80% | 75% | 21% |
+| 223, best so far of the run | 9358 | 99 | 54% | 82% | 71% | 31% |
+| 228 | 11083 | 111 | 55% | 82% | 75% | 21% |
+| 242 | 10083 | 105 | 52% | 81% | 75% | 15% |
+| 244 | 9314 | 100 | 53% | 83% | 77% | 22% |
+| 247 | 8892 | 94 | 50% | 84% | 81% | 14% |
+
+They live twice as long as the aimers at the end of the run, and their hit rate is only a little lower. Still, the run lost them. Why was not looked at. With 5 training games for each player, luck may well decide between them and the others.
+
+Worth watching with version 1.19.0 (commit c5b1c24): generations 228 and 247 of run 602, and generation 200 of run 606. The latter flies at 89 units per second, has 12202 points in the 200 games and takes 2.0 pickups, against 0.7 imaginary ones, but avoids only 33% of the armour.
+
 ## Not checked
 
 - More seeds, to see whether the limit makes aiming more frequent.
 - How it feels to a person, on a keyboard.
 - Whether an input for "a shot is free" helps networks.
-- The combination with the [hit rate reward](hit-rate-reward.md).
+- Why run 602 with the hit rate reward lost its players that aim and avoid armour, and whether more games for each player would keep them.
 - Levels after 6 with pickups.
