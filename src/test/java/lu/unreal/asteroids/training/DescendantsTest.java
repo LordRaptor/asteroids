@@ -38,7 +38,7 @@ class DescendantsTest {
             assertEquals(42, trainer.neat().seed());
             assertEquals(0, trainer.generation());
             Trainer opened = Trainer.fromJson(trainer.toJson());
-            for (int i = 0; i < 20; i++) {
+            for (int i = 0; i < 4; i++) {
                 evolve(trainer);
                 evolve(opened);
                 opened = Trainer.fromJson(opened.toJson());

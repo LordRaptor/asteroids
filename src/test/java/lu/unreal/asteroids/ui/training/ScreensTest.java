@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.training.OldRuns;
+import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.Screens;
@@ -93,9 +94,15 @@ class ScreensTest {
         await(() -> shows(JLabel.class, "status"));
         close();
         await(() -> left.get() == 1);
-        try (TrainingRun run = TrainingRun.open(root.resolve("run"), 1)) {
-            assertEquals(OldRuns.player(OldRuns.FORMAT_7, 400), run.settings().origin().orElseThrow());
-        }
+        // On a busy computer, the window closes before the run does.
+        await(() -> {
+            try (TrainingRun run = TrainingRun.open(root.resolve("run"), 1)) {
+                assertEquals(OldRuns.player(OldRuns.FORMAT_7, 400), run.settings().origin().orElseThrow());
+                return true;
+            } catch (RunLockedException e) {
+                return false;
+            }
+        });
         assertTrue(Files.notExists(old.resolve("run.lock")), "the old run was only read");
     }
 
