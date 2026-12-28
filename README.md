@@ -10,6 +10,8 @@ The classic game, and a neural network that learns to play it.
 
 Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they enter flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
 
+Aim: only 4 shots of the basic weapon can fly at once. A miss blocks the next shot until it disappears, a hit frees it at once. Other weapons allow more.
+
 Your ship slows down by itself while you don't thrust, and comes to rest after a few seconds.
 
 Some asteroids leave a weapon or a shield behind. Fly over it to take it. That also gives points.
@@ -71,6 +73,8 @@ With `--rising-levels on`, a new run also trains at later levels. At first all t
 |---|---|
 | `basic` (usual) | 28 values: the nearest asteroids all around, the ship itself and the nearest pickup |
 | `danger` | The same, and where the next collision comes from and how soon if the ship keeps its speed |
+
+Versions with a limit for shots in flight can't continue runs from before it. The input *weapon ready* tells only whether the cooldown is over, not whether the limit allows a shot.
 
 A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it. The same is true if a version stores runs in another format.
 

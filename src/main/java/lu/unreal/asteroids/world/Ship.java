@@ -83,8 +83,8 @@ public final class Ship {
     }
 
     /**
-     * Pulls the trigger. Does nothing during the cooldown. Without ammunition the ship changes to the basic weapon
-     * instead, which can fire in the next step.
+     * Pulls the trigger. Does nothing during the cooldown, or while a whole volley would exceed the limit of shots in
+     * flight. Without ammunition the ship changes to the basic weapon instead, which can fire in the next step.
      *
      * @param into receives the new shots
      */
@@ -93,7 +93,7 @@ public final class Ship {
             take(WeaponType.BASIC);
             return;
         }
-        if (!weapon.ready()) {
+        if (!weapon.ready() || !weapon.hasFreeShots()) {
             return;
         }
         WeaponType type = weapon.type();
@@ -102,7 +102,7 @@ public final class Ship {
             Vector start = new Vector(type.offset(i), GUN_MOUNT_Y).rotated(angle);
             Vector velocity = new Vector(0, values.shotSpeed()).rotated(angle + type.angle(i));
             into.add(new Shot(x + start.x(), y + start.y(), velocityX + velocity.x(), velocityY + velocity.y(),
-                    values.damage(), values.shotSeconds()));
+                    values.damage(), values.shotSeconds(), weapon));
         }
         weapon.volleyFired();
     }

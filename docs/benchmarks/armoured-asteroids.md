@@ -2,6 +2,8 @@
 
 Most of the good players in the training experiments stood still in the centre and shot at everything around them. Armoured asteroids make that fail: they enter during a level, fly at where the ship is at that moment and take 600 damage. The basic weapon does 80 per second, so it needs 7.5 seconds of hits. In that time the asteroid flies 750 units, and its way to the centre is 450 to 780.
 
+This was measured before the [limit of shots in flight](shot-limit.md), which has newer numbers.
+
 ## Standing still
 
 Measured on 2026-12-27 with rules version 3: 300 games of at most 3 minutes with one ship, with seeds that were not used to choose the values. The evolved players were trained without armoured asteroids. Average points, with the standard error:

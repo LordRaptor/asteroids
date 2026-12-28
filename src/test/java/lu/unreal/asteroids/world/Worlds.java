@@ -19,13 +19,15 @@ public final class Worlds {
                   "cooldownSeconds": 0.25,
                   "damage": 20,
                   "shotSeconds": 2.0,
-                  "shotSpeed": 300
+                  "shotSpeed": 300,
+                  "maxShotsInFlight": 0
                 },
                 "double": {
                   "cooldownSeconds": 0.15,
                   "damage": 15,
                   "shotSeconds": 2.0,
                   "shotSpeed": 300,
+                  "maxShotsInFlight": 0,
                   "ammo": 100
                 },
                 "gatling": {
@@ -33,6 +35,7 @@ public final class Worlds {
                   "damage": 12,
                   "shotSeconds": 2.0,
                   "shotSpeed": 300,
+                  "maxShotsInFlight": 0,
                   "ammo": 100
                 },
                 "spread": {
@@ -40,6 +43,7 @@ public final class Worlds {
                   "damage": 10,
                   "shotSeconds": 0.75,
                   "shotSpeed": 300,
+                  "maxShotsInFlight": 0,
                   "ammo": 100
                 }
               },
