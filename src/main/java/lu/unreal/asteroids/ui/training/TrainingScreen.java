@@ -115,7 +115,7 @@ public final class TrainingScreen extends JPanel {
         training = connection.apply(new Messages());
         records = new ArrayList<>(training.history());
         nextGeneration = training.nextGeneration();
-        choice = new ReplayChoice(training.settings().seed(), records);
+        choice = new ReplayChoice(training.settings(), records);
         network.setBackground(Look.BACKGROUND);
         network.setForeground(Look.TEXT);
         replay = new ReplayPanel(choice, training.settings(), network);

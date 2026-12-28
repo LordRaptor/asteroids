@@ -44,7 +44,7 @@ class ReplayPanelTest {
     @Test
     void panelPaintsWithoutAnyGeneration() throws Exception {
         onSwingThread(() -> {
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(1, List.of()), SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of()), SETTINGS, new GenomeView());
             tick(panel, 5);
             Records.paint(panel, 700, 500);
             Records.paint(panel, 1, 1);
@@ -58,7 +58,7 @@ class ReplayPanelTest {
             GenerationRecord record = record(12);
             GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best(), InputSet.BASIC),
                     SETTINGS.maxSteps(), () -> false);
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(0), record)), SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0), record)), SETTINGS, new GenomeView());
             TrainingGame game = panel.game().orElseThrow();
             tickUntilFinished(panel);
             assertEquals(original, game.result());
@@ -82,7 +82,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             for (int minutes : new int[] {1, 4}) {
                 ReplayPanel panel = new ReplayPanel(
-                        new ReplayChoice(42, List.of(new GenerationRecord(0, player, 1, 1, 1, 1))),
+                        new ReplayChoice(SETTINGS, List.of(new GenerationRecord(0, player, 1, 1, 1, 1))),
                         new RunSettings("run", 42, 10, 1, minutes, World.RULES_VERSION, safe, EVOLUTION,
                                 Instant.EPOCH), new GenomeView());
                 TrainingGame game = panel.game().orElseThrow();
@@ -96,7 +96,7 @@ class ReplayPanelTest {
     @Test
     void newestFollowsAfterAShortBreak() throws Exception {
         onSwingThread(() -> {
-            ReplayChoice choice = new ReplayChoice(42, List.of(record(0)));
+            ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0)));
             ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
             TrainingGame first = panel.game().orElseThrow();
             tick(panel, 5);
@@ -116,7 +116,7 @@ class ReplayPanelTest {
     @Test
     void captionTellsLiveAndTestGamesApart() throws Exception {
         onSwingThread(() -> {
-            ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
+            ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
             ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
             assertEquals("Generation 1", find(panel, JLabel.class, "title").getText());
             assertTrue(find(panel, JLabel.class, "subtitle").getText().startsWith("Live"));
@@ -135,7 +135,7 @@ class ReplayPanelTest {
                     SETTINGS.maxSteps(), () -> false);
             int before = Integer.MAX_VALUE;
             for (int speed = 1; speed <= ReplayPanel.HIGHEST_SPEED; speed *= 2) {
-                ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record)), SETTINGS, new GenomeView(),
+                ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record)), SETTINGS, new GenomeView(),
                         () -> 0);
                 panel.setSpeed(speed);
                 TrainingGame game = panel.game().orElseThrow();
@@ -150,7 +150,7 @@ class ReplayPanelTest {
     @Test
     void speedStaysForTheNextReplays() throws Exception {
         onSwingThread(() -> {
-            ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
+            ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
             ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView(), () -> 0);
             panel.setSpeed(8);
             TrainingGame first = panel.game().orElseThrow();
@@ -170,7 +170,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             long[] work = new long[1];
             // Every step takes 3 ms, so 3 of them fit into a tick.
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(42, List.of(record(12))), SETTINGS, new GenomeView(),
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(12))), SETTINGS, new GenomeView(),
                     () -> work[0] += 3_000_000);
             panel.setSpeed(16);
             tick(panel, 11);
@@ -184,7 +184,7 @@ class ReplayPanelTest {
     @Test
     void steppingSwitchesAtOnce() throws Exception {
         onSwingThread(() -> {
-            ReplayChoice choice = new ReplayChoice(42, List.of(record(0), record(1)));
+            ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
             ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
             tick(panel, 5);
             choice.older();
@@ -199,7 +199,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             var genome = Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), 1).newGenome();
             ReplayPanel panel = new ReplayPanel(
-                    new ReplayChoice(1, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), SETTINGS, new GenomeView());
+                    new ReplayChoice(SETTINGS, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), SETTINGS, new GenomeView());
             assertTrue(panel.game().isEmpty());
             assertTrue(panel.message().contains("another version"));
             tick(panel, 5);
@@ -211,7 +211,7 @@ class ReplayPanelTest {
     void timerRunsOnlyWhileThePanelIsShown() throws Exception {
         ReplayPanel[] panel = new ReplayPanel[1];
         onSwingThread(() -> {
-            panel[0] = new ReplayPanel(new ReplayChoice(42, List.of(record(0))), SETTINGS, new GenomeView());
+            panel[0] = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0))), SETTINGS, new GenomeView());
             panel[0].addNotify();
         });
         long end = System.nanoTime() + 5_000_000_000L;

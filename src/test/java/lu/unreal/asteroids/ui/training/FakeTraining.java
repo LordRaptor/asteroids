@@ -12,6 +12,7 @@ import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingService;
@@ -38,6 +39,7 @@ final class FakeTraining implements Training {
     int threads = 2;
     boolean risingStartLevels;
     HitRateReward hitRateReward = HitRateReward.OFF;
+    Selection selection = Selection.DEFAULT;
     volatile int highestStartLevel = 1;
     final Session session = new Session(Path.of("runs"));
     private TrainingListener listener;
@@ -62,7 +64,8 @@ final class FakeTraining implements Training {
     public RunSettings settings() {
         return new RunSettings(name, 42, 150, 5, 7, GameMode.LEVELS, risingStartLevels, World.RULES_VERSION,
                 Worlds.RULES,
-                new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5, hitRateReward),
+                new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5, hitRateReward,
+                        selection),
                 Instant.EPOCH);
     }
 

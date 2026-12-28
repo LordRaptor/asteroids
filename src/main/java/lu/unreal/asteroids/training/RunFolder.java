@@ -71,7 +71,7 @@ public final class RunFolder implements AutoCloseable {
      * Raise it whenever the files change in a way that this or an earlier version would misread. Only runs with this
      * format can be opened.
      */
-    private static final int FORMAT = 8;
+    private static final int FORMAT = 9;
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
     private static final long LONGEST_WAIT = 1000;
@@ -247,6 +247,10 @@ public final class RunFolder implements AutoCloseable {
             evolution.addProperty("weightNudge", settings.evolution().weightNudge());
             evolution.addProperty("hitRatePower", settings.evolution().hitRateReward().power());
             evolution.addProperty("extraMisses", settings.evolution().hitRateReward().extraMisses());
+            evolution.addProperty("playersWithExtraGames",
+                    settings.evolution().selection().playersWithExtraGames());
+            evolution.addProperty("sameGames", settings.evolution().selection().sameGames());
+            evolution.addProperty("survivorsPerSpecies", settings.evolution().selection().survivorsPerSpecies());
             json.add("evolution", evolution);
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
@@ -351,7 +355,7 @@ public final class RunFolder implements AutoCloseable {
             if (format == FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
                         json.get("population").getAsInt(), json.get("gamesPerPlayer").getAsInt(),
-                        wholeNumber(json, "gameMinutes"), readMode(json), readRisingStartLevels(json),
+                        wholeNumber(json, "gameMinutes"), readMode(json), trueOrFalse(json, "risingStartLevels"),
                         json.get("rulesVersion").getAsInt(), readRules(json.getAsJsonObject("rules"), file),
                         readEvolution(json, file), Instant.parse(json.get("created").getAsString()));
             }
@@ -373,12 +377,12 @@ public final class RunFolder implements AutoCloseable {
                 + (name == null ? "it is missing" : name));
     }
 
-    private static boolean readRisingStartLevels(JsonObject run) {
-        JsonElement value = run.get("risingStartLevels");
+    private static boolean trueOrFalse(JsonObject json, String name) {
+        JsonElement value = json.get(name);
         if (value instanceof JsonPrimitive primitive && primitive.isBoolean()) {
             return primitive.getAsBoolean();
         }
-        throw new IllegalArgumentException("risingStartLevels must be true or false: "
+        throw new IllegalArgumentException(name + " must be true or false: "
                 + (value == null ? "it is missing" : value));
     }
 
@@ -390,7 +394,9 @@ public final class RunFolder implements AutoCloseable {
                 number(evolution, "addNode").doubleValue(), number(evolution, "addConnection").doubleValue(),
                 number(evolution, "weightNudge").doubleValue(),
                 new HitRateReward(number(evolution, "hitRatePower").doubleValue(),
-                        wholeNumber(evolution, "extraMisses")));
+                        wholeNumber(evolution, "extraMisses")),
+                new Selection(wholeNumber(evolution, "playersWithExtraGames"), trueOrFalse(evolution, "sameGames"),
+                        wholeNumber(evolution, "survivorsPerSpecies")));
     }
 
     private static InputSet readInputs(JsonObject evolution, Path file) throws RunVersionException {

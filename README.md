@@ -50,7 +50,7 @@ You never need the command line. It is there for scripts and computers without a
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
                        [--rising-levels on|off] [--inputs basic|danger|toughness] [--hit-rate-power X]
-                       [--mode levels|survival]
+                       [--extra-games-for N] [--same-games on|off] [--survivors N] [--mode levels|survival]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -58,7 +58,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 | Column | Meaning |
 |---|---|
-| best fitness, average fitness | Points plus seconds survived in the training games. With `--hit-rate-power` the hit rate counts too, and fitness can't be compared with points. Every generation gets new games, so these values go up and down with luck. |
+| best fitness, average fitness | Points plus seconds survived in the training games. With `--hit-rate-power` the hit rate counts too, and fitness can't be compared with points. Every generation gets new games, unless `--same-games` is on, so these values go up and down with luck. With `--extra-games-for`, the best fitness is the average of all games of the best player, also its extra ones, and the average fitness is still that of the games that everybody plays. |
 | test score | The points of the generation's best player in 10 games that are always the same and start at level 1. Compare players by this one. |
 | start level, score from there | Only with `--rising-levels on`: the highest level at which training games of the generation started, and the average points of its best player in 10 more games from that level. Every generation gets other games, so this value goes up and down with luck. |
 
@@ -73,6 +73,12 @@ With `--mode survival`, all games of a new run are survival games. An asteroid e
 With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. After each generation, its best player plays 10 more games from the highest start level, which count for nothing else. If it masters at least 5 of them, the highest start level rises by one. It masters a game if it clears the first level of the game or survives until the time limit; a game that ends after 20 seconds without a hit does not count. The training games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
 
 `--hit-rate-power` rewards aiming, in training only. The fitness of a new run is then the points, multiplied by the hit rate to this power, plus the seconds survived. `0` is off and the usual value, `1` counts the hit rate in proportion and is a good start, `2` squares it, and `3` is the highest. 10 misses are added for each game, so that a few lucky shots are no high hit rate. Test scores, the best player so far and `--evaluate` stay plain points. In survival games it multiplies the points for time too. The window calls this fitness *Fitness × hits*. [hit-rate-reward.md](docs/benchmarks/hit-rate-reward.md) compares the values.
+
+Every player plays only a few training games, and usually new ones in every generation. So the best score is partly luck, and good players can be lost. Three settings of a new run change that:
+
+- `--extra-games-for N` lets the N players with the highest fitness of each generation play 10 more games, the same for all of them. Then the fitness of all their games together counts, and the best player of the generation is always one of them. `10` is a good value to try, and the generation then has 100 more games. `0` is off and the usual value.
+- `--same-games on` lets every generation play the training games of the first one, and the same extra games. So a player that goes on unchanged gets the same points in them again, as long as the start level stays. But players could learn these games by heart, which the test score would show, because its games are others. The usual value is `off`.
+- `--survivors N` says how many of the best players of each species go on unchanged, from 0 to 10. The usual value is 1. They take the places of children, and a species usually has only about 15 of 150 players, so a large number leaves few children and slows learning. Species with fewer than 6 players keep none. At the start of a training almost every player can be a species of its own, so nobody survives there.
 
 `--inputs` says what the networks of a new run sense. A run keeps its inputs, because its networks would not understand others:
 
@@ -93,7 +99,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with a new name | *New training* |
 | `--train` with an existing name | *Continue training* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
-| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power` | *New training*, *Advanced* |
+| `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power`, `--extra-games-for`, `--same-games`, `--survivors` | *New training*, *Advanced* |
 | `--mode` | *New training*, *Game* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |
 | `--generations`, `--minutes` | *Options*, *Pause by itself* |
