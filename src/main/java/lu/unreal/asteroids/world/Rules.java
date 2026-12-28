@@ -60,8 +60,13 @@ public final class Rules {
     /** Every key with its value, in a fixed order and notation, as JSON. */
     private final String json;
 
-    /** The values of one weapon. */
-    record WeaponRules(double cooldown, int damage, double shotSeconds, double shotSpeed, int ammo) {
+    /**
+     * The values of one weapon.
+     *
+     * @param maxShotsInFlight how many of its shots can fly at once, or 0 for any number
+     */
+    record WeaponRules(double cooldown, int damage, double shotSeconds, double shotSpeed, int maxShotsInFlight,
+                       int ammo) {
     }
 
     /** The values of one size of asteroids. */
@@ -147,15 +152,20 @@ public final class Rules {
         int damage = reader.whole(key + ".damage", 1, MAX_AMOUNT);
         double shotSeconds = reader.decimal(key + ".shotSeconds", World.STEP_SECONDS, MAX_SECONDS);
         double shotSpeed = reader.decimal(key + ".shotSpeed", 0, MAX_SPEED);
+        int maxShotsInFlight = reader.whole(key + ".maxShotsInFlight", 0, MAX_AMOUNT);
+        if (maxShotsInFlight > 0 && maxShotsInFlight < type.shotsPerVolley()) {
+            throw RulesReader.problem(key + ".maxShotsInFlight", "must be 0 for no limit, or at least "
+                    + type.shotsPerVolley() + ", the shots of a volley: " + maxShotsInFlight);
+        }
         if (type == WeaponType.BASIC) {
-            return new WeaponRules(cooldown, damage, shotSeconds, shotSpeed, Weapon.UNLIMITED);
+            return new WeaponRules(cooldown, damage, shotSeconds, shotSpeed, maxShotsInFlight, Weapon.UNLIMITED);
         }
         int ammo = reader.whole(key + ".ammo", 1, MAX_AMOUNT);
         if (ammo % type.shotsPerVolley() != 0) {
             throw RulesReader.problem(key + ".ammo",
                     "must be a multiple of " + type.shotsPerVolley() + ", the shots of a volley: " + ammo);
         }
-        return new WeaponRules(cooldown, damage, shotSeconds, shotSpeed, ammo);
+        return new WeaponRules(cooldown, damage, shotSeconds, shotSpeed, maxShotsInFlight, ammo);
     }
 
     private static ArmouredRules armoured(RulesReader reader) {

@@ -170,6 +170,7 @@ public final class World {
                 hit(target, shot.damage());
             }
             if (target != null || shot.expired()) {
+                shot.gone();
                 iterator.remove();
             }
         }
