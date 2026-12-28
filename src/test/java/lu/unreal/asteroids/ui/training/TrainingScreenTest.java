@@ -6,6 +6,7 @@ import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
 import static lu.unreal.asteroids.ui.training.Records.record;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -30,8 +31,10 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Origin;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -89,6 +92,21 @@ class TrainingScreenTest {
         training.change(State.PAUSED, null);
         assertEquals("Paused after generation 57.", status());
         assertEquals("Start", text("startOrPause"));
+    }
+
+    @Test
+    void aSelectedPlayerCanStartANewTraining() throws Exception {
+        training.history = Records.history(57);
+        create(true);
+        assertFalse(enabled("startFrom"));
+        onSwingThread(() -> find(screen, HistoryPanel.class, null).table().setRowSelectionInterval(16, 16));
+        assertEquals("Start new training from generation 40", text("startFrom"));
+        click("startFrom");
+        assertNull(training.chosen, "the training must be closed first");
+        training.canClose.countDown();
+        await(() -> training.chosen != null);
+        assertEquals(new Origin("fake", 40, InputSet.BASIC, training.history.get(40).best()), training.chosen);
+        assertEquals(0, menus.get());
     }
 
     @ParameterizedTest
@@ -415,7 +433,7 @@ class TrainingScreenTest {
     void closingDuringAGenerationReturnsQuickly(@TempDir Path root) throws Exception {
         TrainingRun run = TrainingRun.create(root,
                 new RunSettings("run", 42, 500, 20, World.RULES_VERSION, Worlds.RULES, Instant.now()), 4);
-        onSwingThread(() -> screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet));
+        onSwingThread(() -> screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet, _ -> { }));
         await(() -> {
             update();
             return !status().contains(", 0 of");
@@ -433,7 +451,7 @@ class TrainingScreenTest {
         TrainingRun run = TrainingRun.create(root,
                 new RunSettings("run", 42, 4, 1, World.RULES_VERSION, Worlds.RULES, Instant.now()), 2);
         onSwingThread(() -> {
-            screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet);
+            screen = new TrainingScreen(run, new Session(root), true, menus::incrementAndGet, _ -> { });
             await(() -> run.history().size() >= 3);
         });
         await(() -> !status().contains("generation 0"));

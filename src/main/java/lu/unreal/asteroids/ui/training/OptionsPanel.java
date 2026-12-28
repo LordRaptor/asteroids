@@ -335,9 +335,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nLongest game in minutes: ").append(settings.gameMinutes())
                 .append("\nInputs: ").append(settings.evolution().inputs().label()).append(", ")
                 .append(settings.evolution().inputs().description())
-                .append("\nConnections of each first network: ")
-                .append(settings.evolution().startsWithAll() ? "all"
-                        : settings.evolution().startingConnections())
+                .append(settings.origin().map(origin -> "\nStarted from: generation "
+                        + Look.number(origin.generation()) + " of \u201c" + origin.run() + "\u201d, inputs "
+                        + origin.inputs().label()).orElse("\nConnections of each first network: "
+                        + (settings.evolution().startsWithAll() ? "all"
+                        : settings.evolution().startingConnections())))
                 .append("\nProbability of a new node: ").append(settings.evolution().addNode())
                 .append("\nProbability of a new connection: ").append(settings.evolution().addConnection())
                 .append("\nWeight nudge: ").append(settings.evolution().weightNudge());

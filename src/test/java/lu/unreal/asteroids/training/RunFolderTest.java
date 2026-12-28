@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -84,12 +85,12 @@ class RunFolderTest {
         Path folder = createWith(3);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        assertTrue(good.startsWith("{\"format\":9,"), good);
-        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 8, "an older version", 10,
+        assertTrue(good.startsWith("{\"format\":10,"), good);
+        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 9, "an older version", 11,
                 "a newer version"));
         for (Map.Entry<Integer, String> version : versions.entrySet()) {
             // Such as the first formats, which had fewer values.
-            Files.writeString(file, good.replace("\"format\":9", "\"format\":" + version.getKey())
+            Files.writeString(file, good.replace("\"format\":10", "\"format\":" + version.getKey())
                     .replace(",\"hitRatePower\":1.5,\"extraMisses\":4,"
                             + "\"playersWithExtraGames\":3,\"sameGames\":false,\"survivorsPerSpecies\":0", ""));
             Map<String, String> before = contents(folder);
@@ -98,6 +99,83 @@ class RunFolderTest {
             assertEquals(List.of("first try"), RunFolder.list(root).stream().map(RunSummary::name).toList());
             assertEquals(before, contents(folder));
         }
+    }
+
+    @Test
+    void playersOfOlderVersionsCanBeRead() throws IOException {
+        for (String format : List.of(OldRuns.FORMAT_7, OldRuns.FORMAT_8, OldRuns.FORMAT_9)) {
+            Path folder = OldRuns.copy(format, root);
+            Map<String, String> before = contents(folder);
+            assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
+            Files.delete(folder.resolve("run.lock")); // From the attempt to open it.
+            SavedPlayers players = RunFolder.players(folder);
+            assertEquals(3, players.generations().size());
+            assertEquals(format.equals(OldRuns.FORMAT_8) ? InputSet.TOUGHNESS : InputSet.BASIC, players.inputs());
+            assertTrue(Files.readString(folder.resolve("run.json")).contains("\"name\":\"" + players.run() + "\""));
+            for (GenerationRecord record : players.generations()) {
+                Origin origin = players.origin(record.generation()).orElseThrow();
+                assertEquals(new Origin(players.run(), record.generation(), players.inputs(), record.best()), origin);
+            }
+            assertTrue(players.origin(1).isEmpty());
+            assertEquals(before, contents(folder));
+        }
+    }
+
+    @Test
+    void playersThatCanNotBeUnderstoodAreRefused() throws IOException {
+        Path folder = OldRuns.copy(OldRuns.FORMAT_7, root);
+        Path file = folder.resolve("run.json");
+        String good = Files.readString(file);
+        Map<String, String> wrong = Map.of("\"format\":7", "\"format\":99", "\"inputs\":\"BASIC\"",
+                "\"inputs\":\"SMELL\"", "\"evolution\"", "\"growth\"", "\"name\"", "\"title\"", "BASIC", "DANGER");
+        for (Map.Entry<String, String> change : wrong.entrySet()) {
+            Files.writeString(file, good.replace(change.getKey(), change.getValue()));
+            String message = assertThrows(IOException.class, () -> RunFolder.players(folder)).getMessage();
+            assertTrue(message.contains(folder.getFileName().toString()), message);
+            assertFalse(message.contains("null"), message);
+        }
+        Files.writeString(file, good);
+        Path history = folder.resolve("history.jsonl");
+        List<String> lines = Files.readAllLines(history);
+        Files.writeString(history, "{\n" + lines.getLast() + "\n" + lines.getFirst().substring(0, 500));
+        assertEquals(List.of(400), RunFolder.players(folder).generations().stream().map(GenerationRecord::generation)
+                .toList());
+        assertTrue(RunFolder.players(folder).warning().orElseThrow().contains("line 1"));
+        Files.writeString(history, "{\n");
+        assertTrue(assertThrows(IOException.class, () -> RunFolder.players(folder)).getMessage().contains("line 1"));
+        Files.delete(history);
+        assertTrue(assertThrows(IOException.class, () -> RunFolder.players(folder)).getMessage()
+                .contains("no generation is finished"));
+        assertThrows(IOException.class, () -> RunFolder.players(root));
+    }
+
+    @Test
+    void playersCanBeReadWhileTheRunIsOpen() throws IOException {
+        Origin player = OldRuns.player(OldRuns.FORMAT_7, 95);
+        try (RunFolder run = RunFolder.create(root, SETTINGS)) {
+            run.save(new GenerationRecord(0, player.player(), 1, 2, 3, 4), trainer.toJson(), StartLevels.FIRST);
+            assertEquals(Optional.of(new Origin("first try", 0, InputSet.BASIC, player.player())),
+                    RunFolder.players(run.folder()).origin(0));
+            assertEquals(Optional.empty(), RunFolder.players(run.folder()).warning());
+        }
+    }
+
+    @Test
+    void keepsTheOrigin() throws IOException {
+        Origin origin = OldRuns.player(OldRuns.FORMAT_7, 95);
+        RunSettings settings = OriginTest.settings(InputSet.TOUGHNESS, origin);
+        Path folder;
+        try (RunFolder run = RunFolder.create(root, settings)) {
+            folder = run.folder();
+        }
+        try (RunFolder run = RunFolder.open(folder)) {
+            assertEquals(settings, run.settings());
+            assertEquals(Optional.of(origin), run.settings().origin());
+        }
+        Path file = folder.resolve("run.json");
+        String good = Files.readString(file);
+        assertRefused(file, good.replace("\"generation\":95", "\"generation\":-1"), "must not be negative");
+        assertRefused(file, good.replace("\"player\":", "\"somebody\":"), "damaged");
     }
 
     @Test
@@ -143,7 +221,7 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(file.getParent())) {
             assertEquals(RISING, run.settings());
         }
-        assertRefused(file, good.replace("\"format\":9", "\"format\":9.9"), "format must be a whole number");
+        assertRefused(file, good.replace("\"format\":10", "\"format\":10.9"), "format must be a whole number");
         String evolution = "\"evolution\":{\"inputs\":\"DANGER\",\"startingConnections\":6,\"addNode\":0.1,"
                 + "\"addConnection\":0.2,\"weightNudge\":0.3,\"hitRatePower\":2.0,\"extraMisses\":7,"
                 + "\"playersWithExtraGames\":2,\"sameGames\":true,\"survivorsPerSpecies\":4}";

@@ -2,6 +2,7 @@ package lu.unreal.asteroids.training;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 
@@ -20,10 +21,12 @@ import lu.unreal.asteroids.world.Rules;
  * @param rulesVersion the value of {@link lu.unreal.asteroids.world.World#RULES_VERSION} at the start
  * @param rules the balance of all games of the run, also after {@code balance.json} has changed
  * @param evolution how the networks start and grow, and which are chosen
+ * @param origin the player that all networks descend from, or nothing if the first ones are random. With it,
+ *        {@link Evolution#startingConnections} means nothing.
  */
 public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes,
                           GameMode mode, boolean risingStartLevels, int rulesVersion, Rules rules,
-                          Evolution evolution, Instant created) {
+                          Evolution evolution, Instant created, Optional<Origin> origin) {
     public static final int DEFAULT_POPULATION = 150;
     public static final int DEFAULT_GAMES_PER_PLAYER = 5;
     public static final int LONGEST_GAME_MINUTES = 60;
@@ -51,6 +54,14 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
                        Rules rules, Evolution evolution, Instant created) {
         this(name, seed, population, gamesPerPlayer, gameMinutes, GameMode.LEVELS, false, rulesVersion, rules,
                 evolution, created);
+    }
+
+    /** Settings of a run that starts with random networks. */
+    public RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes, GameMode mode,
+                       boolean risingStartLevels, int rulesVersion, Rules rules, Evolution evolution,
+                       Instant created) {
+        this(name, seed, population, gamesPerPlayer, gameMinutes, mode, risingStartLevels, rulesVersion, rules,
+                evolution, created, Optional.empty());
     }
 
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
@@ -83,6 +94,7 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
             throw new IllegalArgumentException("The minutes of a game must be from 1 to " + LONGEST_GAME_MINUTES + ": "
                     + gameMinutes);
         }
+        origin.ifPresent(player -> player.withInputs(evolution.inputs())); // Fails if that is impossible.
     }
 
     /** How many training games the best player of each generation plays, with the extra ones of the selection. */

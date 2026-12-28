@@ -32,7 +32,7 @@ public final class TrainCommand {
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
                         [--inputs basic|danger|toughness] [--hit-rate-power X]
                         [--extra-games-for N] [--same-games on|off] [--survivors N]
-                        [--mode levels|survival]
+                        [--mode levels|survival] [--from RUN [--from-generation N]]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
@@ -51,13 +51,17 @@ public final class TrainCommand {
             the places of children, and a species has only about 15 of 150 players, so a large number slows learning.
             With --mode survival, games have no levels: asteroids keep coming until the ship is lost. Such games last at
             most 15 minutes unless --game-minutes says something else, and can't have --rising-levels.
+            --from starts with changed copies of a player of another run instead of random networks: its best one, or the
+            best of the generation that --from-generation says. RUN is the name of the run or the path of its folder. It
+            can be from an older version of the game that can't continue it, since version 1.13, and never changes. The
+            inputs are those of the player unless --inputs says something else.
             These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
             "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs",
             "--hit-rate-power", "--extra-games-for", "--same-games", "--survivors",
-            "--mode");
+            "--mode", "--from", "--from-generation");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -205,6 +209,61 @@ public final class TrainCommand {
         };
     }
 
+    /** Finds the players that {@code --from} asks for. */
+    private static SavedPlayers players(Path root, String from) throws IOException {
+        Optional<Path> named = find(root, from);
+        if (named.isPresent()) {
+            return RunFolder.players(named.get());
+        }
+        try {
+            Path folder = Path.of(from);
+            if (Files.exists(folder.resolve("run.json"))) {
+                return RunFolder.players(folder);
+            }
+        } catch (InvalidPathException e) {
+            // Same message as for a folder that isn't there.
+        }
+        throw new IOException("there is no run named " + from + " in " + root + ", and no folder of a run at this path");
+    }
+
+    /** The player that a new run starts from. */
+    private Optional<Origin> origin(Path root, Optional<Integer> generation) throws IOException {
+        String from = options.get("--from");
+        if (from == null) {
+            return Optional.empty();
+        }
+        SavedPlayers players = players(root, from);
+        players.warning().ifPresent(warning -> err.println("Warning: " + warning));
+        int chosen = generation.orElseGet(
+                () -> GenerationRecord.champion(players.generations()).orElseThrow().generation());
+        return Optional.of(players.origin(chosen).orElseThrow(() -> new IOException("the history of " + players.run()
+                + " has no generation " + chosen + ". The last one is "
+                + players.generations().getLast().generation())));
+    }
+
+    /** Whether a run started from the player that is asked for. The other run need not exist any more. */
+    private boolean startedFrom(RunSettings saved, Path root, Optional<Integer> generation) {
+        String from = options.get("--from");
+        if (from == null) {
+            return true;
+        }
+        if (saved.origin().isEmpty()
+                || generation.isPresent() && generation.get() != saved.origin().get().generation()) {
+            return false;
+        }
+        String run = saved.origin().get().run();
+        try {
+            Path folder = Path.of(from).getFileName();
+            if (run.equals(from) || folder != null
+                    && List.of(run, RunFolder.folderName(run)).contains(folder.toString())) {
+                return true;
+            }
+            return run.equals(players(root, from).run()); // The folder can have another name than the run.
+        } catch (IOException | InvalidPathException e) {
+            return false;
+        }
+    }
+
     /** Whether a run starts as asked. The number of all connections can be another one in that run. */
     private boolean startsWith(Evolution saved, int connections) {
         return "all".equals(options.get("--start-connections")) ? saved.startsWithAll()
@@ -263,6 +322,14 @@ public final class TrainCommand {
         Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
         Optional<GameMode> mode = mode();
         Optional<Boolean> risingLevels = onOrOff("--rising-levels");
+        Optional<Integer> fromGeneration = number("--from-generation", 0, Integer.MAX_VALUE).map(Long::intValue);
+        if (fromGeneration.isPresent() && !options.containsKey("--from")) {
+            throw new UsageException("--from-generation needs --from");
+        }
+        if (options.containsKey("--start-connections") && options.containsKey("--from")) {
+            throw new UsageException("--start-connections can't be used with --from: the first networks have the"
+                    + " connections of the player");
+        }
         TrainingLimit limit = new TrainingLimit(
                 number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
                 number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
@@ -297,7 +364,8 @@ public final class TrainCommand {
                     && extraGamesFor.get() != saved.evolution().selection().playersWithExtraGames()
                     || sameGames.isPresent() && sameGames.get() != saved.evolution().selection().sameGames()
                     || survivors.isPresent()
-                    && survivors.get() != saved.evolution().selection().survivorsPerSpecies()) {
+                    && survivors.get() != saved.evolution().selection().survivorsPerSpecies()
+                    || !startedFrom(saved, root, fromGeneration)) {
                 run.close();
                 err.println("This run was started with other settings, which can't be changed: " + describe(saved));
                 return WRONG_ARGUMENTS;
@@ -307,7 +375,13 @@ public final class TrainCommand {
                 out.println("The next games start at levels 1 to " + run.startLevels().highest() + ".");
             }
         } else {
-            InputSet sensed = inputs.orElse(Evolution.DEFAULT.inputs());
+            Optional<Origin> origin = origin(root, fromGeneration);
+            InputSet sensed = inputs.or(() -> origin.map(Origin::inputs)).orElse(Evolution.DEFAULT.inputs());
+            try {
+                origin.ifPresent(player -> player.withInputs(sensed));
+            } catch (IllegalArgumentException e) {
+                throw new UsageException("--inputs " + sensed.label() + " can't be used here. " + e.getMessage());
+            }
             int connections = startingConnections(sensed).orElse(Evolution.DEFAULT.startingConnections());
             double newConnection = addConnection.orElse(Evolution.DEFAULT.addConnection());
             if (connections == 0 && newConnection == 0) {
@@ -340,7 +414,7 @@ public final class TrainCommand {
                     gamesPerPlayer,
                     gameMinutes.orElse((long) RunSettings.defaultGameMinutes(played)).intValue(), played,
                     risingLevels.orElse(false),
-                    World.RULES_VERSION, Rules.standard(), evolution, Instant.now()), threads);
+                    World.RULES_VERSION, Rules.standard(), evolution, Instant.now(), origin), threads);
             out.println("New run: " + run.folder());
         }
         out.println(describe(run.settings()) + ", " + threads + " threads");
@@ -497,7 +571,9 @@ public final class TrainCommand {
                 + settings.gameMinutes()
                 + ", inputs " + settings.evolution().inputs().label()
                 + ", survivors per species " + settings.evolution().selection().survivorsPerSpecies()
-                + ", starting connections " + settings.evolution().startingConnections() + ", new node "
+                + settings.origin().map(origin -> ", starting from generation " + origin.generation() + " of "
+                + origin.run()).orElse(", starting connections " + settings.evolution().startingConnections())
+                + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
                 + ", weight nudge " + settings.evolution().weightNudge()
                 + (settings.evolution().hitRateReward().isOn()

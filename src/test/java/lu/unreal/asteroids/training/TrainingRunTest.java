@@ -98,6 +98,44 @@ class TrainingRunTest {
         assertEquals(trainerOf("whole"), trainerOf("parts"));
     }
 
+    @Test
+    void descendantsOfAPlayerDependOnlyOnTheSettings() throws IOException {
+        Origin origin = OldRuns.player(OldRuns.FORMAT_7, 95);
+        for (InputSet inputs : InputSet.values()) {
+            List<GenerationRecord> expected;
+            try (TrainingRun run = descendants("whole " + inputs, 1, inputs, origin)) {
+                train(run, 4);
+                expected = run.history();
+            }
+            String name = "parts " + inputs;
+            try (TrainingRun run = descendants(name, 3, inputs, origin)) {
+                train(run, 1);
+            }
+            try (TrainingRun run = open(name, 2)) {
+                assertEquals(origin, run.settings().origin().orElseThrow());
+                train(run, 3);
+                assertEquals(expected, run.history());
+            }
+            assertEquals(trainerOf("whole " + inputs), trainerOf(name));
+            // The run can even start again without anything but its settings.
+            for (String file : new String[] {"trainer.json", "trainer.json.bak", "history.jsonl"}) {
+                Files.delete(root.resolve(name).resolve(file));
+            }
+            try (TrainingRun run = open(name, 2)) {
+                train(run, 4);
+                assertEquals(expected, run.history());
+            }
+        }
+    }
+
+    private TrainingRun descendants(String name, int threads, InputSet inputs, Origin origin) throws IOException {
+        RunSettings one = OriginTest.settings(inputs, origin);
+        RunSettings settings = new RunSettings(name, one.seed(), one.population(), one.gamesPerPlayer(),
+                one.gameMinutes(), one.mode(), one.risingStartLevels(), one.rulesVersion(), one.rules(),
+                one.evolution(), one.created(), one.origin());
+        return TrainingRun.create(root, settings, threads, SHORT_GAMES, new FileOperations());
+    }
+
     private TrainingRun createWithToughness(String name, int threads) throws IOException {
         // All connections, so that the networks use the new inputs from the start.
         Evolution evolution = new Evolution(InputSet.TOUGHNESS, Evolution.allConnections(InputSet.TOUGHNESS), 0.1, 0.2,

@@ -71,7 +71,7 @@ public final class HistoryPanel extends JPanel {
                     int row = table.convertRowIndexToView(model.row(clicked.generation()));
                     table.setRowSelectionInterval(row, row);
                 }
-                int clicks = table.columnAtPoint(e.getPoint()) == HistoryTableModel.WATCH ? 1 : 2;
+                int clicks = isWatch(table.columnAtPoint(e.getPoint())) ? 1 : 2;
                 if (clicked != null && e.getClickCount() == clicks) {
                     onWatch.accept(clicked);
                 }
@@ -108,6 +108,16 @@ public final class HistoryPanel extends JPanel {
     private void updateHeader() {
         table.getColumnModel().getColumn(HistoryTableModel.AVERAGE_FITNESS)
                 .setHeaderValue(model.getColumnName(HistoryTableModel.AVERAGE_FITNESS));
+    }
+
+    /**
+     * Shows only what helps to choose a player, for runs that are not open. Nothing says then what their fitness means,
+     * and there is no replay. A double click still counts as the wish to use a player.
+     */
+    void showOnlyPlayers() {
+        for (int column : new int[] {HistoryTableModel.WATCH, HistoryTableModel.AVERAGE_FITNESS}) {
+            table.removeColumn(table.getColumnModel().getColumn(column));
+        }
     }
 
     /** Replaces all generations. They are in the order of their numbers. */
@@ -171,6 +181,10 @@ public final class HistoryPanel extends JPanel {
         return table;
     }
 
+    private boolean isWatch(int column) {
+        return column >= 0 && table.convertColumnIndexToModel(column) == HistoryTableModel.WATCH;
+    }
+
     private void selectionChanged() {
         int row = table.getSelectedRow();
         if (!adjusting && row >= 0) {
@@ -210,13 +224,14 @@ public final class HistoryPanel extends JPanel {
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                       boolean focused, int row, int column) {
+                                                       boolean focused, int row, int viewColumn) {
+            int column = table.convertColumnIndexToModel(viewColumn);
             Object text = value instanceof Double score ? Look.number(score) : value;
             boolean champion = model.isChampion(table.convertRowIndexToModel(row));
             if (champion && column == HistoryTableModel.TEST_SCORE) {
                 text = Look.STAR + " " + text;
             }
-            super.getTableCellRendererComponent(table, text, isSelected, focused, row, column);
+            super.getTableCellRendererComponent(table, text, isSelected, focused, row, viewColumn);
             setForeground(column == HistoryTableModel.WATCH ? Look.TEST_SCORE
                     : champion ? Look.CHAMPION
                     : column == HistoryTableModel.NETWORK ? Look.MUTED : Look.TEXT);
@@ -231,14 +246,15 @@ public final class HistoryPanel extends JPanel {
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                       boolean focused, int row, int column) {
+                                                       boolean focused, int row, int viewColumn) {
+            int column = table.convertColumnIndexToModel(viewColumn);
             String arrow = "";
             for (RowSorter.SortKey key : table.getRowSorter().getSortKeys()) {
                 if (key.getColumn() == column) {
                     arrow = key.getSortOrder() == SortOrder.DESCENDING ? " \u25BE" : " \u25B4";
                 }
             }
-            super.getTableCellRendererComponent(table, value + arrow, isSelected, focused, row, column);
+            super.getTableCellRendererComponent(table, value + arrow, isSelected, focused, row, viewColumn);
             setHorizontalAlignment(column <= HistoryTableModel.AVERAGE_FITNESS ? SwingConstants.RIGHT
                     : SwingConstants.LEFT);
             setBackground(Look.BACKGROUND);

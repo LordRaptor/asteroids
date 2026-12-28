@@ -15,7 +15,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
 import javax.swing.JTextArea;
+import lu.unreal.asteroids.training.OldRuns;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.SavedPlayers;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -30,6 +32,7 @@ class RunListPanelTest {
     @TempDir
     private Path root;
     private final CompletableFuture<TrainingRun> opened = new CompletableFuture<>();
+    private final CompletableFuture<SavedPlayers> players = new CompletableFuture<>();
     private RunListPanel panel;
 
     @Test
@@ -107,7 +110,7 @@ class RunListPanelTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {5, 99}) // Older and newer.
+    @ValueSource(ints = {5, 9, 99}) // Too old, older and newer.
     void runsOfAnotherVersionAreNotCalledDamaged(int format) throws Exception {
         TrainingRun run = create("run");
         run.close();
@@ -118,7 +121,30 @@ class RunListPanelTest {
         open();
         awaitMessage("Another version");
         awaitMessage("not damaged");
+        onSwingThread(() -> assertEquals(format == 9,
+                find(panel, JTextArea.class, "message").getText().contains("Players\u2026")));
         assertFalse(opened.isDone());
+    }
+
+    @Test
+    void playersOfAnOlderVersionCanBeUsed() throws Exception {
+        OldRuns.copy(OldRuns.FORMAT_8, root);
+        show(root);
+        awaitMessage("opens paused");
+        onSwingThread(() -> find(panel, JButton.class, "Players\u2026").doClick(0));
+        assertEquals("tough-607", players.get(20, TimeUnit.SECONDS).run());
+        assertFalse(opened.isDone());
+    }
+
+    @Test
+    void missingPlayersAreExplained() throws Exception {
+        create("run").close();
+        show(root);
+        awaitMessage("opens paused");
+        onSwingThread(() -> find(panel, JButton.class, "Players\u2026").doClick(0));
+        awaitMessage("no generation is finished");
+        open();
+        opened.get(20, TimeUnit.SECONDS).close();
     }
 
     @Test
@@ -129,7 +155,7 @@ class RunListPanelTest {
             assertEquals(other, current);
             return Optional.of(root);
         });
-        onSwingThread(() -> panel = new RunListPanel(session, opened::complete, () -> { }));
+        onSwingThread(() -> panel = new RunListPanel(session, opened::complete, players::complete, () -> { }));
         awaitMessage("no saved trainings");
         onSwingThread(() -> find(panel, JButton.class, "Other folder\u2026").doClick(0));
         awaitMessage("opens paused");
@@ -143,7 +169,7 @@ class RunListPanelTest {
     }
 
     private void show(Path folder) throws Exception {
-        onSwingThread(() -> panel = new RunListPanel(new Session(folder), opened::complete, () -> { }));
+        onSwingThread(() -> panel = new RunListPanel(new Session(folder), opened::complete, players::complete, () -> { }));
     }
 
     private void open() throws Exception {

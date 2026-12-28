@@ -5,8 +5,11 @@ import java.awt.Color;
 import java.nio.file.Path;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.SavedPlayers;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.training.NewTrainingPanel;
+import lu.unreal.asteroids.ui.training.PlayersPanel;
 import lu.unreal.asteroids.ui.training.RunListPanel;
 import lu.unreal.asteroids.ui.training.Session;
 import lu.unreal.asteroids.ui.training.TrainingScreen;
@@ -49,8 +52,21 @@ public final class Screens extends JPanel {
     public void showMenu() {
         showScreen(new MenuPanel(() -> play(GameMode.LEVELS), () -> play(GameMode.SURVIVAL),
                 () -> showScreen(new NewTrainingPanel(session, run -> showTraining(run, true), this::showMenu)),
-                () -> showScreen(new RunListPanel(session, run -> showTraining(run, false), this::showMenu)),
+                this::showRuns,
                 leave));
+    }
+
+    private void showRuns() {
+        showScreen(new RunListPanel(session, run -> showTraining(run, false),
+                this::showPlayers, this::showMenu));
+    }
+
+    private void showPlayers(SavedPlayers players) {
+        showScreen(new PlayersPanel(players, origin -> startFrom(origin, () -> showPlayers(players)), this::showRuns));
+    }
+
+    private void startFrom(Origin origin, Runnable back) {
+        showScreen(new NewTrainingPanel(session, origin, run -> showTraining(run, true), back));
     }
 
     private void play(GameMode mode) {
@@ -58,7 +74,8 @@ public final class Screens extends JPanel {
     }
 
     private void showTraining(TrainingRun run, boolean start) {
-        showScreen(new TrainingScreen(run, session, start, this::showMenu));
+        showScreen(new TrainingScreen(run, session, start, this::showMenu,
+                origin -> startFrom(origin, this::showMenu)));
     }
 
     /** Ends the program, but lets a training save first. That never takes long. */

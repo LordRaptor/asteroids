@@ -48,6 +48,9 @@ final class NeatDefaults {
                 .populationStagnationLimit(0)
                 .parallel(false)
                 .build();
-        return Trainer.create(Neat.create(settings, run.seed()), training);
+        Neat neat = Neat.create(settings, run.seed());
+        return run.origin()
+                .map(origin -> Descendants.trainer(neat, training, origin.withInputs(run.evolution().inputs())))
+                .orElseGet(() -> Trainer.create(neat, training));
     }
 }
