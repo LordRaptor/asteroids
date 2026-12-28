@@ -7,7 +7,7 @@ Measured on 2026-12-28 with version 1.22.0 (commit 2424e93): three groups of 8 r
 **None of the three brought back players that aim and avoid armour.** In 7,974 generations, no best player hits with 40%, aims ahead in 60% and avoids 60% of the armour in its 40 games. The usual runs had 12 such generations of 3,098, all in run 602.
 
 - **`--extra-games-for 10` is the only one that looks useful.** Training is a little steadier, and 6 of 8 runs aim at the end instead of 4. That can still be chance.
-- **`--same-games on` is not worth it.** Players learn their games by heart. In other games, the best so far have a third fewer points, and those that aim avoid even less armour.
+- **`--same-games on` is not worth it.** The best fitness almost never falls any more, but players adapt to their 5 games. In other games, the best so far have a third fewer points, and those that aim avoid even less armour.
 - **`--survivors 3` changes nothing that can be seen.**
 
 ## Results
@@ -61,7 +61,7 @@ Its fitness in the training games, compared with what its points, hit rate and s
 | 1.8 times | 1.4 times | 1.8 times | 2.8 times |
 
 - Extra games do what they are for: they take away about half of the luck.
-- With the same games, it isn't luck that is left, but games learned by heart. The best player stays the same for up to 88 generations, and a run has only 18 to 39 different ones. So its curves look calm. But each time the best player changes, its points in other games jump by 15 to 24%, as much as usual.
+- With the same games, selection keeps whoever suits these 5 games. These runs can't say how much of that is a player that learned something about them, and how much is luck that is kept, because the same games never correct it. The best fitness fell in only 26 of 3027 generations, against 1532 of 3090 in the usual runs. The best player stays the same for up to 88 generations, and a run has only 18 to 39 different ones. So its curves look calm. But each time the best player changes, its points in other games jump by 15 to 24%, as much as usual.
 
 ## Worth watching
 
