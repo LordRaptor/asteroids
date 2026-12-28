@@ -76,8 +76,8 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
                     + gamesPerPlayer);
         }
         if (evolution.selection().playersWithExtraGames() > population) {
-            throw new IllegalArgumentException("Must be 0, or from 2 to the number of players, which is " + population
-                    + ": " + evolution.selection().playersWithExtraGames());
+            throw new IllegalArgumentException("Must be 0, or from 2 to all " + population + " players: "
+                    + evolution.selection().playersWithExtraGames());
         }
         if (gameMinutes < 1 || gameMinutes > LONGEST_GAME_MINUTES) {
             throw new IllegalArgumentException("The minutes of a game must be from 1 to " + LONGEST_GAME_MINUTES + ": "

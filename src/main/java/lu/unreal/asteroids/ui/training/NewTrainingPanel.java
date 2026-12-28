@@ -107,14 +107,13 @@ public final class NewTrainingPanel extends Form {
                         + "; many leave few places for children)",
                 String.valueOf(Evolution.DEFAULT.selection().survivorsPerSpecies()));
         extraGamesFor = new Field(advanced, "extraGamesFor",
-                "How many of the best players play " + Selection.EXTRA_GAMES
-                        + " extra games, to choose the best more reliably (0: none)",
+                "Best players that play " + Selection.EXTRA_GAMES + " extra games, against luck (0: none)",
                 String.valueOf(Evolution.DEFAULT.selection().playersWithExtraGames()));
         sameGames.setSelected(Evolution.DEFAULT.selection().sameGames());
-        advanced.add(sameGames, below());
         gameMinutes = new Field(advanced, "gameMinutes",
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
                 String.valueOf(RunSettings.defaultGameMinutes(mode)));
+        advanced.add(sameGames, below());
         advanced.add(risingLevels, below());
         risingLevels.addActionListener(_ -> {
             if (games.isWrong()) {
