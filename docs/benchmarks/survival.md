@@ -129,10 +129,55 @@ Four trainings of 8 minutes on one thread, with the usual settings (150 players,
 
 **Time.** A generation took 2 seconds at the start. After 8 minutes it was 7 to 9 seconds with the basic inputs and 20 to 31 with the danger inputs, because better players play longer. None of the 800 games measured with trained networks reached 15 minutes, so a longer limit would cost nothing yet. If every game reached it, a generation would take many minutes on one thread; then the number of games and the limit are worth another look.
 
+## Training with it
+
+Measured on 2026-12-28: 8 runs with `--mode survival` (version 1.19.0, commit c5b1c24), 800 million steps each and everything else as usual: 4 with the `basic` inputs and 4 with the `danger` inputs, both with seeds 701 to 704. The players were measured as in [training settings](training.md), in the same 200 survival games that nothing else uses.
+
+**No run learned to aim.** With the `danger` inputs, they learned to dodge and live two and a half times as long.
+
+Best players of the last 10 generations:
+
+| | Basic 701 | 702 | 703 | 704 | Danger 701 | 702 | 703 | 704 |
+|---|---|---|---|---|---|---|---|---|
+| Seconds | 80 | 87 | 88 | 77 | 221 | 177 | 215 | 262 |
+| Aims ahead of a moving target (50% is chance) | 47% | 50% | 49% | 49% | 47% | 46% | 47% | 40% |
+| Hit rate | 36% | 38% | 37% | 35% | 52% | 53% | 51% | 56% |
+| Time a turn key is held | 97% | 100% | 96% | 98% | 8% | 52% | 7% | 69% |
+| Slower than 20 units per second | 5% | 5% | 4% | 5% | 55% | 14% | 55% | 3% |
+| Armour on collision course avoided | 72% | 75% | 78% | 74% | 87% | 89% | 88% | 87% |
+| Games ended by armour | 45% | 41% | 40% | 49% | 34% | 19% | 33% | 22% |
+| Pickups taken / imaginary ones | 1.0 / 0.3 | 1.4 / 0.3 | 0.3 / 0.3 | 0.7 / 0.2 | 2.8 / 1.6 | 3.7 / 2.8 | 2.3 / 1.4 | 14.7 / 13.3 |
+| Generations in all | 270 | 293 | 279 | 289 | 119 | 152 | 161 | 138 |
+
+Best so far, by the 10 test games, from any generation: 93, 77, 75 and 78 seconds with the basic inputs, 233, 271, 251 and 310 with the danger inputs. They aim ahead in 42 to 50%.
+
+For comparison, the scripts above with 0.1 s delay: only dodging 220 seconds, dodging and spraying 309, dodging and aiming with an error of 8 degrees 395.
+
+- **The hit rate proves nothing here**, because a crowded field is hard to miss.
+- **Basic inputs: they spin.** Nearly all of the late players hold the same turn key nearly without a break. They live about as long as the networks above that were trained with levels. Only in run 702 does the time still rise slowly in the second half.
+- **Danger inputs: they dodge.** Runs 701 and 703 rest for more than half of the time and hardly turn: they move out of the way and shoot in whatever direction they face. Runs 702 and 704 fly a lot. On average they live as long as the script that only dodges.
+- **Danger 704 is the best run.** It flies at 140 units per second on average. Its shots are nearer to where the target is than to where it will be in 60% of the cases, so it seems to point at targets without allowing for their movement. That was not looked at closer.
+- **Pickups:** with the danger inputs, most are taken by flying around much, because imaginary ones are met nearly as often.
+
+### Compared with levels
+
+The two inputs can't be compared with each other here to judge the mode: `danger` works out the next collision for the network. The runs with levels in which [3 of 8 learned to aim](shot-limit.md#training-with-it) had the `basic` inputs. So **only the 4 basic runs of survival can be compared with them, and none of these learned to aim**. With so few runs, that difference can easily be chance (49% in Fisher's test). There are no runs with levels, the limit of shots and the danger inputs.
+
+### Generations worth watching
+
+40 games each. They were picked from many, so they usually live shorter. They need version 1.19.0 (commit c5b1c24) or a later one with the same format.
+
+| Run | Generation | Seconds | |
+|---|---|---|---|
+| danger 704 | 94 | 407 | flies fast nearly all the time, turns both ways |
+| danger 702 | 104 | 308 | the same, but slower |
+| danger 703 | 159 | 257 | rests, and moves only to dodge |
+| basic 701 | 212 | 106 | spins, but collects pickups on purpose |
+
 ## Not checked
 
+- Whether networks learn to aim in runs longer than 800 million steps.
 - How people do. The scripts only stand in for them.
-- Long trainings, and whether networks learn to aim. The trials are far too short for that.
 - Training with levels and the danger inputs for comparison.
 - More games per player, `--hit-rate-power` and other settings of evolution in this mode.
 - Whether pickups that are never cleared become a problem in very long games. At the end of the measured games, 11 to 22 lay around on average.

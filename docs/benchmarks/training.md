@@ -2,7 +2,7 @@
 
 ## Do later start levels or a ship that slows down help?
 
-The same comparison was made with a [reward for the hit rate](hit-rate-reward.md#training-with-it) and with a [limit of shots in flight](shot-limit.md#training-with-it).
+The same comparison was made with a [reward for the hit rate](hit-rate-reward.md#training-with-it), with a [limit of shots in flight](shot-limit.md#training-with-it) and in [survival mode](survival.md#training-with-it).
 
 Measured on 2026-12-27 with `basic` inputs. Three groups of runs, 800 million steps each, 150 players, 5 games of at most 3 minutes, with armoured asteroids and points for pickups:
 
