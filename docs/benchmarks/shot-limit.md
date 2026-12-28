@@ -103,9 +103,9 @@ Seconds until a single asteroid is gone with all its parts, level 1, basic weapo
 | small | 4.7 / 9.8 | 5.3 / 10.6 | 8.0 / 17.2 | 12.1 / 26.7 |
 | large | 18.9 / 29.1 | 22.9 / 36.6 | 28.6 / 45.4 | 42.0 / 67.2 |
 
-Someone who aims notices little. Someone who aims roughly from the same place needs half as long again; flying closer helps, because misses near an asteroid still cost the full time but hits are more likely.
+Someone who aims notices little. Someone who aims roughly from the same place needs half as long again. Flying closer should help, but was not measured.
 
-If this feels too slow, try 25 damage for the basic weapon first: small asteroids then break with 1 hit instead of 2, and large ones with 3 instead of 4. Aiming then lost nothing (+5%, and +16% with stepping aside), armour still never broke in time, and the rough script needed 10.9 seconds for a small one. It was not chosen because spraying then loses much less: 31% instead of 65% in normal games, evolved players 23 to 28%, and nothing at all at level 6.
+If this feels too slow, try 25 damage for the basic weapon first: small asteroids then break with 1 hit instead of 2, and large ones with 3 instead of 4. Aiming then lost nothing (+5%, and +16% with stepping aside), armour still never broke in time, and the rough script needed 10.9 seconds for a small one. It was not chosen because spraying then loses much less: 32% instead of 65% in normal games, evolved players 23 to 28%, and nothing at all at level 6.
 
 ## Other limits for the basic weapon
 
