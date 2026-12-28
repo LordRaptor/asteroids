@@ -14,6 +14,8 @@ Aim: only 4 shots of the basic weapon can fly at once. A miss blocks the next sh
 
 Your ship slows down by itself while you don't thrust, and comes to rest after a few seconds.
 
+*Play survival* in the start menu is another game: there are no levels and only one ship, and new asteroids keep coming. Destroy them, or the field fills up. Every second gives points, much more than most hits.
+
 Some asteroids leave a weapon or a shield behind. Fly over it to take it. That also gives points.
 
 To choose the size of the window, add it: `bin/asteroids 1024x768`.
@@ -45,7 +47,7 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
-                       [--rising-levels on|off] [--inputs basic|danger] [--hit-rate-power X]
+                       [--rising-levels on|off] [--inputs basic|danger] [--hit-rate-power X] [--mode levels|survival]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -57,15 +59,17 @@ asteroids --evaluate NAME [--runs-dir PATH]
 | test score | The points of the generation's best player in 10 games that are always the same and start at level 1. Compare players by this one. |
 | start level, score from there | Only with `--rising-levels on`: the highest level at which training games of the generation started, and the average points of its best player in 10 more games from that level. Every generation gets other games, so this value goes up and down with luck. |
 
-`--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
+`--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs with the same mode can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
 
 `--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
-`--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. The usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. The limit of 20 seconds without a hit always stays. A run keeps all these settings.
+With `--mode survival`, all games of a new run are survival games. An asteroid enters every few seconds and armoured ones now and then, until the ship is lost. There is no pause and no limit without a hit: the field itself ends the game of a player who only dodges. Every second gives points, so scores mostly say how long a player lived, and hits are a bonus. `--rising-levels on` can't be used with it. Scores of the two modes can't be compared. The usual value is `levels`. [survival.md](docs/benchmarks/survival.md) explains the rules.
+
+`--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. With levels, the usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. Games with levels also end after 20 seconds without a hit. Survival games usually have a limit of 15 minutes, which is only there to stop a player that never loses its ship. A run keeps all these settings.
 
 With `--rising-levels on`, a new run also trains at later levels. At first all training games start at level 1. After each generation, its best player plays 10 more games from the highest start level, which count for nothing else. If it masters at least 5 of them, the highest start level rises by one. It masters a game if it clears the first level of the game or survives until the time limit; a game that ends after 20 seconds without a hit does not count. The training games of each player are then spread from level 1 up to the highest start level, so it needs at least 2 `--games`. Fitness usually changes when the level rises, because the games are different. The test score, the best player so far and `--evaluate` still use games from level 1, so they say little about later levels. The usual value is `off`.
 
-`--hit-rate-power` rewards aiming, in training only. The fitness of a new run is then the points, multiplied by the hit rate to this power, plus the seconds survived. `0` is off and the usual value, `1` counts the hit rate in proportion and is a good start, `2` squares it, and `3` is the highest. 10 misses are added for each game, so that a few lucky shots are no high hit rate. Test scores, the best player so far and `--evaluate` stay plain points. The window calls this fitness *Fitness × hits*. [hit-rate-reward.md](docs/benchmarks/hit-rate-reward.md) compares the values.
+`--hit-rate-power` rewards aiming, in training only. The fitness of a new run is then the points, multiplied by the hit rate to this power, plus the seconds survived. `0` is off and the usual value, `1` counts the hit rate in proportion and is a good start, `2` squares it, and `3` is the highest. 10 misses are added for each game, so that a few lucky shots are no high hit rate. Test scores, the best player so far and `--evaluate` stay plain points. In survival games it multiplies the points for time too. The window calls this fitness *Fitness × hits*. [hit-rate-reward.md](docs/benchmarks/hit-rate-reward.md) compares the values.
 
 `--inputs` says what the networks of a new run sense. A run keeps its inputs, because its networks would not understand others:
 
@@ -86,6 +90,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with an existing name | *Continue training* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
 | `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power` | *New training*, *Advanced* |
+| `--mode` | *New training*, *Game* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |
 | `--generations`, `--minutes` | *Options*, *Pause by itself* |
 | `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |

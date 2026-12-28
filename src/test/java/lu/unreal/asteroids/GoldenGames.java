@@ -40,6 +40,7 @@ final class GoldenGames {
     private static final int ARMOURED_SEEDS = 10;
     private static final int SLOWDOWN_SEEDS = 10;
     private static final int SHOT_LIMIT_SEEDS = 10;
+    private static final int SURVIVAL_SEEDS = 5;
     private static final int CROWDED_LEVEL = 9;
     private static final int PLENTY_OF_SHIPS = 1_000_000;
     private static final int MAX_STEPS = 7_200;
@@ -95,6 +96,16 @@ final class GoldenGames {
                     new World(seed, PLENTY_OF_SHIPS, shotLimit)));
             games.add(play(seed, "random-shot-limit", new RandomPlayer(seed),
                     new World(seed, PLENTY_OF_SHIPS, shotLimit), InputSet.DANGER));
+        }
+        for (int seed = 1; seed <= SURVIVAL_SEEDS; seed++) {
+            games.add(play(seed, "random-survival", new RandomPlayer(seed), World.survival(seed, armoured),
+                    InputSet.DANGER));
+            World shielded = World.survival(seed, armoured);
+            Player spinner = new SpinAndFirePlayer();
+            games.add(play(seed, "spin-survival-shielded", world -> {
+                Worlds.raiseShield(world); // So that the game becomes crowded.
+                return spinner.decide(world);
+            }, shielded));
         }
         return games;
     }

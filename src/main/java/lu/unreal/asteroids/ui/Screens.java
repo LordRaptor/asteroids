@@ -10,6 +10,7 @@ import lu.unreal.asteroids.ui.training.NewTrainingPanel;
 import lu.unreal.asteroids.ui.training.RunListPanel;
 import lu.unreal.asteroids.ui.training.Session;
 import lu.unreal.asteroids.ui.training.TrainingScreen;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 
 /** Shows one screen of the game at a time, first the start menu. It needs no window, so that tests can use it. */
@@ -46,10 +47,14 @@ public final class Screens extends JPanel {
 
     /** Goes to the start menu. */
     public void showMenu() {
-        showScreen(new MenuPanel(() -> showScreen(new PlayPanel(this::showMenu, Rules.standard())),
+        showScreen(new MenuPanel(() -> play(GameMode.LEVELS), () -> play(GameMode.SURVIVAL),
                 () -> showScreen(new NewTrainingPanel(session, run -> showTraining(run, true), this::showMenu)),
                 () -> showScreen(new RunListPanel(session, run -> showTraining(run, false), this::showMenu)),
                 leave));
+    }
+
+    private void play(GameMode mode) {
+        showScreen(new PlayPanel(this::showMenu, Rules.standard(), mode));
     }
 
     private void showTraining(TrainingRun run, boolean start) {

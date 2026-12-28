@@ -25,7 +25,8 @@ public record Evaluation(List<Comparison> comparisons) {
 
     /**
      * Longer games give more points, so runs with games of different lengths can only be compared after the same
-     * time. All earlier evaluations had this one, so it must never change.
+     * time. All earlier evaluations had this one, so it must never change. Players of games with levels can't be
+     * compared with those of survival games at all.
      */
     public static final int COMMON_MINUTES = 3;
 
@@ -45,7 +46,7 @@ public record Evaluation(List<Comparison> comparisons) {
                     : OptionalDouble.of(player.score / spinAndFire.score);
         }
 
-        /** Whether other runs can be compared with this, whatever the length of their games is. */
+        /** Whether other runs of the same mode can be compared with this, whatever the length of their games is. */
         public boolean isCommon() {
             return minutes == COMMON_MINUTES;
         }
@@ -55,9 +56,10 @@ public record Evaluation(List<Comparison> comparisons) {
      * How one player did.
      *
      * @param score the average points of a game
+     * @param seconds the average time that a game lasted
      * @param hitRate the share of all shots that hit, from 0 to 1
      */
-    public record Result(double score, double hitRate) {
+    public record Result(double score, double seconds, double hitRate) {
     }
 
     /**
@@ -83,14 +85,16 @@ public record Evaluation(List<Comparison> comparisons) {
     private static List<Result> play(Player player, RunSettings settings, int[] minutes, int gamesBefore,
                                      IntConsumer progress, BooleanSupplier cancelled) {
         double[] score = new double[minutes.length];
+        double[] seconds = new double[minutes.length];
         long[] fired = new long[minutes.length];
         long[] hit = new long[minutes.length];
         for (int number = 0; number < Seeds.EVALUATION_GAMES; number++) {
-            TrainingGame game = new TrainingGame(Seeds.evaluation(number), settings.rules(), player,
+            TrainingGame game = new TrainingGame(Seeds.evaluation(number), settings, player,
                     TrainingGame.steps(minutes[minutes.length - 1]));
             for (int i = 0; i < minutes.length; i++) {
                 GameResult result = game.playUntil(TrainingGame.steps(minutes[i]), cancelled);
                 score[i] += result.score();
+                seconds[i] += result.seconds();
                 fired[i] += result.shotsFired();
                 hit[i] += result.shotsHit();
             }
@@ -98,7 +102,8 @@ public record Evaluation(List<Comparison> comparisons) {
         }
         List<Result> results = new ArrayList<>();
         for (int i = 0; i < minutes.length; i++) {
-            results.add(new Result(score[i] / Seeds.EVALUATION_GAMES, fired[i] == 0 ? 0 : (double) hit[i] / fired[i]));
+            results.add(new Result(score[i] / Seeds.EVALUATION_GAMES, seconds[i] / Seeds.EVALUATION_GAMES,
+                    fired[i] == 0 ? 0 : (double) hit[i] / fired[i]));
         }
         return results;
     }

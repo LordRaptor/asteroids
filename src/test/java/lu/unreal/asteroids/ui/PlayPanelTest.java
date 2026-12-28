@@ -19,6 +19,7 @@ import java.util.Arrays;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Turn;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -33,7 +34,7 @@ class PlayPanelTest {
     @Test
     void pausedGameStandsStillAndDoesNotCatchUp() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES, GameMode.LEVELS);
             tick(panel, 10);
             long steps = panel.world().steps();
             assertTrue(steps > 0);
@@ -52,9 +53,25 @@ class PlayPanelTest {
     }
 
     @Test
+    void survivalIsPlayedAgainAfterSurvival() throws Exception {
+        onSwingThread(() -> {
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES, GameMode.SURVIVAL);
+            World first = panel.world();
+            assertEquals(GameMode.SURVIVAL, first.mode());
+            for (int i = 0; i < 1_000_000 && panel.running(); i++) {
+                tick(panel, 1);
+            }
+            assertTrue(first.gameOver());
+            choose(panel, "Play again");
+            assertNotSame(first, panel.world());
+            assertEquals(GameMode.SURVIVAL, panel.world().mode());
+        });
+    }
+
+    @Test
     void lostFocusPausesAndReleasesTheKeys() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES, GameMode.LEVELS);
             panel.pressed(KeyEvent.VK_LEFT);
             tick(panel, 5);
             assertEquals(Turn.LEFT, panel.world().lastControls().turn());
@@ -70,7 +87,7 @@ class PlayPanelTest {
     void gameOverOffersAnotherGameAndTheMenu() throws Exception {
         onSwingThread(() -> {
             int[] menus = new int[1];
-            PlayPanel panel = new PlayPanel(() -> menus[0]++, Worlds.RULES);
+            PlayPanel panel = new PlayPanel(() -> menus[0]++, Worlds.RULES, GameMode.LEVELS);
             World first = panel.world();
             for (int i = 0; i < 1_000_000 && panel.running(); i++) {
                 tick(panel, 1);
@@ -90,7 +107,7 @@ class PlayPanelTest {
     @Test
     void escapeAlsoContinues() throws Exception {
         onSwingThread(() -> {
-            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES, GameMode.LEVELS);
             panel.pressed(KeyEvent.VK_ESCAPE);
             panel.released(KeyEvent.VK_ESCAPE);
             assertFalse(panel.running());
@@ -134,7 +151,7 @@ class PlayPanelTest {
             JFrame window = new JFrame();
             window.setAutoRequestFocus(false);
             window.setExtendedState(Frame.ICONIFIED);
-            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES);
+            PlayPanel panel = new PlayPanel(() -> { }, Worlds.RULES, GameMode.LEVELS);
             window.add(panel);
             int before = window.getWindowFocusListeners().length;
             window.addNotify();
@@ -156,7 +173,7 @@ class PlayPanelTest {
     private static PlayPanel shownPanel() throws Exception {
         PlayPanel[] panel = new PlayPanel[1];
         onSwingThread(() -> {
-            panel[0] = new PlayPanel(() -> { }, Worlds.RULES);
+            panel[0] = new PlayPanel(() -> { }, Worlds.RULES, GameMode.LEVELS);
             panel[0].addNotify();
         });
         return panel[0];

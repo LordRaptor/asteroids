@@ -8,8 +8,9 @@ import java.util.List;
  * {@code docs/benchmarks/hit-rate-reward.md}.
  *
  * <p>The fitness is the average points of a player's games, multiplied by its hit rate to the {@link #power}, plus the
- * average seconds survived. The seconds are not multiplied, so that players without any hit still differ. The hit rate
- * is that of all its games together, because a single game can have few shots and much luck.
+ * average seconds survived. In survival games, the points include those for time. The seconds are not multiplied, so
+ * that players without any hit still differ. The hit rate is that of all its games together, because a single game can
+ * have few shots and much luck.
  *
  * <p>The hit rate is the share of single shots that hit an asteroid. Every shot of a volley counts on its own, and
  * disappears when it hits, so no weapon can have more hits than shots. Shots that are still flying at the end of a

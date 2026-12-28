@@ -21,6 +21,7 @@ import java.util.function.LongSupplier;
 import lu.unreal.asteroids.Asteroids;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -211,6 +212,23 @@ class TrainCommandTest {
         assertUsage("--evaluate", "x", "--seed", "1");
         assertUsage("--seed", "1");
         assertUsage("x", "--train");
+    }
+
+    @Test
+    void aNewRunCanBeAboutSurvival() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--mode", "survival"),
+                err);
+        assertTrue(out.contains("mode survival,"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(GameMode.SURVIVAL, run.settings().mode());
+            assertEquals(RunSettings.defaultGameMinutes(GameMode.SURVIVAL), run.settings().gameMinutes());
+        }
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertEquals(2, train("run", "--generations", "1", "--mode", "levels"));
+        assertTrue(err.contains("mode survival,"), err);
+        assertUsage("--train", "x", "--mode", "endless");
+        assertUsage("--train", "x", "--mode", "survival", "--rising-levels", "on");
+        assertEquals(1, RunFolder.list(root).size());
     }
 
     @Test

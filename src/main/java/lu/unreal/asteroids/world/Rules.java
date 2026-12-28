@@ -14,6 +14,7 @@ public final class Rules {
     private static final String FILE = "/balance.json";
     private static final String ARMOURED = "asteroids.armoured";
     private static final String ARMOURED_LEVELS = "levels.armouredAsteroids";
+    private static final String SURVIVAL = "survival";
     // Nothing may cross half of the playfield in one step, or finding hits and the shortest way across an edge fails.
     private static final double MAX_SPEED = 10_000;
     private static final double MAX_ASTEROID_SPEED = 1000;
@@ -44,6 +45,7 @@ public final class Rules {
     final double safeDistance;
     /** The asteroids that make it dangerous to stay in one place, or {@code null} if the game has none. */
     final ArmouredRules armoured;
+    final SurvivalRules survival;
 
     private final int weaponPickupPoints;
     private final int shieldPickupPoints;
@@ -85,6 +87,18 @@ public final class Rules {
      */
     record ArmouredRules(AsteroidRules asteroid, int firstLevel, int perLevel, double speed, long firstStep,
                          long stepsBetween, double safeDistance) {
+    }
+
+    /**
+     * The values of survival games. Armoured asteroids enter them at the same times as a level, but without end.
+     *
+     * @param atStart how many asteroids there are at the start
+     * @param stepsBetween the steps from one new asteroid to the next
+     * @param speed the highest speed of new asteroids along each axis
+     * @param safeDistance how far from the ship they enter at least
+     * @param pointsPerSecond the points for staying alive
+     */
+    record SurvivalRules(int atStart, long stepsBetween, double speed, double safeDistance, int pointsPerSecond) {
     }
 
     /** Loads the shipped rules when they are first needed. */
@@ -144,6 +158,13 @@ public final class Rules {
         safeDistance = reader.decimal("levels.safeDistance", 0, 500);
         // Trainings from before there were armoured asteroids have rules without them, and go on without them.
         armoured = reader.hasAny(ARMOURED) || reader.hasAny(ARMOURED_LEVELS) ? armoured(reader) : null;
+        survival = new SurvivalRules(reader.whole(SURVIVAL + ".asteroidsAtStart", 0, 1000),
+                Math.round(reader.decimal(SURVIVAL + ".secondsBetweenAsteroids", World.STEP_SECONDS, MAX_SECONDS)
+                        / World.STEP_SECONDS),
+                reader.decimal(SURVIVAL + ".speed", 0, MAX_ASTEROID_SPEED),
+                // Much more would leave no place on the edges.
+                reader.decimal(SURVIVAL + ".safeDistance", 0, 500),
+                reader.whole(SURVIVAL + ".pointsPerSecond", 0, MAX_AMOUNT));
         json = reader.finish();
     }
 

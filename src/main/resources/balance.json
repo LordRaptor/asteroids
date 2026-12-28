@@ -84,5 +84,12 @@
     "speedGrowthPerLevel": 0.1,
     "maxSpeedFactor": 2.0,
     "safeDistance": 200
+  },
+  "survival": {
+    "asteroidsAtStart": 4,
+    "secondsBetweenAsteroids": 2.5,
+    "speed": 55,
+    "safeDistance": 250,
+    "pointsPerSecond": 300
   }
 }

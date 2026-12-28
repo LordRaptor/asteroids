@@ -265,7 +265,8 @@ final class OptionsPanel extends JPanel implements Scrollable {
         for (Evaluation.Comparison games : evaluation.comparisons()) {
             text.append("\n\nGames of at most ").append(games.minutes())
                     .append(games.minutes() == 1 ? " minute" : " minutes")
-                    .append(games.isCommon() ? ", to compare players of all runs:" : ", as in this run:")
+                    .append(games.isCommon() ? ", to compare players of all runs with the same mode:"
+                            : ", as in this run:")
                     .append("\nPlayer: ").append(describe(games.player()))
                     .append("\nScript: ").append(describe(games.spinAndFire())).append("\n")
                     .append(games.ratio().isEmpty() ? "The script has no points, so there is no factor."
@@ -276,8 +277,8 @@ final class OptionsPanel extends JPanel implements Scrollable {
     }
 
     private static String describe(Evaluation.Result result) {
-        return String.format(Locale.ENGLISH, "%,.0f points on average, %.0f%% of its shots hit", result.score(),
-                100 * result.hitRate());
+        return String.format(Locale.ENGLISH, "%,.0f points and %.0f seconds on average, %.0f%% of its shots hit",
+                result.score(), result.seconds(),                100 * result.hitRate());
     }
 
     private void updateTest() {
@@ -331,6 +332,7 @@ final class OptionsPanel extends JPanel implements Scrollable {
         HitRateReward reward = settings.evolution().hitRateReward();
         text.append("\nReward for aiming: ")
                 .append(reward.isOn() ? "hit rate to the power of " + reward.power() : "off");
+        text.append("\nMode: ").append(settings.mode().label());
         boolean rising = settings.risingStartLevels();
         if (rising) {
             text.append("\nStart levels: rising, now from 1 to ").append(training.highestStartLevel());

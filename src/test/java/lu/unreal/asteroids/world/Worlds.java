@@ -90,6 +90,13 @@ public final class Worlds {
                 "speedGrowthPerLevel": 0.1,
                 "maxSpeedFactor": 2.0,
                 "safeDistance": 200
+              },
+              "survival": {
+                "asteroidsAtStart": 5,
+                "secondsBetweenAsteroids": 1.5,
+                "speed": 60,
+                "safeDistance": 220,
+                "pointsPerSecond": 90
               }
             }
             """);

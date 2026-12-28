@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
@@ -37,8 +38,8 @@ class RunFolderTest {
                     new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789, new HitRateReward(1.5, 4)),
                     Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
-    private static final RunSettings RISING = new RunSettings("run", Long.MIN_VALUE + 1, 4, 3, 10, true, 7,
-            Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3, new HitRateReward(2, 7)),
+    private static final RunSettings RISING = new RunSettings("run", Long.MIN_VALUE + 1, 4, 3, 10, GameMode.LEVELS,
+            true, 7, Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3, new HitRateReward(2, 7)),
             Instant.EPOCH);
 
     @TempDir
@@ -80,12 +81,12 @@ class RunFolderTest {
         Path folder = createWith(3);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        assertTrue(good.startsWith("{\"format\":7,"), good);
-        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 6, "an older version", 8,
+        assertTrue(good.startsWith("{\"format\":8,"), good);
+        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 7, "an older version", 9,
                 "a newer version"));
         for (Map.Entry<Integer, String> version : versions.entrySet()) {
-            // Such as the formats before 7, which had fewer values.
-            Files.writeString(file, good.replace("\"format\":7", "\"format\":" + version.getKey())
+            // Such as the first formats, which had fewer values.
+            Files.writeString(file, good.replace("\"format\":8", "\"format\":" + version.getKey())
                     .replace(",\"hitRatePower\":1.5,\"extraMisses\":4", ""));
             Map<String, String> before = contents(folder);
             String message = assertThrows(RunVersionException.class, () -> RunFolder.open(folder)).getMessage();
@@ -120,7 +121,7 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(file.getParent())) {
             assertEquals(RISING, run.settings());
         }
-        assertRefused(file, good.replace("\"format\":7", "\"format\":7.9"), "format must be a whole number");
+        assertRefused(file, good.replace("\"format\":8", "\"format\":8.9"), "format must be a whole number");
         String evolution = "\"evolution\":{\"inputs\":\"DANGER\",\"startingConnections\":6,\"addNode\":0.1,"
                 + "\"addConnection\":0.2,\"weightNudge\":0.3,\"hitRatePower\":2.0,\"extraMisses\":7}";
         assertTrue(good.contains(evolution), good);
@@ -152,6 +153,10 @@ class RunFolderTest {
         Files.writeString(file, good.replace(inputs, "\"inputs\":\"RADAR\","));
         String unknown = assertThrows(RunVersionException.class, () -> RunFolder.open(file.getParent())).getMessage();
         assertTrue(unknown.contains("doesn't know the inputs \"RADAR\""), unknown);
+        assertRefused(file, good.replace("\"mode\":\"LEVELS\",", ""),
+                "mode must be one of [LEVELS, SURVIVAL]: it is missing");
+        assertRefused(file, good.replace("\"mode\":\"LEVELS\"", "\"mode\":\"SURVIVAL\""),
+                "Survival games have no levels");
         String rising = "\"risingStartLevels\":true,";
         assertRefused(file, good.replace(rising, ""), "risingStartLevels must be true or false: it is missing");
         for (String wrong : List.of("\"true\"", "1", "null")) {
