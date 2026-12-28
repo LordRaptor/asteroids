@@ -427,7 +427,7 @@ class TrainingRunTest {
         try (RunFolder run = RunFolder.open(root.resolve(name))) {
             settings = run.settings();
             RunSettings used = settings;
-            trainer = run.trainerJson().map(Trainer::fromJson).orElseGet(() -> NeatDefaults.newTrainer(used));
+            trainer = run.trainer().orElseGet(() -> NeatDefaults.newTrainer(used));
             levels = run.startLevels();
         }
         GenerationRecord record;
@@ -484,7 +484,7 @@ class TrainingRunTest {
         }
         assertEquals(winner, trainer.evolveTogether((_, _) -> scores).best(), "Omnius sees the same best player");
         try (RunFolder run = RunFolder.open(root.resolve(name))) {
-            assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+            assertEquals(trainer.toJson(), run.trainer().orElseThrow().toJson());
         }
         return !Arrays.equals(fitness, scores);
     }
