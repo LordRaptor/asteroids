@@ -24,9 +24,9 @@
       "ammo": 100
     },
     "spread": {
-      "cooldownSeconds": 0.75,
-      "damage": 10,
-      "shotSeconds": 0.75,
+      "cooldownSeconds": 0.6,
+      "damage": 25,
+      "shotSeconds": 1.5,
       "shotSpeed": 300,
       "maxShotsInFlight": 10,
       "ammo": 100

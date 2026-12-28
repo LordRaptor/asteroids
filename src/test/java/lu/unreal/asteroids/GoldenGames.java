@@ -31,12 +31,15 @@ final class GoldenGames {
     private static final String ARMOURED_RULES_FILE = "/golden/rules-armoured.json";
     /** The same as the last, but the ship slows down by itself. In the others it doesn't, as when they were recorded. */
     private static final String SLOWDOWN_RULES_FILE = "/golden/rules-slowdown.json";
+    /** The same as the last, but with limits for the shots in flight, and more weapons to find. */
+    private static final String SHOT_LIMIT_RULES_FILE = "/golden/rules-shot-limit.json";
     private static final int EXTRA_SHIPS = 3;
     private static final int SEEDS = 20;
     /** Games with the asteroids of a late level, because the others hardly get beyond level 1. */
     private static final int CROWDED_SEEDS = 5;
     private static final int ARMOURED_SEEDS = 10;
     private static final int SLOWDOWN_SEEDS = 10;
+    private static final int SHOT_LIMIT_SEEDS = 10;
     private static final int CROWDED_LEVEL = 9;
     private static final int PLENTY_OF_SHIPS = 1_000_000;
     private static final int MAX_STEPS = 7_200;
@@ -85,6 +88,13 @@ final class GoldenGames {
         for (int seed = 1; seed <= SLOWDOWN_SEEDS; seed++) {
             games.add(play(seed, "random-slowdown", new RandomPlayer(seed),
                     new World(seed, PLENTY_OF_SHIPS, slowdown), InputSet.DANGER));
+        }
+        Rules shotLimit = Rules.fromJson(read(SHOT_LIMIT_RULES_FILE));
+        for (int seed = 1; seed <= SHOT_LIMIT_SEEDS; seed++) {
+            games.add(play(seed, "spin-shot-limit", new SpinAndFirePlayer(),
+                    new World(seed, PLENTY_OF_SHIPS, shotLimit)));
+            games.add(play(seed, "random-shot-limit", new RandomPlayer(seed),
+                    new World(seed, PLENTY_OF_SHIPS, shotLimit), InputSet.DANGER));
         }
         return games;
     }

@@ -77,6 +77,8 @@ class RulesTest {
                 "levels.largeAsteroids.inFirstLevel = 0");
         assertRejected("weapons.spread.ammo must be a multiple of 5, the shots of a volley: 99",
                 "weapons.spread.ammo = 99");
+        assertRejected("weapons.spread.maxShotsInFlight must be 0 for no limit, or at least 5, the shots of a volley: 4",
+                "weapons.spread.maxShotsInFlight = 4");
         assertRejected("drops.shieldChance must not exceed 1 together with drops.weaponChance",
                 "drops.weaponChance = 0.6", "drops.shieldChance = 0.5");
         assertRejected("drops.weaponShares.double must be above 0", "drops.weaponShares.double = 0",
