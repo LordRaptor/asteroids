@@ -53,8 +53,8 @@ public final class TrainCommand {
             most 15 minutes unless --game-minutes says something else, and can't have --rising-levels.
             --from starts with changed copies of a player of another run instead of random networks: its best one, or the
             best of the generation that --from-generation says. RUN is the name of the run or the path of its folder. It
-            can be from an older version of the game that can't continue it, and never changes. The inputs are those of
-            the player unless --inputs says something else.
+            can be from an older version of the game that can't continue it, since version 1.13, and never changes. The
+            inputs are those of the player unless --inputs says something else.
             These can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
@@ -233,6 +233,7 @@ public final class TrainCommand {
             return Optional.empty();
         }
         SavedPlayers players = players(root, from);
+        players.warning().ifPresent(warning -> err.println("Warning: " + warning));
         int chosen = generation.orElseGet(
                 () -> GenerationRecord.champion(players.generations()).orElseThrow().generation());
         return Optional.of(players.origin(chosen).orElseThrow(() -> new IOException("the history of " + players.run()
@@ -252,8 +253,13 @@ public final class TrainCommand {
         }
         String run = saved.origin().get().run();
         try {
-            return run.equals(from) || run.equals(players(root, from).run());
-        } catch (IOException e) {
+            Path folder = Path.of(from).getFileName();
+            if (run.equals(from) || folder != null
+                    && List.of(run, RunFolder.folderName(run)).contains(folder.toString())) {
+                return true;
+            }
+            return run.equals(players(root, from).run()); // The folder can have another name than the run.
+        } catch (IOException | InvalidPathException e) {
             return false;
         }
     }

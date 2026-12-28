@@ -132,6 +132,7 @@ class RunFolderTest {
             Files.writeString(file, good.replace(change.getKey(), change.getValue()));
             String message = assertThrows(IOException.class, () -> RunFolder.players(folder)).getMessage();
             assertTrue(message.contains(folder.getFileName().toString()), message);
+            assertFalse(message.contains("null"), message);
         }
         Files.writeString(file, good);
         Path history = folder.resolve("history.jsonl");
@@ -139,6 +140,7 @@ class RunFolderTest {
         Files.writeString(history, "{\n" + lines.getLast() + "\n" + lines.getFirst().substring(0, 500));
         assertEquals(List.of(400), RunFolder.players(folder).generations().stream().map(GenerationRecord::generation)
                 .toList());
+        assertTrue(RunFolder.players(folder).warning().orElseThrow().contains("line 1"));
         Files.writeString(history, "{\n");
         assertTrue(assertThrows(IOException.class, () -> RunFolder.players(folder)).getMessage().contains("line 1"));
         Files.delete(history);
@@ -154,6 +156,7 @@ class RunFolderTest {
             run.save(new GenerationRecord(0, player.player(), 1, 2, 3, 4), trainer.toJson(), StartLevels.FIRST);
             assertEquals(Optional.of(new Origin("first try", 0, InputSet.BASIC, player.player())),
                     RunFolder.players(run.folder()).origin(0));
+            assertEquals(Optional.empty(), RunFolder.players(run.folder()).warning());
         }
     }
 

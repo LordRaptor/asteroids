@@ -6,7 +6,15 @@ import java.io.IOException;
 public final class RunVersionException extends IOException {
     private static final long serialVersionUID = 1;
 
-    RunVersionException(String message, Throwable cause) {
+    private final boolean playersReadable;
+
+    RunVersionException(String message, boolean playersReadable, Throwable cause) {
         super(message, cause);
+        this.playersReadable = playersReadable;
+    }
+
+    /** Whether {@link RunFolder#players} understands this version, although the run can't be opened. */
+    public boolean playersReadable() {
+        return playersReadable;
     }
 }

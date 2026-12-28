@@ -46,7 +46,7 @@ Choose *New training* in the start menu. While it runs, the window shows the bes
 
 A new training can start from a player of another one instead of random networks. Select a generation in the *History* of a training and press *Start new training from generation…*. This closes the open training, which you can continue later. The form for the new training then shows where it starts from, and *Remove* goes back to random networks. All settings can be others than before, and the rules are those of today.
 
-Trainings of older versions can't be opened any more, but their players can still be used: choose *Continue training*, select the training and press *Players…*. It is only read and never changes.
+Trainings of some older versions can't be opened any more, but their players can still be used if the version was 1.13 or later: choose *Continue training*, select the training and press *Players…*. It is only read and never changes.
 
 The first generation has one exact copy of the player. The others are copies with the random changes that children always get, so many of them can still do what it can, but usually not as well. The new training keeps the player, so you can delete the other one.
 
@@ -79,7 +79,7 @@ asteroids --evaluate NAME [--runs-dir PATH]
 
 With `--mode survival`, all games of a new run are survival games. An asteroid enters every few seconds and armoured ones now and then, until the ship is lost. There is no pause and no limit without a hit: the field itself ends the game of a player who only dodges. Every second gives points, so scores mostly say how long a player lived, and hits are a bonus. `--rising-levels on` can't be used with it. Scores of the two modes can't be compared. The usual value is `levels`. [survival.md](docs/benchmarks/survival.md) explains the rules.
 
-`--from` starts a new run from [a player](#start-from-a-player) of another one. It takes the name of a run in the same folder, or the path of the folder of any run, also of one from an older version. `--from-generation` chooses the player; without it, it is the one with the highest test score. `--start-connections` can't be used with it, because the first networks have the connections of the player.
+`--from` starts a new run from [a player](#start-from-a-player) of another one. It takes the name of a run in the same folder, or the path of the folder of any run, also of one from an older version since 1.13. `--from-generation` chooses the player; without it, it is the one with the highest test score. `--start-connections` can't be used with it, because the first networks have the connections of the player.
 
 `--game-minutes` is the longest time of a game in training, tests and replays, from 1 to 60. With levels, the usual 3 minutes end many games of good players, and longer games then give more points. Each generation also takes longer. Games with levels also end after 20 seconds without a hit. Survival games usually have a limit of 15 minutes, which is only there to stop a player that never loses its ship. A run keeps all these settings.
 
@@ -103,7 +103,7 @@ Every player plays only a few training games, and usually new ones in every gene
 
 Versions with a limit for shots in flight can't continue runs from before it. The input *weapon ready* tells only whether the cooldown is over, not whether the limit allows a shot.
 
-A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it. The same is true if a version stores runs in another format. A new run can still [start from their players](#start-from-a-player).
+A run keeps the balance values from `balance.json` that it was started with, also when the file changes. So points of runs with different values, for example with and without armoured asteroids, can't be compared. A run whose balance values another version of the game can't read, because some are missing or new, can only be continued with the version that started it. The same is true if a version stores runs in another format. A new run can still [start from their players](#start-from-a-player), if the version was 1.13 or later and not newer than yours.
 
 | Command line | In the window |
 |---|---|

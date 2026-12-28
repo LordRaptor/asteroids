@@ -51,8 +51,8 @@ public final class RunListPanel extends Form {
         this.session = session;
         this.opened = opened;
         this.showPlayers = showPlayers;
-        players.setToolTipText("Start a new training from a player of this one, also if another version of the game made"
-                + " it");
+        players.setToolTipText("Start a new training from a player of this one, also if an older version of the game"
+                + " made it, since 1.13");
         fill(Look.scrollable(table), List.of(open, players, folder, backButton()));
         table.getColumnModel().getColumn(0).setPreferredWidth(400);
         table.getColumnModel().getColumn(1).setPreferredWidth(110);

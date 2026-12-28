@@ -10,8 +10,10 @@ import lu.unreal.asteroids.player.InputSet;
  * @param run the name of the run
  * @param inputs what they sense
  * @param generations in the order of their numbers, at least one; if the history was damaged, some can be missing
+ * @param warning says that players are missing, and why
  */
-public record SavedPlayers(String run, InputSet inputs, List<GenerationRecord> generations) {
+public record SavedPlayers(String run, InputSet inputs, List<GenerationRecord> generations,
+                           Optional<String> warning) {
     /** @throws IllegalArgumentException if this version of the game can't use the players */
     public SavedPlayers {
         generations = List.copyOf(generations);

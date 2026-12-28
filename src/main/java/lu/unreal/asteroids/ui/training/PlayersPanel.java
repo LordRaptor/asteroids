@@ -30,8 +30,9 @@ public final class PlayersPanel extends Form {
         history.select(best);
         name(start, best);
         fill(history, List.of(start, backButton()));
-        say("Choose the player that a new training starts from. The star marks the best one. This training stays as it"
-                + " is.\nInputs: " + players.inputs().label() + ", " + players.inputs().description(), false);
+        say(players.warning().map(warning -> warning + "\n").orElse("") + "Choose the player that a new training starts from. The star marks the best one. This training stays as it"
+                + " is.\nInputs: " + players.inputs().label() + ", " + players.inputs().description(),
+                players.warning().isPresent());
     }
 
     private static void name(JButton start, int generation) {

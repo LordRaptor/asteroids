@@ -110,7 +110,7 @@ class RunListPanelTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {5, 99}) // Older and newer.
+    @ValueSource(ints = {5, 9, 99}) // Too old, older and newer.
     void runsOfAnotherVersionAreNotCalledDamaged(int format) throws Exception {
         TrainingRun run = create("run");
         run.close();
@@ -121,6 +121,8 @@ class RunListPanelTest {
         open();
         awaitMessage("Another version");
         awaitMessage("not damaged");
+        onSwingThread(() -> assertEquals(format == 9,
+                find(panel, JTextArea.class, "message").getText().contains("Players\u2026")));
         assertFalse(opened.isDone());
     }
 

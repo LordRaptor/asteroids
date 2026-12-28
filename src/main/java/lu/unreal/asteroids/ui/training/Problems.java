@@ -15,9 +15,9 @@ final class Problems {
     static String opening(String name, Throwable failure) {
         String start = "\u201c" + name + "\u201d can't be opened. ";
         return switch (failure) {
-            case RunVersionException _ -> start + "Another version of the game made it. Its files are not damaged:"
-                    + " open it with that version. With \u201cPlayers\u2026\u201d you can start a new training from one of its"
-                    + " players here.\n" + details(failure);
+            case RunVersionException e -> start + "Another version of the game made it. Its files are not damaged:"
+                    + " open it with that version." + (e.playersReadable() ? " With \u201cPlayers\u2026\u201d you can start a"
+                    + " new training from one of its players here." : "") + "\n" + details(failure);
             case RunLockedException _ -> start + "It is already open in another window or program. Close it there,"
                     + " then try again.";
             case NoSuchFileException _ -> start + "Some of its files are missing. If you moved or deleted them, put"

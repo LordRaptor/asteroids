@@ -132,6 +132,33 @@ class TrainCommandTest {
     }
 
     @Test
+    void theSameCommandContinuesWithoutTheOrigin() throws IOException {
+        Path source = Files.move(OldRuns.copy(OldRuns.FORMAT_7, root), root.resolve("limit-602"));
+        String[] best = {"--population", "10", "--games", "1", "--generations", "1", "--game-minutes", "1", "--from",
+                source.toString()};
+        String[] chosen = with(best, "--from-generation", "95");
+        assertEquals(0, train("run", best), err);
+        for (String file : new String[] {"run.json", "history.jsonl"}) {
+            Files.delete(source.resolve(file));
+        }
+        Files.delete(source);
+        assertEquals(0, train("run", best), err);
+        assertEquals(0, train("run", chosen), err);
+        assertTrue(out.contains("Continuing after 2 generations"), out);
+        assertEquals(2, train("run", with(best, "--from-generation", "400")));
+        assertEquals(2, train("run", "--from", root.resolve("limit-603").toString()));
+    }
+
+    @Test
+    void missingPlayersOfTheOriginAreMentioned() throws IOException {
+        Path history = OldRuns.copy(OldRuns.FORMAT_7, root).resolve("history.jsonl");
+        Files.writeString(history, Files.readString(history) + "{\n");
+        assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--game-minutes", "1",
+                "--from", "limit-602"), err);
+        assertTrue(err.contains("Some players of this run can't be read") && err.contains("line 4"), err);
+    }
+
+    @Test
     void impossibleOriginsAreRefused() throws IOException {
         OldRuns.copy(OldRuns.FORMAT_8, root);
         assertEquals(1, train("run", "--from", "nobody"));

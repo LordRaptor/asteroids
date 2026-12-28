@@ -72,6 +72,8 @@ public final class RunFolder implements AutoCloseable {
      * format can be opened.
      */
     private static final int FORMAT = 10;
+    /** The oldest format whose players can be read, that of version 1.13. */
+    private static final int OLDEST_WITH_PLAYERS = 6;
     private static final String NEWER = " was written by a newer version of the game";
     private static final int TRIES = 10;
     private static final long FIRST_WAIT = 50;
@@ -319,8 +321,8 @@ public final class RunFolder implements AutoCloseable {
     }
 
     /**
-     * Reads the best players of a run, and nothing else. So this also works for runs of older versions of the game, which
-     * {@link #open} refuses, and while a run is open. It changes nothing.
+     * Reads the best players of a run, and nothing else. So this also works while a run is open, and for runs of older
+     * versions of the game since 1.13, which {@link #open} refuses. It changes nothing.
      *
      * @throws RunVersionException if a newer version of the game made the run
      * @throws IOException if there are no players, or they can't be read; the message says what is wrong
@@ -334,7 +336,7 @@ public final class RunFolder implements AutoCloseable {
             JsonObject json = parse(content);
             int format = wholeNumber(json, "format");
             if (format > FORMAT) {
-                throw new RunVersionException(file + NEWER + ": format " + format, null);
+                throw new RunVersionException(file + NEWER + ": format " + format, false, null);
             }
             if (!(json.get("evolution") instanceof JsonObject evolution)) {
                 throw new IllegalArgumentException("it doesn't say what the players sense");
@@ -343,7 +345,13 @@ public final class RunFolder implements AutoCloseable {
                 throw new IOException(folder + " has no players that can be read: " + (history.lines == 0
                         ? "no generation is finished" : HISTORY + ", " + history.problem()));
             }
-            return new SavedPlayers(json.get("name").getAsString(), readInputs(evolution, file), history.records);
+            if (!(json.get("name") instanceof JsonPrimitive name)) {
+                throw new IllegalArgumentException(SETTINGS + " doesn't say the name of the run");
+            }
+            boolean complete = history.damage == null && history.isComplete(history.records.getLast().generation() + 1);
+            return new SavedPlayers(name.getAsString(), readInputs(evolution, file), history.records,
+                    complete ? Optional.empty() : Optional.of("Some players of this run can't be read, maybe also the best"
+                            + " one. " + HISTORY + " is damaged: " + history.problem()));
         } catch (RuntimeException e) {
             throw new IOException("The players in " + folder + " can't be used: " + e.getMessage(), e);
         }
@@ -405,7 +413,8 @@ public final class RunFolder implements AutoCloseable {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
         throw new RunVersionException(file + (format > FORMAT ? NEWER
-                : " was written by an older version of the game, and this one can't read it") + ": format " + format, null);
+                : " was written by an older version of the game, and this one can't read it") + ": format " + format,
+                format >= OLDEST_WITH_PLAYERS && format < FORMAT, null);
     }
 
     private static GameMode readMode(JsonObject run) {
@@ -455,7 +464,7 @@ public final class RunFolder implements AutoCloseable {
         }
         if (name instanceof JsonPrimitive primitive && primitive.isString()) {
             throw new RunVersionException("This version of the game doesn't know the inputs " + name + " in " + file
-                    + ". Use a version that does", null);
+                    + ". Use a version that does", false, null);
         }
         throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
                 + (name == null ? "it is missing" : name));
@@ -485,13 +494,14 @@ public final class RunFolder implements AutoCloseable {
 
     private static Rules readRules(JsonObject rules, Path file) throws IOException {
         if (rules == null) {
-            throw new RunVersionException(file + " has no rules. It was written by another version of the game", null);
+            throw new RunVersionException(file + " has no rules. It was written by another version of the game", true,
+                    null);
         }
         try {
             return Rules.fromJson(rules.toString());
         } catch (IllegalArgumentException e) {
             throw new RunVersionException("This version of the game can't read the rules in " + file + ". The run was "
-                    + "started with another version of the game and can only be continued there: " + e.getMessage(), e);
+                    + "started with another version of the game and can only be continued there: " + e.getMessage(), true, e);
         }
     }
 

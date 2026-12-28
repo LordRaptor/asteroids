@@ -83,6 +83,11 @@ class ScreensTest {
             Records.paint(screens, 1280, 900);
             Records.paint(screens, 320, 240);
         });
+        assertTrue(text(JTextArea.class, "message").contains("lines are missing"));
+        click("startFrom");
+        click("Back");
+        await(() -> shows(JButton.class, "startFrom"));
+        onSwingThread(() -> find(screens, HistoryPanel.class, null).table().setRowSelectionInterval(0, 0));
         click("startFrom");
         assertTrue(text(JLabel.class, "origin").contains("generation 400 of \u201climit-602\u201d"));
         onSwingThread(() -> {
