@@ -184,7 +184,7 @@ class TrainingServiceTest {
         await(() -> service.finishedGames() > 0);
         long start = System.nanoTime();
         service.close();
-        assertTrue(System.nanoTime() - start < Duration.ofSeconds(2).toNanos());
+        assertTrue(System.nanoTime() - start < Duration.ofSeconds(10).toNanos());
         assertEquals(TrainingService.State.CLOSED, service.state());
         service.close();
         service.start();

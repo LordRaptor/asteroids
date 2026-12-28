@@ -316,6 +316,10 @@ public final class TrainingRun implements AutoCloseable {
         for (Game game : games) {
             futures.add(pool.submit(() -> {
                 try {
+                    if (stopped.getAsBoolean()) {
+                        // Building the worlds and networks of all games that wait would take long.
+                        throw new CancellationException("the game was cancelled");
+                    }
                     GameResult result = new TrainingGame(game.seed, settings(),
                             new BrainPlayer(game.genome, settings().evolution().inputs()), maxSteps,
                             game.startLevel).play(stopped);
