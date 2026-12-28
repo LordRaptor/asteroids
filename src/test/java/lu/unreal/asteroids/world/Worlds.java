@@ -2,6 +2,7 @@ package lu.unreal.asteroids.world;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import lu.unreal.omnius.neat.SeededRandom;
@@ -162,6 +163,22 @@ public final class Worlds {
         Rules rules = rulesWith("pickups.weaponPoints = " + points, "pickups.shieldPoints = " + points);
         World world = new World(1, 0, rules, new Ship(rules, x, y), List.of(resting(AsteroidSize.TINY, 1000, 800)),
                 List.of(), List.of(pickup(type, x, y)));
+        step(world, Controls.IDLE, 1 + steps);
+        return world;
+    }
+
+    /** Tiny asteroids at these places (x, y, x, y and so on) were destroyed at the same time, some steps ago. */
+    public static World afterDestroying(int points, int steps, double... places) {
+        Rules rules = rulesWith("asteroids.tiny.points = " + points, "drops.weaponChance = 0",
+                "drops.shieldChance = 0");
+        List<Asteroid> asteroids = new ArrayList<>(List.of(resting(AsteroidSize.TINY, 1000, 800)));
+        List<Shot> shots = new ArrayList<>();
+        for (int i = 0; i < places.length; i += 2) {
+            asteroids.add(new Asteroid(rules, AsteroidSize.TINY, places[i], places[i + 1], 0, 0, 0,
+                    new SeededRandom(1)));
+            shots.add(shot(places[i], places[i + 1], 0, 0));
+        }
+        World world = new World(1, 0, rules, new Ship(rules, 100, 800), asteroids, shots, List.of());
         step(world, Controls.IDLE, 1 + steps);
         return world;
     }

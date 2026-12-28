@@ -194,7 +194,7 @@ class EnteringAsteroidTest {
     }
 
     @Test
-    void pickupOfAnEnteringAsteroidIsDroppedInside() {
+    void pickupAndPointsOfAnEnteringAsteroidAreInside() {
         Rules rules = rulesWith("drops.weaponChance = 1", "drops.shieldChance = 0");
         Asteroid asteroid = Worlds.entering(AsteroidSize.TINY, 450, 60, 3);
         assertTrue(asteroid.visible() && asteroid.x() < 0);
@@ -202,8 +202,11 @@ class EnteringAsteroidTest {
                 List.of(asteroid, Worlds.resting(AsteroidSize.TINY, 1000, 700)), List.of(new Shot(4, 450, -300, 0, 1000, 2)), List.of());
         world.step(Controls.IDLE);
         assertEquals(1, world.shotsHit());
-        assertEquals(14, world.pickups().getFirst().x(), 1);
+        assertEquals(25, world.pickups().getFirst().x(), 1);
         assertEquals(450, world.pickups().getFirst().y(), 1);
+        AsteroidPoints points = world.recentAsteroidPoints().iterator().next();
+        assertEquals(25, points.x());
+        assertEquals(450, points.y(), 1);
     }
 
     /** A large asteroid that comes in over the left edge, with its centre close to the edge. */

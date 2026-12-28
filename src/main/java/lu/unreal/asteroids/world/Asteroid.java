@@ -23,6 +23,8 @@ public final class Asteroid {
     private static final double EDGE_MARGIN = 1;
     /** An asteroid must come in at least this fast, as a share of the full speed. */
     private static final double SLOWEST_ENTRY = 0.3;
+    /** What an entering asteroid leaves behind is at least this far from the edge, so that all of it can be seen. */
+    private static final double LEFT_INSIDE = 25;
 
     private final Rules rules;
     private final AsteroidSize size;
@@ -226,6 +228,19 @@ public final class Asteroid {
     /** Like {@link #wayX}, but vertical: negative if it leads upwards. */
     public double wayY(double from) {
         return enteringY ? y - from : Field.deltaY(from, y);
+    }
+
+    /**
+     * Where to put what it leaves behind when it breaks: at its centre, or while it is entering, at the nearest place
+     * that is well inside the playfield. The centre can still be outside then.
+     */
+    double leavesX() {
+        return enteringX ? Math.clamp(x, LEFT_INSIDE, Field.WIDTH - LEFT_INSIDE) : x;
+    }
+
+    /** The other coordinate of {@link #leavesX}. */
+    double leavesY() {
+        return enteringY ? Math.clamp(y, LEFT_INSIDE, Field.HEIGHT - LEFT_INSIDE) : y;
     }
 
     public double velocityX() {

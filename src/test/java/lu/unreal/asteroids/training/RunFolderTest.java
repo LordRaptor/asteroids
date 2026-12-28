@@ -60,7 +60,7 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(SETTINGS, run.settings());
             assertEquals(saved, run.history());
-            assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+            assertEquals(trainer.toJson(), run.trainer().orElseThrow().toJson());
             assertEquals(50, run.nextGeneration());
             assertEquals(List.of(), run.warnings());
         }
@@ -72,7 +72,7 @@ class RunFolderTest {
         Path folder = createWith(0);
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(List.of(), run.history());
-            assertTrue(run.trainerJson().isEmpty());
+            assertTrue(run.trainer().isEmpty());
         }
     }
 
@@ -184,7 +184,7 @@ class RunFolderTest {
         }
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved, run.history());
-            assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+            assertEquals(trainer.toJson(), run.trainer().orElseThrow().toJson());
             assertEquals(next.getLast(), run.startLevels());
             assertEquals(List.of(), run.warnings());
         }
@@ -234,7 +234,7 @@ class RunFolderTest {
         cutInHalf(folder.resolve("trainer.json"));
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved.subList(0, 4), run.history());
-            assertEquals(trainerIn(backup), run.trainerJson().orElseThrow());
+            assertEquals(trainerIn(backup), run.trainer().orElseThrow().toJson());
             assertTrue(run.warnings().getFirst().contains("trainer.json"), run.warnings().toString());
             trainer = Trainer.fromJson(trainerIn(backup));
             saved.removeLast();
@@ -445,6 +445,20 @@ class RunFolderTest {
         assertEquals(List.of(50L, 100L, 200L, 400L, 800L, 1000L, 1000L, 1000L, 1000L), files.waits);
     }
 
+    /** Reading the state of a trainer takes long, so it is done only once if all is well. */
+    @Test
+    void backupIsOnlyReadIfItIsNeeded() throws IOException {
+        Path folder = createWith(3);
+        TestFiles files = new TestFiles();
+        files.unreadable = "trainer.json.bak";
+        try (RunFolder run = RunFolder.open(folder, files)) {
+            assertEquals(saved, run.history());
+            assertEquals(List.of(), run.warnings());
+        }
+        cutInHalf(folder.resolve("trainer.json"));
+        assertThrows(IOException.class, () -> RunFolder.open(folder, files));
+    }
+
     @Test
     void lockedTrainerIsNotTakenForDamaged() throws IOException {
         Path folder = createWith(3);
@@ -515,7 +529,7 @@ class RunFolderTest {
             List<GenerationRecord> expected;
             try (RunFolder run = RunFolder.open(copy)) {
                 assertEquals(5, run.nextGeneration());
-                assertEquals(trainer.toJson(), run.trainerJson().orElseThrow());
+                assertEquals(trainer.toJson(), run.trainer().orElseThrow().toJson());
                 assertEquals(1, run.warnings().size());
                 assertTrue(run.warnings().getFirst().contains("history.jsonl"), run.warnings().toString());
                 assertEquals(before, contents(copy));
@@ -768,7 +782,7 @@ class RunFolderTest {
         assertEquals(generations, saved.size());
         try (RunFolder run = RunFolder.open(folder)) {
             assertEquals(saved, run.history());
-            assertEquals(generations, Trainer.fromJson(run.trainerJson().orElseThrow()).generation());
+            assertEquals(generations, run.trainer().orElseThrow().generation());
         }
         assertEquals(generations, Files.readAllLines(folder.resolve("history.jsonl")).size());
     }

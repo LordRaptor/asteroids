@@ -121,6 +121,40 @@ class WorldPainterTest {
         return count;
     }
 
+    @Test
+    void pointsForAsteroidsAreShownForAMoment() {
+        WorldPainter painter = new WorldPainter();
+        World world = Worlds.afterDestroying(500, 0, 300, 300, 600, 300);
+        assertTrue(litAround(painter, world, 300) > 30);
+        assertTrue(litAround(painter, world, 600) > 30, "both at once");
+        assertTrue(litAround(painter, Worlds.afterDestroying(500, 20, 300, 300), 300) > 30);
+        assertEquals(0, litAround(painter, Worlds.afterDestroying(500, 60, 300, 300), 300));
+        assertEquals(0, litAround(painter, Worlds.afterDestroying(0, 0, 300, 300), 300));
+        painter.setAsteroidPoints(false);
+        assertEquals(0, litAround(painter, world, 300));
+    }
+
+    @Test
+    void fasterGamesShowPointsForMoreSteps() {
+        WorldPainter painter = new WorldPainter();
+        painter.setSpeed(16);
+        assertTrue(litAround(painter, Worlds.afterDestroying(500, 16 * 20, 300, 300), 300) > 30);
+        assertEquals(0, litAround(painter, Worlds.afterDestroying(500, 16 * 60, 300, 300), 300));
+    }
+
+    /** Counts the pixels around (x, 300) that differ from a playfield on which nothing was destroyed. */
+    private static int litAround(WorldPainter painter, World world, int x) {
+        BufferedImage image = paint(painter, world, 1280, 900);
+        BufferedImage empty = paint(painter, Worlds.afterDestroying(500, 0), 1280, 900);
+        int count = 0;
+        for (int column = x - 40; column < x + 40; column++) {
+            for (int row = 260; row < 340; row++) {
+                count += image.getRGB(column, row) == empty.getRGB(column, row) ? 0 : 1;
+            }
+        }
+        return count;
+    }
+
     /** Thin lines need at least the contrast that small text needs: 4.5 to 1. */
     @Test
     void everythingStandsOutFromTheBackground() {
@@ -176,9 +210,13 @@ class WorldPainterTest {
     }
 
     private static BufferedImage paint(World world, int width, int height) {
+        return paint(new WorldPainter(), world, width, height);
+    }
+
+    private static BufferedImage paint(WorldPainter painter, World world, int width, int height) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
-        new WorldPainter().paint(g, world, width, height);
+        painter.paint(g, world, width, height);
         g.dispose();
         return image;
     }
