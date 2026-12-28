@@ -10,6 +10,7 @@ import java.awt.Rectangle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -98,8 +99,9 @@ class NewTrainingPanelTest {
         onSwingThread(() -> {
             NewTrainingPanel panel = new NewTrainingPanel(new Session(root), OldRuns.player(OldRuns.FORMAT_8, 281),
                     created::complete, () -> { });
-            find(panel, JRadioButton.class, "inputs basic").doClick(0);
+            assertTrue(find(panel, JRadioButton.class, "inputs toughness").isSelected());
             click(panel, "Remove");
+            assertTrue(find(panel, JRadioButton.class, "inputs basic").isSelected());
             assertFalse(find(panel, JLabel.class, "origin").getParent().isVisible());
             assertTrue(find(panel, JTextField.class, "startConnections").isVisible());
             type(panel, "name", "run");
@@ -109,6 +111,19 @@ class NewTrainingPanelTest {
             assertEquals(Optional.empty(), run.settings().origin());
             assertEquals(InputSet.BASIC, run.settings().evolution().inputs());
         }
+    }
+
+    @Test
+    void chosenInputsStayWithoutTheOrigin() throws Exception {
+        onSwingThread(() -> {
+            for (String chosen : List.of("danger", "toughness")) {
+                NewTrainingPanel panel = new NewTrainingPanel(new Session(root), OldRuns.player(OldRuns.FORMAT_8, 281),
+                        created::complete, () -> { });
+                find(panel, JRadioButton.class, "inputs " + chosen).doClick(0);
+                click(panel, "Remove");
+                assertTrue(find(panel, JRadioButton.class, "inputs " + chosen).isSelected());
+            }
+        });
     }
 
     @Test

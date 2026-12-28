@@ -68,6 +68,8 @@ public final class NewTrainingPanel extends Form {
     private final JButton showAdvanced = Look.button("Advanced", () -> showAdvanced(!advanced.isVisible()));
     private final Map<InputSet, JRadioButton> inputChoices = new EnumMap<>(InputSet.class);
     private InputSet inputs = Evolution.DEFAULT.inputs();
+    /** What the user chose, or the usual inputs: not those that only came with the origin. */
+    private InputSet ownInputs = inputs;
     private final Field startConnections;
     private final Field addNode;
     private final Field addConnection;
@@ -193,6 +195,8 @@ public final class NewTrainingPanel extends Form {
         origin = Optional.empty();
         originRow.setVisible(false);
         startConnections.setVisible(true);
+        inputChoices.get(ownInputs).setSelected(true);
+        choose(ownInputs);
         requestFocusInWindow();
     }
 
@@ -248,7 +252,10 @@ public final class NewTrainingPanel extends Form {
         for (InputSet set : InputSet.values()) {
             JRadioButton choice = Look.radioButton("inputs " + set.label(), set.label() + ": " + set.description());
             choice.setSelected(set == inputs);
-            choice.addActionListener(_ -> choose(set));
+            choice.addActionListener(_ -> {
+                ownInputs = set;
+                choose(set);
+            });
             group.add(choice);
             inputChoices.put(set, choice);
             GridBagConstraints at = below();
