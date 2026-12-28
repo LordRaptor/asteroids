@@ -380,6 +380,8 @@ public final class NewTrainingPanel extends Form {
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
         int length = RunSettings.defaultGameMinutes(mode);
         Evolution usual = Evolution.DEFAULT;
+        boolean populationIsRight = population.check(() -> population.checkCount(
+                count -> settings("run", 0, count, plays, length, mode, false, usual)));
         boolean startIsRight = checkStartConnections();
         int connections = startIsRight ? startConnections.count() : Evolution.allConnections(inputs);
         boolean growthIsRight = startIsRight
@@ -392,7 +394,7 @@ public final class NewTrainingPanel extends Form {
                         weightNudge.decimal()))
                 & hitRatePower.check(() -> HitRateReward.ofPower(hitRatePower.decimal()))
                 & survivors.check(() -> survivors.checkCount(count -> new Selection(0, false, count)))
-                & checkExtraGames();
+                & checkExtraGames(populationIsRight);
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
                 () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, mode, false, usual)));
         if (!advancedIsRight) {
@@ -402,8 +404,7 @@ public final class NewTrainingPanel extends Form {
         boolean right = advancedIsRight & name.check(() -> settings(name.text(), 0, players, plays, length,
                         mode, false, usual))
                 & seed.check(seed::seed)
-                & population.check(() -> population.checkCount(count -> settings("run", 0, count, plays, length,
-                        mode, false, usual)))
+                & populationIsRight
                 & checkGames();
         Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
                         hitRatePower, survivors, extraGamesFor, gameMinutes)
@@ -418,11 +419,12 @@ public final class NewTrainingPanel extends Form {
                 count -> new Evolution(inputs, count, usual.addNode(), 1, usual.weightNudge())));
     }
 
-    private boolean checkExtraGames() {
+    /** The number of players is only a limit if it is right itself. Otherwise its own field says what is wrong. */
+    private boolean checkExtraGames(boolean populationIsRight) {
         Selection usual = Selection.DEFAULT;
         return extraGamesFor.check(() -> extraGamesFor.checkCount(count -> {
             Evolution evolution = Evolution.DEFAULT.with(new Selection(count, false, usual.survivorsPerSpecies()));
-            if (population.text().matches("[0-9]{1,5}") && population.count() >= 2 && population.count() <= 10_000) {
+            if (populationIsRight) {
                 settings("run", 0, population.count(), RunSettings.DEFAULT_GAMES_PER_PLAYER,
                         RunSettings.defaultGameMinutes(mode), mode, false, evolution);
             }

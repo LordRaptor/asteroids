@@ -319,6 +319,15 @@ class NewTrainingPanelTest {
             assertTrue(error(panel, "survivors").endsWith(": 11"), error(panel, "survivors"));
             type(panel, "survivors", "0");
             assertTrue(panel.check());
+            for (String five : new String[] {"+5", "000005"}) {
+                type(panel, "population", five);
+                type(panel, "extraGamesFor", "10");
+                assertFalse(panel.check(), five);
+                assertTrue(error(panel, "population").isBlank(), five);
+                assertTrue(error(panel, "extraGamesFor").endsWith(": 10"), error(panel, "extraGamesFor"));
+                type(panel, "extraGamesFor", "5");
+                assertTrue(panel.check(), five);
+            }
             type(panel, "population", "many");
             type(panel, "extraGamesFor", "21");
             assertFalse(panel.check());

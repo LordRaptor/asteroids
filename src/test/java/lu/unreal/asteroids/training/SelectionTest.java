@@ -38,6 +38,26 @@ class SelectionTest {
     }
 
     @Test
+    void theOthersKeepTheirOrderBelowTheBest() {
+        double justBelow = Math.nextDown(60.0);
+        double[] fitness = {70, 90, 75, justBelow, 80, 70, 10, 60, 5};
+        Selection.useAllGames(fitness, List.of(1, 4), new double[] {60, 50});
+        assertEquals(60, fitness[1]);
+        assertEquals(50, fitness[4]);
+        // From the highest to the lowest of those without extra games. The first and the sixth were equal.
+        int[] order = {2, 0, 7, 3, 6, 8};
+        double before = 60;
+        for (int player : order) {
+            assertTrue(fitness[player] < before, "player " + player);
+            before = fitness[player];
+        }
+        assertEquals(fitness[0], fitness[5]);
+        assertArrayEquals(new double[] {60, 60, 60, 60, 50, 60, 10, 60, 5}, fitness, 1e-9);
+        assertEquals(10, fitness[6], "whoever is far enough below stays");
+        assertEquals(5, fitness[8]);
+    }
+
+    @Test
     void impossibleNumbersOfPlayersAreRefused() {
         assertThrows(IllegalArgumentException.class, () -> new Selection(-1, false, 1));
         assertThrows(IllegalArgumentException.class, () -> new Selection(1, false, 1), "one player has no order");

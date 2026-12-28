@@ -59,7 +59,8 @@ public record Selection(int playersWithExtraGames, boolean sameGames, int surviv
     /**
      * Gives the best players the fitness of all their games. Most of them lose some, because their first games were
      * also lucky ones, while the others keep the luck of their few games. So the others are limited to just below the
-     * best one, which then always is a player with extra games.
+     * best one, which then always is a player with extra games. They keep their order: each value goes down only as far
+     * as needed to stay below the next higher one, and equal ones stay equal.
      *
      * <p>In simulations, this found the best player as often as handing out the first values again in the order of all
      * games, and players improved faster: the averages also tell by how much players differ, which decides how many
@@ -70,9 +71,17 @@ public record Selection(int playersWithExtraGames, boolean sameGames, int surviv
      * @param allGames the fitness of each of these players in all its games, in the same order
      */
     static void useAllGames(double[] fitness, List<Integer> best, double[] allGames) {
-        double limit = Math.nextDown(Arrays.stream(allGames).max().orElseThrow());
-        for (int i = 0; i < fitness.length; i++) {
-            fitness[i] = Math.min(fitness[i], limit);
+        double limit = Arrays.stream(allGames).max().orElseThrow();
+        double previous = Double.NaN;
+        for (int player : best(fitness, fitness.length)) {
+            if (!best.contains(player)) {
+                double value = fitness[player];
+                if (value != previous) {
+                    limit = Math.min(value, Math.nextDown(limit));
+                }
+                fitness[player] = limit;
+                previous = value;
+            }
         }
         for (int i = 0; i < allGames.length; i++) {
             fitness[best.get(i)] = allGames[i];
