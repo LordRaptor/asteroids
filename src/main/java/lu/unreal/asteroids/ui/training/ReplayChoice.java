@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 
 /**
@@ -14,17 +15,18 @@ import lu.unreal.asteroids.training.Seeds;
  * that they can be compared.
  */
 public final class ReplayChoice {
-    private final long runSeed;
+    private final RunSettings settings;
     private final List<GenerationRecord> records;
     private Replay current;
 
     /**
      * Creates a choice that follows the training.
      *
+     * @param settings decide which games were played
      * @param history the generations so far, in their order
      */
-    public ReplayChoice(long runSeed, List<GenerationRecord> history) {
-        this.runSeed = runSeed;
+    public ReplayChoice(RunSettings settings, List<GenerationRecord> history) {
+        this.settings = settings;
         records = new ArrayList<>(history);
         follow();
     }
@@ -95,7 +97,7 @@ public final class ReplayChoice {
         if (!records.isEmpty()) {
             GenerationRecord newest = records.getLast();
             if (current == null || current.fromHistory() || current.record() != newest) {
-                current = new Replay(newest, Seeds.training(runSeed, newest.generation(), 0), false);
+                current = new Replay(newest, settings.trainingSeed(newest.generation(), 0), false);
             }
         }
     }

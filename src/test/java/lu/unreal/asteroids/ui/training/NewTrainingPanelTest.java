@@ -25,6 +25,7 @@ import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.World;
@@ -179,13 +180,17 @@ class NewTrainingPanelTest {
             type(panel, "addConnection", "0,5");
             type(panel, "weightNudge", "0.75");
             type(panel, "hitRatePower", "1,5");
+            type(panel, "extraGamesFor", "12");
+            type(panel, "survivors", "3");
+            find(panel, JCheckBox.class, "sameGames").doClick(0);
             type(panel, "gameMinutes", "10");
             find(panel, JCheckBox.class, "risingLevels").doClick(0);
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75, HitRateReward.ofPower(1.5)),
+            assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75, HitRateReward.ofPower(1.5),
+                    new Selection(12, true, 3)),
                     run.settings().evolution());
             assertEquals(10, run.settings().gameMinutes());
             assertTrue(run.settings().risingStartLevels());
@@ -293,6 +298,31 @@ class NewTrainingPanelTest {
             assertFalse(panel.check());
             assertTrue(error(panel, "startConnections").contains("3000000000"), error(panel, "startConnections"));
             assertTrue(error(panel, "addConnection").isBlank());
+        });
+    }
+
+    @Test
+    void noMorePlayersThanThereAreCanHaveExtraGames() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), created::complete, () -> { });
+            type(panel, "population", "20");
+            type(panel, "extraGamesFor", "20");
+            assertTrue(panel.check());
+            for (String wrong : new String[] {"1", "21", "-1", "3000000000"}) {
+                type(panel, "extraGamesFor", wrong);
+                assertFalse(panel.check());
+                assertTrue(error(panel, "extraGamesFor").endsWith(": " + wrong), error(panel, "extraGamesFor"));
+            }
+            type(panel, "extraGamesFor", "0");
+            type(panel, "survivors", "11");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "survivors").endsWith(": 11"), error(panel, "survivors"));
+            type(panel, "survivors", "0");
+            assertTrue(panel.check());
+            type(panel, "population", "many");
+            type(panel, "extraGamesFor", "21");
+            assertFalse(panel.check());
+            assertTrue(error(panel, "extraGamesFor").isBlank(), "only the population is wrong");
         });
     }
 

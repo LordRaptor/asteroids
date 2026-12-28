@@ -13,13 +13,25 @@ public final class Seeds {
     private static final long TEST_SEED = 0x7E57_5EEDL;
     private static final long EVALUATION_SEED = 0xE7A1_5EEDL;
     private static final long START_LEVEL_SEED = 0x57A7_5EEDL;
+    private static final long EXTRA_SEED = 0xE87A_5EEDL;
 
     private Seeds() {
     }
 
-    /** The seed of a game that all players of a generation play. Both numbers start with 0. */
+    /**
+     * The seed of a game that all players of a generation play. Both numbers start with 0. Runs can play those of the first
+     * generation again and again, see {@link RunSettings#trainingSeed}.
+     */
     public static long training(long runSeed, int generation, int game) {
         return SeededRandom.derived(runSeed, generation, game).nextLong();
+    }
+
+    /**
+     * The seed of a game that only the best players of a generation play, from 0 to {@link Selection#EXTRA_GAMES} - 1.
+     * Runs use it through {@link RunSettings#extraSeed}.
+     */
+    static long extra(long runSeed, int generation, int game) {
+        return SeededRandom.derived(EXTRA_SEED, runSeed, generation, game).nextLong();
     }
 
     /**

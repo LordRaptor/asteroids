@@ -31,6 +31,7 @@ public final class TrainCommand {
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
                         [--inputs basic|danger|toughness] [--hit-rate-power X]
+                        [--extra-games-for N] [--same-games on|off] [--survivors N]
                         [--mode levels|survival]
               asteroids --evaluate NAME [--runs-dir PATH]
 
@@ -43,6 +44,11 @@ public final class TrainCommand {
             sense: basic, danger to also sense the next collision, or toughness to also sense how much armour the
             nearest asteroids have left. --hit-rate-power rewards aiming in training only: the points in the fitness
             are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
+            --extra-games-for lets the best N players of each generation play 10 more games, which then decide their
+            order; 0 is off and the usual value. With --same-games on, every generation plays the games of the first
+            one instead of new ones.
+            --survivors says how many of the best of each species go on unchanged, from 0 to 10, usually 1. They take
+            the places of children, and a species has only about 15 of 150 players, so a large number slows learning.
             With --mode survival, games have no levels: asteroids keep coming until the ship is lost. Such games last at
             most 15 minutes unless --game-minutes says something else, and can't have --rising-levels.
             These can only be chosen for a new run.
@@ -50,7 +56,8 @@ public final class TrainCommand {
     private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
             "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
             "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs",
-            "--hit-rate-power", "--mode");
+            "--hit-rate-power", "--extra-games-for", "--same-games", "--survivors",
+            "--mode");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -250,6 +257,9 @@ public final class TrainCommand {
         Optional<Double> addConnection = decimal("--add-connection", 1);
         Optional<Double> weightNudge = decimal("--weight-nudge", Evolution.LARGEST_NUDGE);
         Optional<Double> hitRatePower = decimal("--hit-rate-power", HitRateReward.LARGEST_POWER);
+        Optional<Long> extraGamesFor = number("--extra-games-for", 0, 10_000);
+        Optional<Boolean> sameGames = onOrOff("--same-games");
+        Optional<Long> survivors = number("--survivors", 0, Selection.MOST_SURVIVORS);
         Optional<Long> gameMinutes = number("--game-minutes", 1, RunSettings.LONGEST_GAME_MINUTES);
         Optional<GameMode> mode = mode();
         Optional<Boolean> risingLevels = onOrOff("--rising-levels");
@@ -282,7 +292,12 @@ public final class TrainCommand {
                     || addConnection.isPresent() && addConnection.get() != saved.evolution().addConnection()
                     || weightNudge.isPresent() && weightNudge.get() != saved.evolution().weightNudge()
                     || hitRatePower.isPresent()
-                    && hitRatePower.get() != saved.evolution().hitRateReward().power()) {
+                    && hitRatePower.get() != saved.evolution().hitRateReward().power()
+                    || extraGamesFor.isPresent()
+                    && extraGamesFor.get() != saved.evolution().selection().playersWithExtraGames()
+                    || sameGames.isPresent() && sameGames.get() != saved.evolution().selection().sameGames()
+                    || survivors.isPresent()
+                    && survivors.get() != saved.evolution().selection().survivorsPerSpecies()) {
                 run.close();
                 err.println("This run was started with other settings, which can't be changed: " + describe(saved));
                 return WRONG_ARGUMENTS;
@@ -306,13 +321,22 @@ public final class TrainCommand {
             if (risingLevels.orElse(false) && gamesPerPlayer < 2) {
                 throw new UsageException("--rising-levels on needs at least 2 --games");
             }
+            int players = population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue();
+            int retested = extraGamesFor.map(Long::intValue)
+                    .orElse(Selection.DEFAULT.playersWithExtraGames());
+            if (retested == 1 || retested > players) {
+                throw new UsageException("--extra-games-for must be 0, or from 2 to the population of " + players + ": "
+                        + retested);
+            }
             Evolution evolution = new Evolution(sensed, connections,
                     addNode.orElse(Evolution.DEFAULT.addNode()), newConnection,
                     weightNudge.orElse(Evolution.DEFAULT.weightNudge()),
-                    hitRatePower.map(HitRateReward::ofPower).orElse(Evolution.DEFAULT.hitRateReward()));
+                    hitRatePower.map(HitRateReward::ofPower).orElse(Evolution.DEFAULT.hitRateReward()),
+                    new Selection(retested, sameGames.orElse(Selection.DEFAULT.sameGames()),
+                            survivors.map(Long::intValue).orElse(Selection.DEFAULT.survivorsPerSpecies())));
             run = TrainingRun.create(root, new RunSettings(name,
                     seed.orElseGet(() -> ThreadLocalRandom.current().nextLong()),
-                    population.orElse((long) RunSettings.DEFAULT_POPULATION).intValue(),
+                    players,
                     gamesPerPlayer,
                     gameMinutes.orElse((long) RunSettings.defaultGameMinutes(played)).intValue(), played,
                     risingLevels.orElse(false),
@@ -332,6 +356,11 @@ public final class TrainCommand {
         boolean rising = run.settings().risingStartLevels();
         if (run.settings().evolution().hitRateReward().isOn()) {
             out.println("The hit rate counts in the fitness, so fitness is not points. The test score is.");
+        }
+        Selection selection = run.settings().evolution().selection();
+        if (selection.hasExtraGames()) {
+            out.println("The best fitness is the average of the best player's "
+                    + run.settings().gamesOfTheBest() + " games, also the extra ones.");
         }
         out.println(" generation  best fitness  average fitness  test score  species  seconds"
                 + (rising ? "  start level  score from there" : ""));
@@ -467,11 +496,15 @@ public final class TrainCommand {
                 + settings.gamesPerPlayer() + ", mode " + settings.mode().label() + ", minutes of a game "
                 + settings.gameMinutes()
                 + ", inputs " + settings.evolution().inputs().label()
+                + ", survivors per species " + settings.evolution().selection().survivorsPerSpecies()
                 + ", starting connections " + settings.evolution().startingConnections() + ", new node "
                 + settings.evolution().addNode() + ", new connection " + settings.evolution().addConnection()
                 + ", weight nudge " + settings.evolution().weightNudge()
                 + (settings.evolution().hitRateReward().isOn()
                 ? ", hit rate power " + settings.evolution().hitRateReward().power() : "")
+                + (settings.evolution().selection().hasExtraGames()
+                ? ", extra games for the best " + settings.evolution().selection().playersWithExtraGames() : "")
+                + (settings.evolution().selection().sameGames() ? ", same games in every generation" : "")
                 + (settings.risingStartLevels() ? ", rising start levels" : "");
     }
 

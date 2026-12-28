@@ -19,7 +19,7 @@ import lu.unreal.asteroids.world.Rules;
  *        ones, see {@link StartLevels}. Then every player needs at least 2 games, and the games must have levels.
  * @param rulesVersion the value of {@link lu.unreal.asteroids.world.World#RULES_VERSION} at the start
  * @param rules the balance of all games of the run, also after {@code balance.json} has changed
- * @param evolution how the networks start and grow
+ * @param evolution how the networks start and grow, and which are chosen
  */
 public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes,
                           GameMode mode, boolean risingStartLevels, int rulesVersion, Rules rules,
@@ -75,10 +75,29 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
             throw new IllegalArgumentException("The games per player must be at least 2 to also start at later levels: "
                     + gamesPerPlayer);
         }
+        if (evolution.selection().playersWithExtraGames() > population) {
+            throw new IllegalArgumentException("Must be 0, or from 2 to the number of players, which is " + population
+                    + ": " + evolution.selection().playersWithExtraGames());
+        }
         if (gameMinutes < 1 || gameMinutes > LONGEST_GAME_MINUTES) {
             throw new IllegalArgumentException("The minutes of a game must be from 1 to " + LONGEST_GAME_MINUTES + ": "
                     + gameMinutes);
         }
+    }
+
+    /** How many training games the best player of each generation plays, with the extra ones of the selection. */
+    public int gamesOfTheBest() {
+        return gamesPerPlayer + (evolution.selection().hasExtraGames() ? Selection.EXTRA_GAMES : 0);
+    }
+
+    /** The seed of a training game that all players of a generation play. Both numbers start with 0. */
+    public long trainingSeed(int generation, int game) {
+        return Seeds.training(seed, evolution.selection().seedGeneration(generation), game);
+    }
+
+    /** The seed of a training game that only the best players of a generation play. Both numbers start with 0. */
+    long extraSeed(int generation, int game) {
+        return Seeds.extra(seed, evolution.selection().seedGeneration(generation), game);
     }
 
     /** The number of steps after which a game ends at the latest. */

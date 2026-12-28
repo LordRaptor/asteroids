@@ -160,6 +160,36 @@ class TrainCommandTest {
     }
 
     @Test
+    void aNewRunCanChooseItsBestPlayersMoreCarefully() throws IOException {
+        assertEquals(0, train("run", "--population", "10", "--games", "2", "--generations", "1", "--game-minutes", "1",
+                "--extra-games-for", "4", "--same-games", "on", "--survivors", "3"), err);
+        assertTrue(out.contains("survivors per species 3,"), out);
+        assertTrue(out.contains("extra games for the best 4, same games in every generation,"), out);
+        assertTrue(out.contains("The best fitness is the average of the best player's 12 games, also the extra ones"), out);
+        try (RunFolder run = RunFolder.open(root.resolve("run"))) {
+            assertEquals(new Selection(4, true, 3), run.settings().evolution().selection());
+        }
+        assertEquals(0, train("run", "--generations", "1"), err);
+        assertEquals(0, train("run", "--generations", "1", "--extra-games-for", "4", "--same-games", "on",
+                "--survivors", "3"), err);
+        assertEquals(2, train("run", "--generations", "1", "--extra-games-for", "0"));
+        assertEquals(2, train("run", "--generations", "1", "--same-games", "off"));
+        assertEquals(2, train("run", "--generations", "1", "--survivors", "1"));
+        assertTrue(err.contains("same games in every generation"), err);
+        assertEquals(0, train("other", "--population", "10", "--games", "1", "--generations", "1",
+                "--extra-games-for", "0", "--same-games", "off"), err);
+        assertFalse(out.contains("extra games") || out.contains("same games") || out.contains("The best fitness"),
+                out);
+        assertUsage("--train", "x", "--extra-games-for", "1");
+        assertUsage("--train", "x", "--population", "10", "--extra-games-for", "11");
+        assertTrue(err.contains("--extra-games-for") && err.contains(": 11"), err);
+        assertUsage("--train", "x", "--extra-games-for", "-1");
+        assertUsage("--train", "x", "--same-games", "yes");
+        assertUsage("--train", "x", "--survivors", "11");
+        assertUsage("--evaluate", "x", "--same-games", "on");
+    }
+
+    @Test
     void aNewRunCanStartWithRandomConnections() throws IOException {
         assertEquals(0, train("run", "--population", "10", "--games", "1", "--generations", "1", "--start-connections",
                 "6"), err);

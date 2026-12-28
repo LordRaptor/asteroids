@@ -34,6 +34,7 @@ import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
@@ -65,6 +66,10 @@ public final class NewTrainingPanel extends Form {
     private final Field addConnection;
     private final Field weightNudge;
     private final Field hitRatePower;
+    private final Field survivors;
+    private final Field extraGamesFor;
+    private final JCheckBox sameGames =
+            Look.checkBox("sameGames", "Play the same training games in every generation, instead of new ones");
     private final Field gameMinutes;
     private final JCheckBox risingLevels =
             Look.checkBox("risingLevels", "Also start at later levels, once the earlier ones are mastered");
@@ -97,6 +102,16 @@ public final class NewTrainingPanel extends Form {
         hitRatePower = new Field(advanced, "hitRatePower",
                 "Reward for aiming: power of the hit rate (0: off, 1: in proportion, 2: squared)",
                 String.valueOf(Evolution.DEFAULT.hitRateReward().power()));
+        survivors = new Field(advanced, "survivors",
+                "Best of each species that go on unchanged (0 to " + Selection.MOST_SURVIVORS
+                        + "; many leave few places for children)",
+                String.valueOf(Evolution.DEFAULT.selection().survivorsPerSpecies()));
+        extraGamesFor = new Field(advanced, "extraGamesFor",
+                "How many of the best players play " + Selection.EXTRA_GAMES
+                        + " extra games, to choose the best more reliably (0: none)",
+                String.valueOf(Evolution.DEFAULT.selection().playersWithExtraGames()));
+        sameGames.setSelected(Evolution.DEFAULT.selection().sameGames());
+        advanced.add(sameGames, below());
         gameMinutes = new Field(advanced, "gameMinutes",
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
                 String.valueOf(RunSettings.defaultGameMinutes(mode)));
@@ -376,7 +391,9 @@ public final class NewTrainingPanel extends Form {
                                 usual.weightNudge()))
                 & weightNudge.check(() -> new Evolution(inputs, connections, usual.addNode(), 1,
                         weightNudge.decimal()))
-                & hitRatePower.check(() -> HitRateReward.ofPower(hitRatePower.decimal()));
+                & hitRatePower.check(() -> HitRateReward.ofPower(hitRatePower.decimal()))
+                & survivors.check(() -> survivors.checkCount(count -> new Selection(0, false, count)))
+                & checkExtraGames();
         boolean advancedIsRight = growthIsRight & gameMinutes.check(
                 () -> gameMinutes.checkCount(count -> settings("run", 0, players, plays, count, mode, false, usual)));
         if (!advancedIsRight) {
@@ -390,7 +407,7 @@ public final class NewTrainingPanel extends Form {
                         mode, false, usual)))
                 & checkGames();
         Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
-                        hitRatePower, gameMinutes)
+                        hitRatePower, survivors, extraGamesFor, gameMinutes)
                 .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
         return right;
@@ -400,6 +417,17 @@ public final class NewTrainingPanel extends Form {
         Evolution usual = Evolution.DEFAULT;
         return startConnections.check(() -> startConnections.checkCount(
                 count -> new Evolution(inputs, count, usual.addNode(), 1, usual.weightNudge())));
+    }
+
+    private boolean checkExtraGames() {
+        Selection usual = Selection.DEFAULT;
+        return extraGamesFor.check(() -> extraGamesFor.checkCount(count -> {
+            Evolution evolution = Evolution.DEFAULT.with(new Selection(count, false, usual.survivorsPerSpecies()));
+            if (population.text().matches("[0-9]{1,5}") && population.count() >= 2 && population.count() <= 10_000) {
+                settings("run", 0, population.count(), RunSettings.DEFAULT_GAMES_PER_PLAYER,
+                        RunSettings.defaultGameMinutes(mode), mode, false, evolution);
+            }
+        }));
     }
 
     private boolean checkGames() {
@@ -415,7 +443,8 @@ public final class NewTrainingPanel extends Form {
                 gameMinutes.count(), mode, risingLevels.isSelected(),
                 new Evolution(inputs, startConnections.count(), addNode.decimal(),
                         addConnection.decimal(), weightNudge.decimal(),
-                        HitRateReward.ofPower(hitRatePower.decimal())));
+                        HitRateReward.ofPower(hitRatePower.decimal()),
+                        new Selection(extraGamesFor.count(), sameGames.isSelected(), survivors.count())));
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -451,9 +480,10 @@ public final class NewTrainingPanel extends Form {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
         for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
-                weightNudge, hitRatePower, gameMinutes)) {
+                weightNudge, hitRatePower, survivors, extraGamesFor, gameMinutes)) {
             field.input.setEnabled(!busy);
         }
+        sameGames.setEnabled(!busy);
         risingLevels.setEnabled(!busy && mode == GameMode.LEVELS);
         modeChoices.values().forEach(choice -> choice.setEnabled(!busy));
         inputChoices.values().forEach(choice -> choice.setEnabled(!busy));
