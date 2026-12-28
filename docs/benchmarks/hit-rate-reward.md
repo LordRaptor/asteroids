@@ -49,7 +49,7 @@ A generation compares averages of 5 games. How often the first player has the hi
 
 ## Training with it
 
-Measured on 2026-12-28: 8 runs with `--hit-rate-power 1` (seeds 601 to 608, commit 4ed2ac1) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). Only the reward differs: 800 million steps, `basic` inputs, start levels that don't rise, and **no limit of shots in flight**. The measurements are the same as there. The computer that trained them restarted when the first four runs were at about 30%. They went on from their last saved generation, which by design gives the same results as without the interruption.
+Measured on 2026-12-28: 8 runs with `--hit-rate-power 1` (seeds 601 to 608, version 1.17.0, commit 4ed2ac1) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). Only the reward differs: 800 million steps, `basic` inputs, start levels that don't rise, and **no limit of shots in flight**. The measurements are the same as there. The computer that trained them restarted when the first four runs were at about 30%. They went on from their last saved generation, which by design gives the same results as without the interruption.
 
 **One run of 8 learned to fly, aim and collect pickups together, and kept it.** The others play as without the reward.
 
@@ -80,7 +80,7 @@ Best so far, by the 10 test games, from any generation: 6171 points and 27% hits
 
 It starts with players that stand still. From about generation 24 on, they lead moving targets. By generation 60 they also fly: in the end at 62 units per second on average, at rest for 17% of the time, with about 7 stops per game. After generation 30, the best player of every generation hits with at least 40%. They lose the ship in 91% of the games, after 60 seconds on average, mostly to armour.
 
-Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need a build of commit 4ed2ac1, because later versions have other rules and another format:
+Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need version 1.17.0 (commit 4ed2ac1), because later versions have other rules and another format:
 
 | Generation | Points | Hit rate | Armour avoided | Pickups taken / imaginary | |
 |---|---|---|---|---|---|

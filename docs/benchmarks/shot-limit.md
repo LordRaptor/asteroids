@@ -124,7 +124,7 @@ If this feels too slow, try 25 damage for the basic weapon first: small asteroid
 
 ## Training with it
 
-Measured on 2026-12-28: 8 runs with the limits (seeds 601 to 608, commit 90fe7a4, no reward for the hit rate) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). All have 800 million steps, `basic` inputs and start levels that don't rise. Besides the limits, only the values of the spread weapon differ. The measurements are the same as there.
+Measured on 2026-12-28: 8 runs with the limits (seeds 601 to 608, version 1.18.0, commit 90fe7a4, no reward for the hit rate) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). All have 800 million steps, `basic` inputs and start levels that don't rise. Besides the limits, only the values of the spread weapon differ. The measurements are the same as there.
 
 Points can't be compared with those of the older runs, because the rules are different. So their players were played again **under the new rules**. The limit alone raises their hit rate from 23 to 28%, although they learned nothing new.
 
@@ -149,11 +149,11 @@ Best so far, by the 10 test games, from any generation: 4790 points and 41% hits
 | with the limit, last 10 generations | 2894, 6215, 3286, 3871, 2924, 5544, 2537, 8462 |
 | without, played again, last 10 generations | 2952, 2745, 3513, 3829, 3015, 2135, 2090, 2852 |
 
-- **Run 608 is the most interesting.** It aims, collects pickups and keeps flying, at 71 units per second on average. It turns nearly all the time and still aims, so much turning does not always mean spraying. Runs 602 and 606 stand more.
+- **Run 608 is the most interesting.** It aims, collects pickups and keeps flying, at 71 units per second on average. It holds a turn key 90% of the time and still aims: it does not spin, but switches between left and right about 36 to 40 times a second. So the nose swings by only about 4 degrees around one direction, with longer turns in between. Seen in 40 games each of generations 310, 358, 493 and 510. The spinners of run 601 hold the same key without a break. Runs 602 and 606 stand more.
 - **The other 5 still spin.** They hit as often as the older players do under the new rules.
 - **Aiming and avoiding armour don't come together yet.** Those that aim leave the way of armour much less often than those that spin. Single generations of run 608 come nearest.
 
-Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need a build of commit 90fe7a4, because later versions have another format:
+Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower. They need version 1.18.0 (commit 90fe7a4), because later versions have another format:
 
 | Run | Generation | Points | Hit rate | Armour avoided | Pickups taken / imaginary | |
 |---|---|---|---|---|---|---|
