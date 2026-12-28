@@ -201,6 +201,8 @@ class TrainCommandTest {
         assertUsage("--train", "x", "--rising-levels", "yes");
         assertUsage("--train", "x", "--rising-levels", "on", "--games", "1");
         assertUsage("--train", "x", "--inputs", "DANGER");
+        assertTrue(err.contains("must be one of basic, danger, toughness: DANGER"), err);
+        assertTrue(err.contains("[--inputs basic|danger|toughness]"), err);
         assertUsage("--train", "x", "--inputs", "basic", "--start-connections", "88");
         assertUsage("--evaluate", "x", "--inputs", "danger");
         assertUsage("--evaluate", "x", "--rising-levels", "on");

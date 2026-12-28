@@ -30,6 +30,8 @@ public class GameBenchmark {
     private final double[] inputs = new double[InputSet.BASIC.count()];
     private final Senses dangerSenses = new Senses(InputSet.DANGER);
     private final double[] dangerInputs = new double[InputSet.DANGER.count()];
+    private final Senses toughnessSenses = new Senses(InputSet.TOUGHNESS);
+    private final double[] toughnessInputs = new double[InputSet.TOUGHNESS.count()];
     private final World[] crowdedWorlds = new World[CROWDED_WORLDS];
     private int next;
 
@@ -77,6 +79,14 @@ public class GameBenchmark {
         next = (next + 1) % CROWDED_WORLDS;
         dangerSenses.read(crowdedWorlds[next], dangerInputs);
         return dangerInputs;
+    }
+
+    /** The same with the inputs about armour, although no asteroid here has any. */
+    @Benchmark
+    public double[] sensesWithToughness() {
+        next = (next + 1) % CROWDED_WORLDS;
+        toughnessSenses.read(crowdedWorlds[next], toughnessInputs);
+        return toughnessInputs;
     }
 
     private World playCrowded(long seed, int steps) {
