@@ -20,6 +20,9 @@ public final class GameWindow extends JFrame {
      */
     public GameWindow(int width, int height, Path runs) {
         super("Asteroids");
+        // Nothing can be dropped here. Without this, Swing registers the first list or text field with Windows for drag
+        // and drop, on its own thread, which can take seconds while the computer is busy.
+        System.setProperty("suppressSwingDropSupport", "true");
         AppIcon.show(this);
         // Java ends by itself once no window is left: a game stops together with its window, and training threads
         // don't keep the program alive.
