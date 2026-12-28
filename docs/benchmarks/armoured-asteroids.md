@@ -60,8 +60,39 @@ Measured on 2026-12-28 with the balance of that day, the same seeds before and a
 
 In a corner a ship that stays lives 26 seconds instead of 19, because the way of the asteroid is longer. It is still always lost.
 
+## Do networks avoid them when they can sense the armour?
+
+Measured on 2026-12-28 with version 1.20.0 (commit 25d73a6), in which armoured asteroids still appeared inside the field: 8 runs with `--inputs toughness` (seeds 601 to 608, 800 million steps, everything else as usual). They are compared with the 8 runs with `basic` inputs and the [limit of shots in flight](shot-limit.md#training-with-it), from which only the inputs differ: 14 generations with `basic` inputs gave the same files in 1.18.0, 1.19.0 and 1.20.0, byte for byte.
+
+**No.** The best player of not a single one of the 1,933 generations aims and also avoids armour, and neither those that aim nor those that spin avoid it more often than with `basic` inputs.
+
+Best players of the last 10 generations, 200 games from level 1:
+
+| | Run 607, the only one that aims | The other 7 | All 8 | `basic`, all 8 |
+|---|---|---|---|---|
+| Points | 6676 | 2443 to 3909 | 3524 | 4466 |
+| Hit rate (28% is the one of spinners) | 59% | 27 to 29% | 32% | 40% |
+| Aims ahead of a moving target (50% is chance) | 67% | 44 to 50% | 50% | 59% |
+| Time a turn key is held | 27% | 31 to 100% | 73% | 78% |
+| Armour on collision course avoided | 22% | 80 to 90% | 77% | 62% |
+| Games ended by armour | 47% | 20 to 28% | 26% | 35% |
+
+Best so far, by the 10 test games, from any generation: 4534 points and 33% hits, with `basic` 4790 and 41%.
+
+The best players of all generations, 40 games each, those that aim and those that spin apart:
+
+| | Aim: armour avoided | Games ended by armour | Spin, after generation 30: armour avoided | Games ended by armour |
+|---|---|---|---|---|
+| `toughness` | 22% | 53% | 84% | 26% |
+| `basic` | 24% | 61% | 84% | 26% |
+
+- Nearly all generations that aim with `toughness` are from run 607. So the first row says little about aimers in general.
+- 1 run of 8 aims at the end, with `basic` 3 of 8. That can easily be chance.
+- Run 602 spins, but some of its players hit a bit better than chance. The one of generation 132, its best so far, hits with 33%, aims ahead in 59% and avoids 85% of the armour in the 200 games. The run lost that again.
+- Worth watching with version 1.20.0: generations 178 and 362 of run 607. They fly, aim and collect pickups, and avoid 40 and 43% of the armour in 40 games.
+
 ## Not checked
 
-- Whether evolution learns to step aside, when this was written. Later and longer runs learned to keep moving, but not to aim at the same time: see [training settings](training.md). In one short trial (seed 301, 8 minutes on 2 threads, 120 generations, basic inputs) it had not: the best player got 3,458 points in the evaluation and there was no clear progress after generation 17. Without armoured asteroids, the same seed had 19,542 after 5 minutes. The networks can't sense the armour, and the basic inputs don't say either which asteroid is on course for the ship.
+- Whether evolution learns to step aside, when this was written. Later and longer runs learned to keep moving, but nearly never to aim at the same time: see [training settings](training.md) and [players that do both](shot-limit.md#players-that-aim-and-avoid-armour). In one short trial (seed 301, 8 minutes on 2 threads, 120 generations, basic inputs) it had not: the best player got 3,458 points in the evaluation and there was no clear progress after generation 17. Without armoured asteroids, the same seed had 19,542 after 5 minutes. Those networks could not sense the armour, and the basic inputs don't say either which asteroid is on course for the ship.
 - How people do. The scripts react at exactly the stated time, and only to armour.
 - Late levels on their own. At level 11 and later, armoured asteroids are twice as fast.
