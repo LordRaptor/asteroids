@@ -208,5 +208,5 @@ Worth watching with version 1.19.0 (commit c5b1c24): generations 228 and 247 of 
 - More seeds, to see whether the limit makes aiming more frequent.
 - How it feels to a person, on a keyboard.
 - Whether an input for "a shot is free" helps networks.
-- Why run 602 with the hit rate reward lost its players that aim and avoid armour. [More games for the best players](selection.md) did not bring such players back.
+- Why run 602 with the hit rate reward lost its players that aim and avoid armour. [More games for the best players](selection.md) did not bring such players back. [Trainings that start from one of them](start-from-player.md) lose it too.
 - Levels after 6 with pickups.

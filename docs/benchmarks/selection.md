@@ -7,7 +7,7 @@ Measured on 2026-12-28 with version 1.22.0 (commit 2424e93): three groups of 8 r
 **None of the three brought back players that aim and avoid armour.** In 7,974 generations, no best player hits with 40%, aims ahead in 60% and avoids 60% of the armour in its 40 games. The usual runs had 12 such generations of 3,098, all in run 602.
 
 - **`--extra-games-for 10` is the only one that looks useful.** Training is a little steadier, and 6 of 8 runs aim at the end instead of 4. That can still be chance.
-- **`--same-games on` is not worth it.** The best fitness almost never falls any more, but players adapt to their 5 games. In other games, the best so far have a third fewer points, and those that aim avoid even less armour.
+- **`--same-games on` is not worth it.** The best fitness almost never falls any more, but players adapt to their 5 games. In other games, the best so far have a third fewer points, and those that aim avoid even less armour. [20 games instead of 5](#are-20-same-games-enough) fix most of that, but are no better than the usual ones.
 - **`--survivors 3` changes nothing that can be seen.**
 
 ## Results
@@ -63,6 +63,27 @@ Its fitness in the training games, compared with what its points, hit rate and s
 - Extra games do what they are for: they take away about half of the luck.
 - With the same games, selection keeps whoever suits these 5 games. These runs can't say how much of that is a player that learned something about them, and how much is luck that is kept, because the same games never correct it. The best fitness fell in only 26 of 3027 generations, against 1532 of 3090 in the usual runs. The best player stays the same for up to 88 generations, and a run has only 18 to 39 different ones. So its curves look calm. But each time the best player changes, its points in other games jump by 15 to 24%, as much as usual.
 
+## Are 20 same games enough?
+
+With 5 games that never change, players adapt to these games. With enough of them, playing well there should mean playing well anywhere. So 8 more runs had `--same-games on --games 20` (seeds 601 to 608, 800 million steps, version 1.23.0, commit 09fc340, measured on 2026-12-28). The rules differ a little from the other groups: since rules version 4, armoured asteroids come in from outside.
+
+**20 games fix most of the problem, but don't make better players than the usual new games.** At equal steps:
+
+| | Usual, 5 new games | 5 same games | 20 same games |
+|---|---|---|---|
+| Fitness in training games, compared with other games | 1.8 times | 2.8 times | 1.6 times |
+| Generations in which the best fitness fell | 1532 of 3090 | 26 of 3027 | 6 of 782 |
+| Points, last 10 generations | 5178 | 4733 | 5472 |
+| Points, best so far | 6697 | 4362 | 5279 |
+| Runs that aim at the end | 4 | 6 | 5 |
+| Armour avoided, only runs that aim at the end | 25% | 14% | 23% |
+| Generations per run | 387 | 379 | 99 |
+
+- **The players are as good in games in general as usual ones**, with a quarter of the generations. Seed by seed, the last 10 generations have more points than the usual runs in 4 of 8 and more than with 5 same games in 6 of 8. Neither is a clear difference.
+- **The runs were still rising.** Averages of the last three tenths of the runs, in 40 other games: 4914, 5271 and 5534 points. Longer runs may get further.
+- No best player aims and also avoids armour.
+- Whether it helps that the games are the same is open: 20 new games in every generation would also leave less to luck, and were not tried.
+
 ## Worth watching
 
 They need version 1.22.0 (commit 2424e93) or another one with the same format. 200 games each, picked from many. All four tap a turn key now and then, as a person would, and turn about a quarter of the time:
@@ -81,4 +102,4 @@ Imaginary pickups are on the opposite side of the ship and show what chance coll
 - Extra games for more than 10 players, or more than 10 extra games.
 - Two of the options together.
 - Whether more seeds confirm that extra games help to aim.
-- Why aiming and avoiding armour don't stay together. Less luck alone is not enough.
+- Why aiming and avoiding armour don't stay together. Less luck alone is not enough. [They are lost again even when a training starts from such a player](start-from-player.md).

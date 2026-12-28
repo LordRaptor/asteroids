@@ -44,7 +44,7 @@ Choose *New training* in the start menu. While it runs, the window shows the bes
 
 ### Start from a player
 
-A new training can start from a player of another one instead of random networks. Select a generation in the *History* of a training and press *Start new training from generation…*. This closes the open training, which you can continue later. The form for the new training then shows where it starts from, and *Remove* goes back to random networks. All settings can be others than before, and the rules are those of today.
+A new training can start from a player of another one instead of random networks. Select a generation in the *History* of a training and press *Start new training from generation…*. This closes the open training, which you can continue later. The form for the new training then shows where it starts from, and *Remove* goes back to random networks. All settings can be others than before, and the rules are those of today. [start-from-player.md](docs/benchmarks/start-from-player.md) has the results of 8 such trainings and the best players to watch.
 
 Trainings of some older versions can't be opened any more, but their players can still be used if the version was 1.13 or later: choose *Continue training*, select the training and press *Players…*. It is only read and never changes.
 
@@ -90,7 +90,7 @@ With `--rising-levels on`, a new run also trains at later levels. At first all t
 Every player plays only a few training games, and usually new ones in every generation. So the best score is partly luck, and good players can be lost. Three settings of a new run change that:
 
 - `--extra-games-for N` lets the N players with the highest fitness of each generation play 10 more games, the same for all of them. Then the fitness of all their games together counts, and the best player of the generation is always one of them. `10` is a good value to try, and the generation then has 100 more games. `0` is off and the usual value. [selection.md](docs/benchmarks/selection.md) compares this and the next two options.
-- `--same-games on` lets every generation play the training games of the first one, and the same extra games. So a player that goes on unchanged gets the same points in them again, as long as the start level stays. But players then adapt to these few games, which the test score shows, because its games are others. In 8 trainings the best fitness almost never fell, but players were no better in other games. The usual value is `off`.
+- `--same-games on` lets every generation play the training games of the first one, and the same extra games. So a player that goes on unchanged gets the same points in them again, as long as the start level stays. But players then adapt to these few games, which the test score shows, because its games are others. In 8 trainings the best fitness almost never fell, but players were no better in other games. With `--games 20` they adapted much less, but were no better than usual either. The usual value is `off`.
 - `--survivors N` says how many of the best players of each species go on unchanged, from 0 to 10. The usual value is 1. They take the places of children, and a species usually has only about 15 of 150 players, so a large number leaves few children and slows learning. Species with fewer than 6 players keep none. At the start of a training almost every player can be a species of its own, so nobody survives there.
 
 `--inputs` says what the networks of a new run sense. A run keeps its inputs, because its networks would not understand others:
