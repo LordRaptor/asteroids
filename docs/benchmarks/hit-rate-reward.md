@@ -5,7 +5,7 @@ With `--hit-rate-power X`, the hit rate counts in the fitness of training games.
     hit rate = hits / (shots + 10 for each game)
     fitness  = average points × hit rate ^ X + average seconds
 
-`0` switches it off, which is the usual value. `1` is what this comparison recommends.
+`0` switches it off, which is the usual value. `1` is what the offline comparison recommends. In 8 trainings with it, [one learned to aim and kept it](#training-with-it).
 
 A hit is a single shot that reached an asteroid. Every shot of a volley counts on its own and disappears when it hits, so no weapon can have more hits than shots. Shots that are still flying at the end of a level or game count as misses. Points for pickups are multiplied like all others.
 
@@ -47,7 +47,48 @@ A generation compares averages of 5 games. How often the first player has the hi
 - **All games together, not each game on its own:** both gave the same results within 2%, except for players with few shots. There, single lucky games count more: 196 instead of 161 for the best player of generation 0.
 - **Seconds are not multiplied:** in three first generations, 28 to 49 of 150 players hit nothing in 5 games. They still differ by the time they survive, as without the reward. With a lower limit for the factor instead (0.25 + 0.75 × hit rate), 47 beats 191 in only 83%.
 
+## Training with it
+
+Measured on 2026-12-28: 8 runs with `--hit-rate-power 1` (seeds 601 to 608, commit 4ed2ac1) against the 8 runs with [slowdown](ship-slowdown.md) and the same seeds in [training settings](training.md). Only the reward differs: 800 million steps, `basic` inputs, start levels that don't rise, and **no limit of shots in flight**. The measurements are the same as there. The computer that trained them restarted when the first four runs were at about 30%. They went on from their last saved generation, which by design gives the same results as without the interruption.
+
+**One run of 8 learned to fly, aim and collect pickups together, and kept it.** The others play as without the reward.
+
+Best players of the last 10 generations, 200 games from level 1:
+
+| | Run 606 | The other 7 | All 8 | Without the reward, all 8 |
+|---|---|---|---|---|
+| Points | 8904 | 5093 | 5569 | 5238 |
+| Hit rate | 56% | 23 to 24% | 28% | 23% |
+| Aims ahead of a moving target (50% is chance) | 79% | 48 to 51% | 53% | 48% |
+| Time a turn key is held | 25% | 92 to 100% | 88% | 87% |
+| Armour on collision course avoided | 21% | 82 to 87% | 76% | 84% |
+| Ship lost to armour, of all games | 50% | 10 to 26% | 24% | 19% |
+| Pickups taken / imaginary ones | 0.99 / 0.36 | 0.44 to 1.16 / 0.45 to 0.75 | 0.79 / 0.56 | 0.85 / 0.54 |
+
+Best so far, by the 10 test games, from any generation: 6171 points and 27% hits with the reward, 5740 and 26% without. In run 606 that is generation 256, with 10168 points and 56% hits.
+
+| Points for each seed, 601 to 608 | |
+|---|---|
+| with the reward, last 10 generations | 5278, 4585, 5025, 5298, 5402, 8904, 4727, 5338 |
+| without, last 10 generations | 5748, 4683, 5161, 6133, 4838, 5102, 5257, 4983 |
+
+- **Whether the reward was the reason is open.** Only 3 of 8 seeds have more points with it. Without it, one run of 8 also aimed for a while, but lost it again. One run that keeps it can be chance.
+- **Most players spin.** Seven runs hold a turn key nearly all the time while they fire, so they hit and aim no better than chance.
+- **No player both aims and avoids armour.** Run 606 leaves the way of armour much less often than those that spin.
+
+### Run 606
+
+It starts with players that stand still. From about generation 24 on, they lead moving targets. By generation 60 they also fly: in the end at 62 units per second on average, at rest for 17% of the time, with about 7 stops per game. After generation 30, the best player of every generation hits with at least 40%. They lose the ship in 91% of the games, after 60 seconds on average, mostly to armour.
+
+Generations worth watching, 40 games each. They were picked from many, so their usual points are probably lower:
+
+| Generation | Points | Hit rate | Armour avoided | Pickups taken / imaginary | |
+|---|---|---|---|---|---|
+| 60 | 11466 | 57% | 13% | 1.4 / 0.5 | already flies and aims |
+| 217 | 14856 | 51% | 29% | 2.4 / 0.5 | nearly the most points |
+| 220 | 8043 | 56% | 42% | 1.4 / 0.3 | flies faster, loses only 15% of its games to armour |
+
 ## Not checked
 
-- Whether networks learn to aim with it, and keep it. That needs several long runs with and without the reward.
-- Whether they learn to avoid armoured asteroids less often than without it.
+- More seeds, to see whether the reward makes runs like 606 more frequent.
+- The combination with the [limit of shots in flight](shot-limit.md).
