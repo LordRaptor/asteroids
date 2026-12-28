@@ -30,7 +30,8 @@ public final class TrainCommand {
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
-                        [--inputs basic|danger] [--hit-rate-power X] [--mode levels|survival]
+                        [--inputs basic|danger|toughness] [--hit-rate-power X]
+                        [--mode levels|survival]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
@@ -39,8 +40,9 @@ public final class TrainCommand {
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
             --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
             start at later levels once the players have mastered the earlier ones. --inputs says what the networks
-            sense: basic, or danger to also sense the next collision. --hit-rate-power rewards aiming in training only:
-            the points in the fitness are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
+            sense: basic, danger to also sense the next collision, or toughness to also sense how much armour the
+            nearest asteroids have left. --hit-rate-power rewards aiming in training only: the points in the fitness
+            are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
             With --mode survival, games have no levels: asteroids keep coming until the ship is lost. Such games last at
             most 15 minutes unless --game-minutes says something else, and can't have --rising-levels.
             These can only be chosen for a new run.

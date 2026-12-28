@@ -16,6 +16,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import lu.unreal.asteroids.player.BrainPlayer;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -72,6 +73,33 @@ class TrainingRunTest {
             assertEquals(expected, run.history());
         }
         assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    @Test
+    void continuingWithToughnessEqualsNeverStopping() throws IOException {
+        List<GenerationRecord> expected;
+        try (TrainingRun run = createWithToughness("whole", 1)) {
+            train(run, 4);
+            expected = run.history();
+        }
+        try (TrainingRun run = createWithToughness("parts", 2)) {
+            train(run, 2);
+        }
+        try (TrainingRun run = open("parts", 1)) {
+            assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
+            train(run, 2);
+            assertEquals(expected, run.history());
+        }
+        assertEquals(trainerOf("whole"), trainerOf("parts"));
+    }
+
+    private TrainingRun createWithToughness(String name, int threads) throws IOException {
+        // All connections, so that the networks use the new inputs from the start.
+        Evolution evolution = new Evolution(InputSet.TOUGHNESS, Evolution.allConnections(InputSet.TOUGHNESS), 0.1, 0.2,
+                0.6);
+        RunSettings settings = new RunSettings(name, 42, 20, 2, 3, GameMode.LEVELS, false, World.RULES_VERSION,
+                Worlds.armouredRules(), evolution, Instant.now());
+        return TrainingRun.create(root, settings, threads, SHORT_GAMES, new FileOperations());
     }
 
     @Test

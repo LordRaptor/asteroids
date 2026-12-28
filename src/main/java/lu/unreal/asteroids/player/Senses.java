@@ -42,7 +42,10 @@ public final class Senses {
     private static final int SHIELD = OWN_MOTION + 2;
     private static final int WEAPON = SHIELD + 1;
     private static final int NEAREST_PICKUP = WEAPON + 1;
+    // After the basic inputs, each set has its own.
     private static final int DANGER = NEAREST_PICKUP + 3;
+    /** One input for each sector, and one for the nearest asteroid. */
+    private static final int TOUGHNESS = NEAREST_PICKUP + 3;
 
     private static final double HALF_NEAR_DISTANCE = 200;
     private static final double OBJECT_SPEED = 300;
@@ -55,12 +58,20 @@ public final class Senses {
      */
     private static final double DANGER_SECONDS = 3;
 
+    /**
+     * The toughness of an armoured asteroid that is almost broken. It is still drawn as armoured then, with a thin band.
+     * Never change it, because stored players depend on it.
+     */
+    private static final double LEAST_TOUGHNESS = 0.2;
+
     /** The distance to the nearest asteroid found so far in each sector. */
     private final double[] sectorDistances = new double[SECTORS];
     private final InputSet set;
+    private final boolean readsToughness;
 
     public Senses(InputSet set) {
         this.set = Objects.requireNonNull(set, "set");
+        readsToughness = set == InputSet.TOUGHNESS;
     }
 
     /**
@@ -110,7 +121,8 @@ public final class Senses {
             }
             // Negative inside the asteroid's circle, so that the nearest one is still well defined.
             double distance = toCentre - asteroid.outerRadius();
-            readSectors(asteroid, toCentre, right, ahead, distance, closing, inputs);
+            double toughness = readsToughness ? toughness(asteroid) : 0;
+            readSectors(asteroid, toCentre, right, ahead, distance, closing, toughness, inputs);
             if (distance < nearest) {
                 nearest = distance;
                 inputs[NEAREST_ASTEROID] = right;
@@ -118,13 +130,16 @@ public final class Senses {
                 inputs[NEAREST_ASTEROID + 2] = near(distance);
                 inputs[NEAREST_ASTEROID + 3] = sideways;
                 inputs[NEAREST_ASTEROID + 4] = asteroid.size().radius() / LARGEST_RADIUS;
+                if (readsToughness) {
+                    inputs[TOUGHNESS + SECTORS] = toughness;
+                }
             }
         }
     }
 
     /** Enters an asteroid in every sector that its circle covers, as seen from the ship. */
     private void readSectors(Asteroid asteroid, double toCentre, double right, double ahead, double distance,
-                             double closing, double[] inputs) {
+                             double closing, double toughness, double[] inputs) {
         int first = 0;
         int last = SECTORS - 1;
         if (distance > 0) {
@@ -150,8 +165,19 @@ public final class Senses {
                 sectorDistances[sector] = distance;
                 inputs[2 * sector] = near(distance);
                 inputs[2 * sector + 1] = closing;
+                if (readsToughness) {
+                    inputs[TOUGHNESS + sector] = toughness;
+                }
             }
         }
+    }
+
+    /**
+     * Returns 0 for a normal asteroid. For an armoured one it falls evenly from 1 to {@link #LEAST_TOUGHNESS} with the
+     * hit points that are left, which a person sees as the width of its armour.
+     */
+    private static double toughness(Asteroid asteroid) {
+        return asteroid.armoured() ? LEAST_TOUGHNESS + (1 - LEAST_TOUGHNESS) * asteroid.hitPointShare() : 0;
     }
 
     /** Returns the sector of a direction, from -4 to 4: clockwise from the nose, negative to the left. */

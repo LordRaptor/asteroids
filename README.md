@@ -47,7 +47,8 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
-                       [--rising-levels on|off] [--inputs basic|danger] [--hit-rate-power X] [--mode levels|survival]
+                       [--rising-levels on|off] [--inputs basic|danger|toughness] [--hit-rate-power X]
+                       [--mode levels|survival]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -77,6 +78,7 @@ With `--rising-levels on`, a new run also trains at later levels. At first all t
 |---|---|
 | `basic` (usual) | 28 values: the nearest asteroids all around, the ship itself and the nearest pickup |
 | `danger` | The same, and where the next collision comes from and how soon if the ship keeps its speed |
+| `toughness` | The same as `basic`, and how much armour the nearest asteroids have left, all around and the nearest of all: 0 without armour, 1 with all of it, and never below 0.2 while there is some |
 
 Versions with a limit for shots in flight can't continue runs from before it. The input *weapon ready* tells only whether the cooldown is over, not whether the limit allows a shot.
 

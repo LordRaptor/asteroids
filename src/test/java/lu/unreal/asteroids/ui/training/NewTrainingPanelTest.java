@@ -205,13 +205,13 @@ class NewTrainingPanelTest {
             assertFalse(choice(panel, InputSet.BASIC).isSelected());
             choice(panel, InputSet.BASIC).doClick(0);
             assertEquals("87", find(panel, JTextField.class, "startConnections").getText(), "still all of them");
-            choice(panel, InputSet.DANGER).doClick(0);
+            choice(panel, InputSet.TOUGHNESS).doClick(0);
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
             assertFalse(choice(panel, InputSet.BASIC).isEnabled());
         });
         try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(InputSet.DANGER, run.settings().evolution().inputs());
+            assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
             assertTrue(run.settings().evolution().startsWithAll());
         }
     }

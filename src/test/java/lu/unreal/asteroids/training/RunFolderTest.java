@@ -145,10 +145,10 @@ class RunFolderTest {
             assertRefused(file, good.replace("\"gameMinutes\":10", "\"gameMinutes\":" + wrong), "from 1 to 60: " + wrong);
         }
         String inputs = "\"inputs\":\"DANGER\",";
-        assertRefused(file, good.replace(inputs, ""), "inputs must be one of [BASIC, DANGER]: it is missing");
+        assertRefused(file, good.replace(inputs, ""), "inputs must be one of [BASIC, DANGER, TOUGHNESS]: it is missing");
         for (String wrong : List.of("31", "null", "[\"DANGER\"]")) {
             assertRefused(file, good.replace(inputs, "\"inputs\":" + wrong + ","),
-                    "inputs must be one of [BASIC, DANGER]: " + wrong);
+                    "inputs must be one of [BASIC, DANGER, TOUGHNESS]: " + wrong);
         }
         Files.writeString(file, good.replace(inputs, "\"inputs\":\"RADAR\","));
         String unknown = assertThrows(RunVersionException.class, () -> RunFolder.open(file.getParent())).getMessage();
