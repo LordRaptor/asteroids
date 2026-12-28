@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -33,6 +34,7 @@ import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Origin;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingRun;
@@ -46,6 +48,11 @@ public final class NewTrainingPanel extends Form {
     private final Session session;
     private final Consumer<TrainingRun> created;
     private final JPanel fields = new JPanel(new GridBagLayout());
+    /** The player that the first networks are copies of, or nothing for random networks. */
+    private Optional<Origin> origin = Optional.empty();
+    private final JPanel originRow = new JPanel(new BorderLayout(12, 4));
+    private final JLabel originError = Look.label(" ", Font.PLAIN, 13, Look.ERROR);
+    private final JButton removeOrigin = Look.button("Remove", this::removeOrigin);
     /** The name in the form, unless the user changes it. */
     private String proposedName = "Training " + LocalDate.now();
     private final Field name = new Field(fields, "name", "Name", proposedName);
@@ -84,6 +91,19 @@ public final class NewTrainingPanel extends Form {
      * @param back leaves the form
      */
     public NewTrainingPanel(Session session, Consumer<TrainingRun> created, Runnable back) {
+        this(session, Optional.empty(), created, back);
+    }
+
+    /**
+     * Creates the form for a training that starts from a player, unless the user removes that.
+     *
+     * @param origin the player
+     */
+    public NewTrainingPanel(Session session, Origin origin, Consumer<TrainingRun> created, Runnable back) {
+        this(session, Optional.of(origin), created, back);
+    }
+
+    private NewTrainingPanel(Session session, Optional<Origin> from, Consumer<TrainingRun> created, Runnable back) {
         super("New training", back);
         this.session = session;
         this.created = created;
@@ -127,9 +147,16 @@ public final class NewTrainingPanel extends Form {
         toggle.setBorder(BorderFactory.createEmptyBorder(0, -8, 12, 0));
         JPanel all = new JPanel(new BorderLayout());
         all.setOpaque(false);
-        all.add(fields, BorderLayout.NORTH);
+        JPanel basics = new JPanel(new BorderLayout());
+        basics.setOpaque(false);
+        basics.add(originRow, BorderLayout.NORTH);
+        basics.add(fields);
+        all.add(basics, BorderLayout.NORTH);
         all.add(toggle);
         all.add(advanced, BorderLayout.SOUTH);
+        originRow.setOpaque(false);
+        originRow.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        originRow.setVisible(false);
         JPanel top = new JPanel(new BorderLayout()) {
             /** As narrow as the scroll pane, even if a message about a mistake is wider. */
             @Override
@@ -139,8 +166,47 @@ public final class NewTrainingPanel extends Form {
         };
         top.setOpaque(false);
         top.add(all, BorderLayout.NORTH);
+        from.ifPresent(this::startFrom);
         fill(Look.scrollable(top), List.of(start, folder, backButton()));
         useFolder();
+    }
+
+    private void startFrom(Origin player) {
+        origin = Optional.of(player);
+        String text = "Starts from generation " + Look.number(player.generation()) + " of \u201c" + player.run()
+                + "\u201d: one exact copy, the others changed";
+        JLabel title = Look.label(text, Font.PLAIN, 14, Look.CHAMPION);
+        title.setName("origin");
+        title.setToolTipText(text);
+        originError.setName("originError");
+        originRow.add(title);
+        originRow.add(removeOrigin, BorderLayout.EAST);
+        originRow.add(originError, BorderLayout.SOUTH);
+        originRow.setVisible(true);
+        // The first networks have the connections of the player.
+        startConnections.setVisible(false);
+        inputChoices.get(player.inputs()).setSelected(true);
+        choose(player.inputs());
+    }
+
+    private void removeOrigin() {
+        origin = Optional.empty();
+        originRow.setVisible(false);
+        startConnections.setVisible(true);
+        requestFocusInWindow();
+    }
+
+    /** Shows whether the player can do without the inputs that the chosen ones lack. */
+    private boolean checkOrigin() {
+        try {
+            origin.ifPresent(player -> player.withInputs(inputs));
+            originError.setText(" ");
+            return true;
+        } catch (IllegalArgumentException e) {
+            originError.setText(e.getMessage());
+            originError.setToolTipText(e.getMessage());
+            return false;
+        }
     }
 
     private void addModeChoices() {
@@ -202,6 +268,7 @@ public final class NewTrainingPanel extends Form {
         if (startConnections.isWrong()) {
             checkStartConnections(); // It may be right now.
         }
+        checkOrigin();
     }
 
     private String startConnectionsLabel() {
@@ -305,6 +372,11 @@ public final class NewTrainingPanel extends Form {
             scrollTo(parent, () -> above.getBounds().union(input.getBounds()));
         }
 
+        void setVisible(boolean visible) {
+            above.setVisible(visible);
+            input.setVisible(visible);
+        }
+
         boolean isWrong() {
             return !error.getText().isBlank();
         }
@@ -370,8 +442,14 @@ public final class NewTrainingPanel extends Form {
 
     private static RunSettings settings(String name, long seed, int population, int games, int gameMinutes,
                                         GameMode mode, boolean risingLevels, Evolution evolution) {
+        return settings(name, seed, population, games, gameMinutes, mode, risingLevels, evolution, Optional.empty());
+    }
+
+    private static RunSettings settings(String name, long seed, int population, int games, int gameMinutes,
+                                        GameMode mode, boolean risingLevels, Evolution evolution,
+                                        Optional<Origin> origin) {
         return new RunSettings(name, seed, population, games, gameMinutes, mode, risingLevels, World.RULES_VERSION,
-                Rules.standard(), evolution, Instant.now());
+                Rules.standard(), evolution, Instant.now(), origin);
     }
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */
@@ -410,6 +488,10 @@ public final class NewTrainingPanel extends Form {
                         hitRatePower, survivors, extraGamesFor, gameMinutes)
                 .filter(Field::isWrong).findFirst()
                 .ifPresent(Field::show);
+        if (!checkOrigin()) {
+            scrollTo(originRow, () -> new Rectangle(originRow.getSize()));
+            return false;
+        }
         return right;
     }
 
@@ -445,7 +527,7 @@ public final class NewTrainingPanel extends Form {
                 new Evolution(inputs, startConnections.count(), addNode.decimal(),
                         addConnection.decimal(), weightNudge.decimal(),
                         HitRateReward.ofPower(hitRatePower.decimal()),
-                        new Selection(extraGamesFor.count(), sameGames.isSelected(), survivors.count())));
+                        new Selection(extraGamesFor.count(), sameGames.isSelected(), survivors.count())), origin);
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -473,13 +555,14 @@ public final class NewTrainingPanel extends Form {
         }
         RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
                 settings.gamesPerPlayer(), settings.gameMinutes(), settings.mode(), settings.risingStartLevels(),
-                settings.evolution());
+                settings.evolution(), settings.origin());
         return TrainingRun.create(root, named, threads);
     }
 
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
+        removeOrigin.setEnabled(!busy);
         for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
                 weightNudge, hitRatePower, survivors, extraGamesFor, gameMinutes)) {
             field.input.setEnabled(!busy);

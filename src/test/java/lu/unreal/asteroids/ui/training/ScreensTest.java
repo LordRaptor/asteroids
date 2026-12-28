@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,6 +18,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import lu.unreal.asteroids.training.OldRuns;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.Screens;
@@ -64,6 +66,37 @@ class ScreensTest {
         assertTrue(text(JLabel.class, "status").startsWith("Training: "));
         close();
         await(() -> left.get() == 1);
+    }
+
+    @Test
+    void aPlayerOfAnOldRunStartsANewOne() throws Exception {
+        Path old = OldRuns.copy(OldRuns.FORMAT_7, root);
+        open();
+        click("Continue training");
+        await(() -> text(JTextArea.class, "message").contains("opens paused"));
+        click("Players\u2026");
+        await(() -> shows(JButton.class, "startFrom"));
+        onSwingThread(() -> {
+            assertEquals("Start new training from generation 95", find(screens, JButton.class, "startFrom").getText());
+            find(screens, HistoryPanel.class, null).table().setRowSelectionInterval(0, 0); // The newest one.
+            Records.paint(screens, 1280, 900);
+            Records.paint(screens, 320, 240);
+        });
+        click("startFrom");
+        assertTrue(text(JLabel.class, "origin").contains("generation 400 of \u201climit-602\u201d"));
+        onSwingThread(() -> {
+            find(screens, JTextField.class, "name").setText("run");
+            find(screens, JTextField.class, "population").setText("2");
+            find(screens, JTextField.class, "games").setText("1");
+        });
+        click("Start training");
+        await(() -> shows(JLabel.class, "status"));
+        close();
+        await(() -> left.get() == 1);
+        try (TrainingRun run = TrainingRun.open(root.resolve("run"), 1)) {
+            assertEquals(OldRuns.player(OldRuns.FORMAT_7, 400), run.settings().origin().orElseThrow());
+        }
+        assertTrue(Files.notExists(old.resolve("run.lock")), "the old run was only read");
     }
 
     @Test

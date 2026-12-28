@@ -20,6 +20,7 @@ import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunSummary;
+import lu.unreal.asteroids.training.SavedPlayers;
 import lu.unreal.asteroids.training.TrainingRun;
 
 /** Lists the saved runs and opens one. */
@@ -29,9 +30,11 @@ public final class RunListPanel extends Form {
 
     private final Session session;
     private final Consumer<TrainingRun> opened;
+    private final Consumer<SavedPlayers> showPlayers;
     private final Runs model = new Runs();
     private final JTable table = new JTable(model);
     private final JButton open = Look.button("Open", this::open);
+    private final JButton players = Look.button("Players\u2026", this::readPlayers);
     private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
     /**
@@ -39,13 +42,18 @@ public final class RunListPanel extends Form {
      *
      * @param session knows the folder with all runs
      * @param opened takes over the chosen run, on Swing's thread
+     * @param showPlayers shows the players of the chosen run, which stays closed, on Swing's thread
      * @param back leaves the list
      */
-    public RunListPanel(Session session, Consumer<TrainingRun> opened, Runnable back) {
+    public RunListPanel(Session session, Consumer<TrainingRun> opened, Consumer<SavedPlayers> showPlayers,
+                        Runnable back) {
         super("Continue training", back);
         this.session = session;
         this.opened = opened;
-        fill(Look.scrollable(table), List.of(open, folder, backButton()));
+        this.showPlayers = showPlayers;
+        players.setToolTipText("Start a new training from a player of this one, also if another version of the game made"
+                + " it");
+        fill(Look.scrollable(table), List.of(open, players, folder, backButton()));
         table.getColumnModel().getColumn(0).setPreferredWidth(400);
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(150);
@@ -69,7 +77,10 @@ public final class RunListPanel extends Form {
                 }
             }
         });
-        table.getSelectionModel().addListSelectionListener(_ -> open.setEnabled(table.getSelectedRow() >= 0));
+        table.getSelectionModel().addListSelectionListener(_ -> {
+            open.setEnabled(table.getSelectedRow() >= 0);
+            players.setEnabled(table.getSelectedRow() >= 0);
+        });
         load();
     }
 
@@ -78,6 +89,7 @@ public final class RunListPanel extends Form {
         model.runs = List.of();
         model.fireTableDataChanged();
         open.setEnabled(false);
+        players.setEnabled(false);
         say("Looking for saved trainings\u2026", false);
         Background.run("listing runs", () -> Listing.read(root), listing -> {
             if (root.equals(session.runs())) {
@@ -149,8 +161,27 @@ public final class RunListPanel extends Form {
         });
     }
 
+    private void readPlayers() {
+        int row = table.getSelectedRow();
+        if (row < 0 || !players.isEnabled()) {
+            return;
+        }
+        RunSummary run = model.runs.get(row);
+        setBusy(true);
+        say("Reading the players of \u201c" + run.name() + "\u201d\u2026", false);
+        Background.run("reading players", () -> RunFolder.players(run.folder()), found -> {
+            if (!left()) {
+                showPlayers.accept(found);
+            }
+        }, e -> {
+            setBusy(false);
+            say(Problems.readingPlayers(run.name(), e), true);
+        });
+    }
+
     private void setBusy(boolean busy) {
         open.setEnabled(!busy);
+        players.setEnabled(!busy);
         folder.setEnabled(!busy);
         table.setEnabled(!busy);
         // The message is at the bottom, but whoever has just clicked looks at the list.

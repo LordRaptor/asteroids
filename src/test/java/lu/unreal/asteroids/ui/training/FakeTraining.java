@@ -11,6 +11,7 @@ import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Origin;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
@@ -37,6 +38,8 @@ final class FakeTraining implements Training {
     TrainingLimit limit;
     TrainingService.Limits limits = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
     int threads = 2;
+    /** The player that a new training should start from. */
+    Origin chosen;
     boolean risingStartLevels;
     HitRateReward hitRateReward = HitRateReward.OFF;
     Selection selection = Selection.DEFAULT;
@@ -48,7 +51,7 @@ final class FakeTraining implements Training {
         return new TrainingScreen(listener -> {
             this.listener = listener;
             return this;
-        }, session, start, toMenu);
+        }, session, start, toMenu, origin -> chosen = origin);
     }
 
     void finish(GenerationRecord record, IOException saveFailure) {

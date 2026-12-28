@@ -22,6 +22,8 @@ import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.OldRuns;
+import lu.unreal.asteroids.training.Origin;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
@@ -62,6 +64,50 @@ class NewTrainingPanelTest {
         });
         try (var files = Files.list(root)) {
             assertEquals(0, files.count());
+        }
+    }
+
+    @Test
+    void theOriginIsShownAndUsed() throws Exception {
+        Origin player = OldRuns.player(OldRuns.FORMAT_8, 281);
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), player, created::complete, () -> { });
+            assertTrue(find(panel, JLabel.class, "origin").getText().contains("generation 281 of \u201ctough-607\u201d"));
+            assertTrue(find(panel, JRadioButton.class, "inputs toughness").isSelected());
+            assertFalse(find(panel, JTextField.class, "startConnections").isVisible());
+            assertTrue(panel.check());
+            find(panel, JRadioButton.class, "inputs basic").doClick(0);
+            assertTrue(error(panel, "origin").contains("Choose the inputs toughness"), error(panel, "origin"));
+            assertFalse(panel.check());
+            Records.paint(panel, 1280, 900);
+            Records.paint(panel, 320, 240);
+            find(panel, JRadioButton.class, "inputs toughness").doClick(0);
+            assertTrue(error(panel, "origin").isBlank());
+            type(panel, "name", "run");
+            type(panel, "population", "10");
+            click(panel, "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(Optional.of(player), run.settings().origin());
+            assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
+        }
+    }
+
+    @Test
+    void theOriginCanBeRemoved() throws Exception {
+        onSwingThread(() -> {
+            NewTrainingPanel panel = new NewTrainingPanel(new Session(root), OldRuns.player(OldRuns.FORMAT_8, 281),
+                    created::complete, () -> { });
+            find(panel, JRadioButton.class, "inputs basic").doClick(0);
+            click(panel, "Remove");
+            assertFalse(find(panel, JLabel.class, "origin").getParent().isVisible());
+            assertTrue(find(panel, JTextField.class, "startConnections").isVisible());
+            type(panel, "name", "run");
+            click(panel, "Start training");
+        });
+        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+            assertEquals(Optional.empty(), run.settings().origin());
+            assertEquals(InputSet.BASIC, run.settings().evolution().inputs());
         }
     }
 

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -27,6 +28,8 @@ import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService;
@@ -50,6 +53,7 @@ public final class TrainingScreen extends JPanel {
 
     private final Training training;
     private final Runnable toMenu;
+    private final Consumer<Origin> newTraining;
     private final List<GenerationRecord> records;
     private final ReplayChoice choice;
     private final ReplayPanel replay;
@@ -64,6 +68,7 @@ public final class TrainingScreen extends JPanel {
     private final JButton chartTab = Look.button(CHART, () -> showCard(CHART));
     private final JButton historyTab = Look.button(HISTORY, () -> showCard(HISTORY));
     private final JButton watch = Look.button("Watch", this::watchSelected);
+    private final JButton startFrom = Look.button("", this::startFromSelected);
 
     private final JTextArea rules = notice("rules", Look.WARNING);
     private final JTextArea balance = notice("balance", Look.MUTED);
@@ -104,14 +109,18 @@ public final class TrainingScreen extends JPanel {
      * @param session remembers how much of the computer to use, also for the next run
      * @param start whether to train at once
      * @param toMenu leaves this screen; called once the run is closed
+     * @param newTraining leaves this screen for a new training that starts from a player; called once the run is closed
      */
-    public TrainingScreen(TrainingRun run, Session session, boolean start, Runnable toMenu) {
-        this(listener -> Training.of(run, listener), session, start, toMenu);
+    public TrainingScreen(TrainingRun run, Session session, boolean start, Runnable toMenu,
+                          Consumer<Origin> newTraining) {
+        this(listener -> Training.of(run, listener), session, start, toMenu, newTraining);
     }
 
-    TrainingScreen(Function<TrainingListener, Training> connection, Session session, boolean start, Runnable toMenu) {
+    TrainingScreen(Function<TrainingListener, Training> connection, Session session, boolean start, Runnable toMenu,
+                   Consumer<Origin> newTraining) {
         super(new BorderLayout());
         this.toMenu = toMenu;
+        this.newTraining = newTraining;
         training = connection.apply(new Messages());
         records = new ArrayList<>(training.history());
         nextGeneration = training.nextGeneration();
@@ -176,7 +185,17 @@ public final class TrainingScreen extends JPanel {
         tabs.add(watch, BorderLayout.EAST);
         cardPanel.setOpaque(false);
         cardPanel.add(chart, CHART);
-        cardPanel.add(history, HISTORY);
+        startFrom.setName("startFrom");
+        startFrom.setToolTipText("Closes this training, which can be continued later. The players of the new one descend"
+                + " from this player");
+        JPanel start = row(FlowLayout.LEFT);
+        start.setBorder(BorderFactory.createEmptyBorder(GAP, 0, GAP, 0));
+        start.add(startFrom);
+        JPanel historyCard = new JPanel(new BorderLayout());
+        historyCard.setOpaque(false);
+        historyCard.add(history);
+        historyCard.add(start, BorderLayout.SOUTH);
+        cardPanel.add(historyCard, HISTORY);
         progress.add(tabs, BorderLayout.NORTH);
         progress.add(cardPanel);
         JPanel content = new JPanel(null) {
@@ -427,12 +446,23 @@ public final class TrainingScreen extends JPanel {
     }
 
     private void menu() {
+        closeAndLeave(toMenu);
+    }
+
+    private void startFromSelected() {
+        RunSettings settings = training.settings();
+        Generations.find(records, selected).ifPresent(record -> closeAndLeave(() -> newTraining.accept(
+                new Origin(settings.name(), record.generation(), settings.evolution().inputs(), record.best()))));
+    }
+
+    /** If the last save fails, this screen stays and says so. The next try then leaves it. */
+    private void closeAndLeave(Runnable leave) {
         if (closed) {
-            toMenu.run();
+            leave.run();
         } else {
             close(() -> {
                 if (closeFailure == null) {
-                    toMenu.run();
+                    leave.run();
                 }
             });
         }
@@ -541,6 +571,9 @@ public final class TrainingScreen extends JPanel {
         faster.setEnabled(replay.speed() < ReplayPanel.HIGHEST_SPEED);
         watch.setEnabled(selected >= 0);
         watch.setText(selected >= 0 ? "Watch generation " + Look.number(selected) : "Watch");
+        startFrom.setEnabled(selected >= 0 && (!closing || closed));
+        startFrom.setText(selected >= 0 ? "Start new training from generation " + Look.number(selected)
+                : "Start new training from\u2026");
         menu.setEnabled(!closing || closed);
         show(problem, problemText(state));
         options.update(GenerationRecord.champion(records).orElse(null),
