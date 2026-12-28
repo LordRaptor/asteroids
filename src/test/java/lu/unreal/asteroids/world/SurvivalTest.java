@@ -65,13 +65,13 @@ class SurvivalTest {
     }
 
     @Test
-    void asteroidsEnterOnAnEdgeFarFromTheShip() {
+    void theFirstAsteroidsAreOnAnEdgeFarFromTheShip() {
         SeededRandom random = new SeededRandom(1);
         Rules rules = rulesWith("survival.safeDistance = 400");
         for (double shipX : new double[] {0, 5, 640, 1275}) {
             for (double shipY : new double[] {0, 5, 450, 895}) {
                 for (int i = 0; i < 100; i++) {
-                    Asteroid asteroid = Level.survivor(rules, new Ship(rules, shipX, shipY), random);
+                    Asteroid asteroid = Level.onEdge(rules, new Ship(rules, shipX, shipY), random);
                     assertTrue(asteroid.x() == 0 || asteroid.y() == 0);
                     double distance = Math.hypot(Field.deltaX(asteroid.x(), shipX),
                             Field.deltaY(asteroid.y(), shipY));

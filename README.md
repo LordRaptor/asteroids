@@ -8,7 +8,7 @@ The classic game, and a neural network that learns to play it.
 2. Download `asteroids-<version>.zip` from the [latest release](https://github.com/LordRaptor/asteroids/releases/latest) and unpack it.
 3. In the unpacked folder, start `bin\asteroids.bat` on Windows, or `bin/asteroids` on Linux and macOS.
 
-Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they enter flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
+Keep moving: the brown asteroids with thick armour take 30 hits of the basic weapon, and they come in over an edge, flying straight at the place where your ship is. Step aside. The armour gets thinner with every hit.
 
 Aim: only 4 shots of the basic weapon can fly at once. A miss blocks the next shot until it disappears, a hit frees it at once. Other weapons allow more.
 

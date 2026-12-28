@@ -2,6 +2,9 @@ package lu.unreal.asteroids.world;
 
 /** An item that the ship collects by flying close to it. */
 public final class Pickup {
+    /** How far its picture reaches from its centre. */
+    private static final double RADIUS = 14;
+
     private final PickupType type;
     private final double velocityX;
     private final double velocityY;
@@ -17,6 +20,11 @@ public final class Pickup {
         this.velocityX = velocityX;
         this.velocityY = velocityY;
         this.spin = spin;
+    }
+
+    /** Returns the nearest place at which a pickup is completely inside a playfield of this size, along one axis. */
+    static double inside(double place, double fieldSize) {
+        return Math.clamp(place, RADIUS, fieldSize - RADIUS);
     }
 
     void step() {

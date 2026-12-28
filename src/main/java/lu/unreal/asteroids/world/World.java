@@ -18,7 +18,7 @@ public final class World {
      * than before with the same rules. A new value in {@code balance.json} does not count: whoever wants to
      * repeat a game later must store its rules.
      */
-    public static final int RULES_VERSION = 3;
+    public static final int RULES_VERSION = 4;
     private static final int STEPS_PER_SECOND = 60;
     /** The game time that passes in one step. */
     public static final double STEP_SECONDS = 1.0 / STEPS_PER_SECOND;
@@ -95,7 +95,7 @@ public final class World {
     public static World survival(long seed, Rules rules) {
         World world = new World(seed, 0, rules, GameMode.SURVIVAL, 1, newShip(rules), List.of(), List.of(), List.of());
         for (int i = 0; i < rules.survival.atStart(); i++) {
-            world.asteroids.add(Level.survivor(rules, world.ship, world.survivalRandom));
+            world.asteroids.add(Level.onEdge(rules, world.ship, world.survivalRandom));
         }
         return world;
     }
@@ -177,7 +177,7 @@ public final class World {
             score += rules.survival.pointsPerSecond();
         }
         if (steps % rules.survival.stepsBetween() == 0) {
-            asteroids.add(Level.survivor(rules, ship, survivalRandom));
+            asteroids.add(Level.entering(rules, ship, survivalRandom));
         }
         letArmouredEnter();
     }
@@ -224,7 +224,7 @@ public final class World {
             if (startX * startX + startY * startY > reach * reach) {
                 continue;
             }
-            double time = Polygons.firstHit(asteroid.outlineX(), asteroid.outlineY(),
+            double time = Polygons.firstHit(asteroid.solidX(), asteroid.solidY(),
                     startX, startY, startX + pathX, startY + pathY);
             if (time < firstTime) { // false for NaN
                 firstTime = time;
@@ -240,12 +240,15 @@ public final class World {
         if (asteroid.damage(damage)) {
             score += asteroid.points();
             asteroids.remove(asteroid);
-            dropPickup(asteroid.x(), asteroid.y());
+            dropPickup(asteroid);
             asteroid.split(splitRandom, newParts);
         }
     }
 
-    private void dropPickup(double x, double y) {
+    private void dropPickup(Asteroid asteroid) {
+        // An entering asteroid can break while its centre is outside, where nobody could see the pickup.
+        double x = asteroid.enteringX() ? Pickup.inside(asteroid.x(), Field.WIDTH) : asteroid.x();
+        double y = asteroid.enteringY() ? Pickup.inside(asteroid.y(), Field.HEIGHT) : asteroid.y();
         double roll = pickupRandom.nextDouble();
         if (roll < rules.weaponChance) {
             double kind = pickupRandom.nextDouble();
@@ -314,15 +317,15 @@ public final class World {
         double pathX = wholeStep ? (ship.velocityX() - asteroid.velocityX()) * STEP_SECONDS : 0;
         double pathY = wholeStep ? (ship.velocityY() - asteroid.velocityY()) * STEP_SECONDS : 0;
         double reach = asteroid.outerRadius() + Ship.HULL_RADIUS;
-        if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach) {
+        if (squaredDistanceToPath(x, y, pathX, pathY) > reach * reach || !asteroid.visible()) {
             return false;
         }
         for (int i = 0; i < hullX.length; i++) {
             hullX[i] = x + Ship.HULL_X[i] * cos - Ship.HULL_Y[i] * sin;
             hullY[i] = y + Ship.HULL_X[i] * sin + Ship.HULL_Y[i] * cos;
         }
-        return Polygons.touch(hullX, hullY, asteroid.outlineX(), asteroid.outlineY())
-                || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.outlineX(), asteroid.outlineY(),
+        return Polygons.touch(hullX, hullY, asteroid.solidX(), asteroid.solidY())
+                || wholeStep && Polygons.touchOnPath(hullX, hullY, asteroid.solidX(), asteroid.solidY(),
                         pathX, pathY);
     }
 

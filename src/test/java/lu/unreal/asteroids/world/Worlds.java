@@ -201,6 +201,20 @@ public final class Worlds {
         return new Asteroid(RULES, size, x, y, velocityX, velocityY, 0, new SeededRandom(1));
     }
 
+    /**
+     * An asteroid that comes in over the left edge without spinning, a number of steps after it started just outside.
+     */
+    public static Asteroid entering(AsteroidSize size, double y, double speed, int steps) {
+        Asteroid asteroid = moving(size, 0, 0, speed, 1e-9);
+        if (!asteroid.startOutside(0, y, true, speed)) {
+            throw new IllegalArgumentException("it would not come in");
+        }
+        for (int i = 0; i < steps; i++) {
+            asteroid.step();
+        }
+        return asteroid;
+    }
+
     /** A pickup that neither moves nor spins. */
     public static Pickup pickup(PickupType type, double x, double y) {
         return new Pickup(type, x, y, 0, 0, 0);

@@ -66,7 +66,8 @@ public final class WorldPainter {
     private static Graphics2D paintObjects(Graphics2D g, World world, int width, int height) {
         Graphics2D field = paintBackground(g, width, height);
         for (Asteroid asteroid : world.asteroids()) {
-            atEveryEdge(field, asteroid.x(), asteroid.y(), asteroid.outerRadius() + 1, at -> paint(at, asteroid));
+            atEveryEdge(field, asteroid.x(), asteroid.y(), asteroid.outerRadius() + 1, !asteroid.enteringX(),
+                    !asteroid.enteringY(), at -> paint(at, asteroid));
         }
         for (Pickup pickup : world.pickups()) {
             atEveryEdge(field, pickup.x(), pickup.y(), 14, at -> paint(at, pickup));
@@ -108,8 +109,16 @@ public final class WorldPainter {
 
     /** Draws an object at its place, and again on the opposite side wherever it reaches across an edge. */
     private static void atEveryEdge(Graphics2D g, double x, double y, double radius, Consumer<Graphics2D> object) {
-        for (int column = -1; column <= 1; column++) {
-            for (int row = -1; row <= 1; row++) {
+        atEveryEdge(g, x, y, radius, true, true, object);
+    }
+
+    /** The same, but on the opposite side only along the axes that are stated. */
+    private static void atEveryEdge(Graphics2D g, double x, double y, double radius, boolean acrossX, boolean acrossY,
+                                    Consumer<Graphics2D> object) {
+        int columns = acrossX ? 1 : 0;
+        int rows = acrossY ? 1 : 0;
+        for (int column = -columns; column <= columns; column++) {
+            for (int row = -rows; row <= rows; row++) {
                 double centerX = x + column * Field.WIDTH;
                 double centerY = y + row * Field.HEIGHT;
                 if (centerX + radius > 0 && centerX - radius < Field.WIDTH

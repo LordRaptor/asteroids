@@ -1,5 +1,7 @@
 package lu.unreal.asteroids.world;
 
+import java.util.Arrays;
+
 /** Geometry of closed polygons, given as the coordinates of their corners. They need not be convex. */
 final class Polygons {
     private Polygons() {
@@ -77,6 +79,39 @@ final class Polygons {
             }
         }
         return false;
+    }
+
+    /**
+     * Cuts off what is outside of two limits. If that leaves several pieces, they stay connected by lines along the
+     * limit.
+     *
+     * @param polygon the x and the y of the corners. It is not changed.
+     * @param axis 0 for limits of x, 1 for limits of y
+     * @return the same for what is left, without corners if that is nothing
+     */
+    static double[][] between(double[][] polygon, int axis, double low, double high) {
+        return cut(cut(polygon, axis, low, 1), axis, high, -1);
+    }
+
+    /** Keeps what is above the limit if the sign is 1, and what is below it if the sign is -1. */
+    private static double[][] cut(double[][] polygon, int axis, double limit, int sign) {
+        double[] along = polygon[axis];
+        double[] across = polygon[1 - axis];
+        double[][] left = new double[2][2 * along.length];
+        int count = 0;
+        for (int i = 0, j = along.length - 1; i < along.length; j = i++) {
+            boolean keep = (along[i] - limit) * sign > 0;
+            if (keep != (along[j] - limit) * sign > 0) {
+                left[axis][count] = limit;
+                left[1 - axis][count++] = across[j]
+                        + (across[i] - across[j]) * (limit - along[j]) / (along[i] - along[j]);
+            }
+            if (keep) {
+                left[axis][count] = along[i];
+                left[1 - axis][count++] = across[i];
+            }
+        }
+        return new double[][] {Arrays.copyOf(left[0], count), Arrays.copyOf(left[1], count)};
     }
 
     private static boolean edgesMeet(double ax, double ay, double bx, double by,

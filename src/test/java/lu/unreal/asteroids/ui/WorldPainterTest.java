@@ -29,6 +29,15 @@ class WorldPainterTest {
     }
 
     @Test
+    void enteringAsteroidIsDrawnOnlyWhereItEnters() {
+        World outside = Worlds.with(0, Worlds.ship(640, 450), Worlds.entering(AsteroidSize.LARGE, 450, 60, 0));
+        assertFalse(anyGreen(paint(outside, 1280, 900), 0, 1280), "not visible yet");
+        World entering = Worlds.with(0, Worlds.ship(640, 450), Worlds.entering(AsteroidSize.LARGE, 450, 60, 60));
+        assertTrue(anyGreen(paint(entering, 1280, 900), 0, 100), "left side");
+        assertFalse(anyGreen(paint(entering, 1280, 900), 100, 1280), "everywhere else");
+    }
+
+    @Test
     void wideWindowHasBlackBars() {
         BufferedImage image = paint(world, 1920, 900);
         assertTrue(allBlack(image, 0, 320), "left bar");
