@@ -65,8 +65,8 @@ final class Descendants {
         JsonObject saved = JsonParser.parseString(neat.toJson()).getAsJsonObject();
         saved.add("history", history);
         // The copies change as every child does later. Most of them still aim as well as the player, although they score
-        // less, and about one in seven plays exactly alike. Smaller changes keep more points in this generation, but not in
-        // the next ones.
+        // less, and about one in seven plays exactly alike. Smaller changes keep more points in this generation, but little of
+        // that is left in the next one.
         return Trainer.create(Neat.fromJson(saved.toString()), settings,
                 List.of(Genome.of(player.brainKind(), nodes, player.connections())));
     }
