@@ -25,6 +25,7 @@ import javax.swing.JTextField;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService.State;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,8 @@ class OptionsPanelTest {
         for (String part : new String[] {training.folder().toString(), "Seed: 42", "Players per generation: 150",
                 "Games per player: 5", "Longest game in minutes: 7", "Generation 1", "Best fitness: 100", "Species: 5", "took 1.5 seconds",
                 "first network: all", "new node: 0.125", "new connection: 0.25",
-                "Weight nudge: 0.5", "Reward for aiming: off", "Inputs: basic, the nearest asteroids"}) {
+                "Weight nudge: 0.5", "Reward for aiming: off", "Extra games for the best: off",
+                "Training games: new ones in every generation", "Inputs: basic, the nearest asteroids"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
     }
@@ -193,6 +195,22 @@ class OptionsPanelTest {
                 "Best fitness \u00D7 hits, not points: 100", "Average fitness \u00D7 hits, not points: 50"}) {
             assertTrue(text.contains(part), part + " in " + text);
         }
+    }
+
+    @Test
+    void detailsTellHowTheBestAreChosen() throws Exception {
+        training.selection = new Selection(12, true, 3);
+        create((_, _, _, _) -> RESULT);
+        String text = text("details");
+        for (String part : new String[] {"Survivors per species: 3",
+                "Extra games for the best: 10 for each of the best 12 players",
+                "Training games: the same in every generation", "Best fitness, average of 15 games: 100",
+                "Average fitness: 50"}) {
+            assertTrue(text.contains(part), part + " in " + text);
+        }
+        training.hitRateReward = HitRateReward.ofPower(1);
+        update();
+        assertTrue(text("details").contains("Best fitness \u00D7 hits, not points, average of 15 games: 100"));
     }
 
     @Test

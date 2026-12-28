@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.GameMode;
@@ -35,11 +36,13 @@ import org.junit.jupiter.api.io.TempDir;
 class RunFolderTest {
     private static final RunSettings SETTINGS =
             new RunSettings("first try", Long.MIN_VALUE + 1, 4, 3, 3, 7, Worlds.rulesWith("ship.thrust = 123.456"),
-                    new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789, new HitRateReward(1.5, 4)),
+                    new Evolution(InputSet.BASIC, 0, 0.123, 0.456, 0.789, new HitRateReward(1.5, 4),
+                            new Selection(3, false, 0)),
                     Instant.parse("2026-12-26T10:15:30.123456789Z"));
 
     private static final RunSettings RISING = new RunSettings("run", Long.MIN_VALUE + 1, 4, 3, 10, GameMode.LEVELS,
-            true, 7, Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3, new HitRateReward(2, 7)),
+            true, 7, Worlds.RULES, new Evolution(InputSet.DANGER, 6, 0.1, 0.2, 0.3, new HitRateReward(2, 7),
+            new Selection(2, true, 4)),
             Instant.EPOCH);
 
     @TempDir
@@ -81,13 +84,14 @@ class RunFolderTest {
         Path folder = createWith(3);
         Path file = folder.resolve("run.json");
         String good = Files.readString(file);
-        assertTrue(good.startsWith("{\"format\":8,"), good);
-        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 7, "an older version", 9,
+        assertTrue(good.startsWith("{\"format\":9,"), good);
+        Map<Integer, String> versions = new TreeMap<>(Map.of(1, "an older version", 8, "an older version", 10,
                 "a newer version"));
         for (Map.Entry<Integer, String> version : versions.entrySet()) {
             // Such as the first formats, which had fewer values.
-            Files.writeString(file, good.replace("\"format\":8", "\"format\":" + version.getKey())
-                    .replace(",\"hitRatePower\":1.5,\"extraMisses\":4", ""));
+            Files.writeString(file, good.replace("\"format\":9", "\"format\":" + version.getKey())
+                    .replace(",\"hitRatePower\":1.5,\"extraMisses\":4,"
+                            + "\"playersWithExtraGames\":3,\"sameGames\":false,\"survivorsPerSpecies\":0", ""));
             Map<String, String> before = contents(folder);
             String message = assertThrows(RunVersionException.class, () -> RunFolder.open(folder)).getMessage();
             assertTrue(message.contains(version.getValue()) && message.endsWith("format " + version.getKey()), message);
@@ -112,6 +116,24 @@ class RunFolderTest {
     }
 
     @Test
+    void asManySurviveAsTheStoredEvolutionSays() {
+        // With all connections, the first players are of one species.
+        int all = Evolution.allConnections(InputSet.BASIC);
+        for (int survivors : new int[] {0, 1, 3}) {
+            Trainer started = NeatDefaults.newTrainer(new RunSettings("run", 1, 40, 1, 3, 1, Worlds.RULES,
+                    new Evolution(InputSet.BASIC, all, 0.1, 0.2, 0.6).with(new Selection(0, false, survivors)),
+                    Instant.EPOCH));
+            Trainer opened = Trainer.fromJson(started.toJson());
+            List<Genome> best = opened.genomes().reversed();
+            GenerationReport report = opened.evolveTogether(
+                    (genomes, _) -> IntStream.range(0, genomes.size()).asDoubleStream().toArray());
+            assertEquals(1, report.species().size());
+            assertEquals(best.subList(0, survivors), opened.genomes().subList(0, survivors));
+            assertNotEquals(best.get(survivors), opened.genomes().get(survivors));
+        }
+    }
+
+    @Test
     void malformedSettingsAreRefusedAndNothingChanges() throws IOException {
         Path file;
         try (RunFolder run = RunFolder.create(root, RISING)) {
@@ -121,14 +143,16 @@ class RunFolderTest {
         try (RunFolder run = RunFolder.open(file.getParent())) {
             assertEquals(RISING, run.settings());
         }
-        assertRefused(file, good.replace("\"format\":8", "\"format\":8.9"), "format must be a whole number");
+        assertRefused(file, good.replace("\"format\":9", "\"format\":9.9"), "format must be a whole number");
         String evolution = "\"evolution\":{\"inputs\":\"DANGER\",\"startingConnections\":6,\"addNode\":0.1,"
-                + "\"addConnection\":0.2,\"weightNudge\":0.3,\"hitRatePower\":2.0,\"extraMisses\":7}";
+                + "\"addConnection\":0.2,\"weightNudge\":0.3,\"hitRatePower\":2.0,\"extraMisses\":7,"
+                + "\"playersWithExtraGames\":2,\"sameGames\":true,\"survivorsPerSpecies\":4}";
         assertTrue(good.contains(evolution), good);
         assertRefused(file, good.replace(evolution + ",", ""), "evolution is missing");
         assertRefused(file, good.replace(evolution, "\"evolution\":null"), "evolution is missing");
         for (String name : List.of("startingConnections", "addNode", "addConnection", "weightNudge", "gameMinutes",
-                "hitRatePower", "extraMisses")) {
+                "hitRatePower", "extraMisses", "playersWithExtraGames",
+                "survivorsPerSpecies")) {
             for (String wrong : List.of("null", "[3]", "{}", "\"ALL\"", "\"3\"")) {
                 assertRefused(file, good.replaceFirst("\"" + name + "\":[0-9.]+", "\"" + name + "\":" + wrong),
                         name + " must be a number: " + wrong);
@@ -157,11 +181,17 @@ class RunFolderTest {
                 "mode must be one of [LEVELS, SURVIVAL]: it is missing");
         assertRefused(file, good.replace("\"mode\":\"LEVELS\"", "\"mode\":\"SURVIVAL\""),
                 "Survival games have no levels");
-        String rising = "\"risingStartLevels\":true,";
-        assertRefused(file, good.replace(rising, ""), "risingStartLevels must be true or false: it is missing");
-        for (String wrong : List.of("\"true\"", "1", "null")) {
-            assertRefused(file, good.replace(rising, "\"risingStartLevels\":" + wrong + ","),
-                    "risingStartLevels must be true or false: " + wrong);
+        for (String name : List.of("risingStartLevels", "sameGames")) {
+            assertRefused(file, good.replace("\"" + name + "\"", "\"x\""),
+                    name + " must be true or false: it is missing");
+            for (String wrong : List.of("\"true\"", "1", "null")) {
+                assertRefused(file, good.replace("\"" + name + "\":true", "\"" + name + "\":" + wrong),
+                        name + " must be true or false: " + wrong);
+            }
+        }
+        assertRefused(file, good.replace("PerSpecies\":4", "PerSpecies\":11"), "Must be from 0 to 10: 11");
+        for (int wrong : new int[] {1, 5}) {
+            assertRefused(file, good.replace("ExtraGames\":2", "ExtraGames\":" + wrong), "from 2 to ");
         }
         assertRefused(file, good.replace("\"gamesPerPlayer\":3", "\"gamesPerPlayer\":1"), "at least 2 to also start at later levels");
     }

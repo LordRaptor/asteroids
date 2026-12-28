@@ -33,6 +33,7 @@ import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
+import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.omnius.genome.Genome;
@@ -343,6 +344,13 @@ final class OptionsPanel extends JPanel implements Scrollable {
         HitRateReward reward = settings.evolution().hitRateReward();
         text.append("\nReward for aiming: ")
                 .append(reward.isOn() ? "hit rate to the power of " + reward.power() : "off");
+        Selection selection = settings.evolution().selection();
+        text.append("\nSurvivors per species: ").append(selection.survivorsPerSpecies())
+                .append("\nExtra games for the best: ")
+                .append(selection.hasExtraGames() ? Selection.EXTRA_GAMES + " for each of the best "
+                        + Look.number(selection.playersWithExtraGames()) + " players" : "off")
+                .append("\nTraining games: ")
+                .append(selection.sameGames() ? "the same in every generation" : "new ones in every generation");
         text.append("\nMode: ").append(settings.mode().label());
         boolean rising = settings.risingStartLevels();
         if (rising) {
@@ -351,7 +359,9 @@ final class OptionsPanel extends JPanel implements Scrollable {
         if (record != null) {
             text.append("\n\nGeneration ").append(Look.number(record.generation()))
                     .append(rising ? "\nTest score from level 1: " : "\nTest score: ").append(Look.number(record.testScore()))
-                    .append(reward.isOn() ? "\nBest fitness \u00D7 hits, not points: " : "\nBest fitness: ")
+                    .append(reward.isOn() ? "\nBest fitness \u00D7 hits, not points" : "\nBest fitness")
+                    .append(selection.hasExtraGames() ? ", average of " + settings.gamesOfTheBest() + " games: "
+                            : ": ")
                     .append(Look.number(record.bestFitness()))
                     .append(reward.isOn() ? "\nAverage fitness \u00D7 hits, not points: " : "\nAverage fitness: ")
                     .append(Look.number(record.averageFitness()))

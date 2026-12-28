@@ -11,16 +11,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.genome.Genome;
+import lu.unreal.omnius.training.Trainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -348,7 +353,7 @@ class TrainingRunTest {
         HitRateReward reward = new HitRateReward(1.5, 3);
         Evolution usual = Evolution.DEFAULT;
         Evolution evolution = new Evolution(usual.inputs(), usual.startingConnections(), usual.addNode(),
-                usual.addConnection(), usual.weightNudge(), reward);
+                usual.addConnection(), usual.weightNudge(), reward, usual.selection());
         List<List<GenerationRecord>> histories = new ArrayList<>();
         for (int threads : new int[] {1, 4}) {
             RunSettings settings = new RunSettings("run" + threads, 42, 20, 2, 3, GameMode.LEVELS, true,
@@ -382,6 +387,141 @@ class TrainingRunTest {
                         .mastered() ? 1 : 0;
             }
             start = new StartLevels(start).after(mastered).highest();
+        }
+    }
+
+    private static final List<Selection> STEADY = List.of(new Selection(4, false, 1), new Selection(0, true, 0),
+            new Selection(4, true, 3));
+
+    /** With rising start levels and the reward for aiming, because both have rules of their own for the games. */
+    private TrainingRun createSteady(String name, GameMode mode, Selection selection, int threads)
+            throws IOException {
+        Evolution usual = Evolution.DEFAULT;
+        Evolution evolution = new Evolution(usual.inputs(), usual.startingConnections(), usual.addNode(),
+                usual.addConnection(), usual.weightNudge(), new HitRateReward(1.5, 3), selection);
+        return TrainingRun.create(root, new RunSettings(name, 42, 20, 3, 3, mode, mode == GameMode.LEVELS,
+                World.RULES_VERSION, Worlds.RULES, evolution, Instant.now()), threads, SHORT_GAMES,
+                new FileOperations());
+    }
+
+    @Test
+    void theBestAreChosenByAllTheirGames() throws IOException {
+        for (GameMode mode : GameMode.values()) {
+            for (Selection selection : STEADY) {
+                String name = "run " + mode + STEADY.indexOf(selection);
+                createSteady(name, mode, selection, 1).close();
+                int changed = 0;
+                for (int generation = 0; generation < 4; generation++) {
+                    changed += assertGenerationIsChosenByAllGames(name, generation) ? 1 : 0;
+                }
+                assertEquals(selection.playersWithExtraGames() > 0, changed > 0, name);
+            }
+        }
+    }
+
+    /** Plays a generation by hand and compares everything with the run. Returns whether the extra games changed the fitness. */
+    private boolean assertGenerationIsChosenByAllGames(String name, int generation) throws IOException {
+        Trainer trainer;
+        StartLevels levels;
+        RunSettings settings;
+        try (RunFolder run = RunFolder.open(root.resolve(name))) {
+            settings = run.settings();
+            RunSettings used = settings;
+            trainer = run.trainer().orElseGet(() -> NeatDefaults.newTrainer(used));
+            levels = run.startLevels();
+        }
+        GenerationRecord record;
+        StartLevels next;
+        try (TrainingRun run = open(name, 2)) {
+            record = run.trainGeneration(NEVER);
+            next = run.startLevels();
+        }
+        Selection selection = settings.evolution().selection();
+        HitRateReward reward = settings.evolution().hitRateReward();
+        int seeds = selection.sameGames() ? 0 : generation;
+        List<List<GameResult>> games = new ArrayList<>();
+        for (Genome genome : trainer.genomes()) {
+            List<GameResult> played = new ArrayList<>();
+            for (int game = 0; game < 3; game++) {
+                played.add(play(settings, genome, Seeds.training(42, seeds, game), levels.of(game, 3)));
+            }
+            games.add(played);
+        }
+        double[] fitness = games.stream().mapToDouble(reward::fitness).toArray();
+        List<Integer> byFitness = IntStream.range(0, 20).boxed()
+                .sorted(Comparator.comparingDouble((Integer i) -> -fitness[i])).toList();
+        int best = byFitness.getFirst();
+        double[] scores = fitness.clone();
+        if (selection.playersWithExtraGames() > 0) {
+            List<Integer> chosen = byFitness.subList(0, selection.playersWithExtraGames());
+            for (int player : chosen) {
+                for (int game = 0; game < Selection.EXTRA_GAMES; game++) {
+                    games.get(player).add(play(settings, trainer.genomes().get(player),
+                            Seeds.extra(42, seeds, game), levels.of(game, Selection.EXTRA_GAMES)));
+                }
+            }
+            double[] all = chosen.stream().mapToDouble(player -> reward.fitness(games.get(player))).toArray();
+            Selection.useAllGames(scores, chosen, all);
+            best = chosen.stream().max(Comparator.comparingDouble((Integer i) -> reward.fitness(games.get(i)))
+                    .thenComparing(Comparator.reverseOrder())).orElseThrow();
+        }
+        Genome winner = trainer.genomes().get(best);
+        assertEquals(winner, record.best());
+        assertEquals(reward.fitness(games.get(best)), record.bestFitness());
+        assertEquals(Arrays.stream(fitness).average().orElseThrow(), record.averageFitness(), 1e-9);
+        double points = 0;
+        for (int game = 0; game < Seeds.TEST_GAMES; game++) {
+            points += play(settings, winner, Seeds.test(game), 1).score();
+        }
+        assertEquals(points / Seeds.TEST_GAMES, record.testScore());
+        if (settings.risingStartLevels()) {
+            int mastered = 0;
+            for (int game = 0; game < StartLevels.GAMES; game++) {
+                mastered += play(settings, winner, Seeds.startLevel(42, generation, game), levels.highest())
+                        .mastered() ? 1 : 0;
+            }
+            assertEquals(levels.after(mastered), next);
+        }
+        assertEquals(winner, trainer.evolveTogether((_, _) -> scores).best(), "Omnius sees the same best player");
+        try (RunFolder run = RunFolder.open(root.resolve(name))) {
+            assertEquals(trainer.toJson(), run.trainer().orElseThrow().toJson());
+        }
+        return !Arrays.equals(fitness, scores);
+    }
+
+    private static GameResult play(RunSettings settings, Genome genome, long seed, int startLevel) {
+        return new TrainingGame(seed, settings, new BrainPlayer(genome, settings.evolution().inputs()), SHORT_GAMES,
+                startLevel).play(NEVER);
+    }
+
+    @Test
+    void steadierSelectionDependsOnNothingElse() throws IOException {
+        for (Selection selection : STEADY) {
+            String whole = "whole" + STEADY.indexOf(selection);
+            String parts = "parts" + STEADY.indexOf(selection);
+            List<GenerationRecord> expected;
+            try (TrainingRun run = createSteady(whole, GameMode.LEVELS, selection, 1)) {
+                train(run, 5);
+                expected = run.history();
+            }
+            try (TrainingRun run = createSteady(parts, GameMode.LEVELS, selection, 4)) {
+                train(run, 2);
+                int normal = 20 * 3;
+                int extra = selection.playersWithExtraGames() * Selection.EXTRA_GAMES;
+                assertEquals(normal + extra, run.gamesPerGeneration());
+                // During the training games, the extra ones, and those after them.
+                for (int games : new int[] {normal / 2, normal + extra / 2, normal + extra}) {
+                    assertThrows(CancellationException.class,
+                            () -> run.trainGeneration(() -> run.finishedGames() >= games));
+                    assertEquals(0, run.finishedGames());
+                }
+            }
+            try (TrainingRun run = open(parts, 3)) {
+                assertEquals(selection, run.settings().evolution().selection());
+                train(run, 3);
+                assertEquals(expected, run.history());
+            }
+            assertEquals(trainerOf(whole), trainerOf(parts));
         }
     }
 
