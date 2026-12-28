@@ -42,8 +42,7 @@ public final class TrainingRun implements AutoCloseable {
         this.folder = folder;
         this.maxSteps = maxSteps;
         startLevels = folder.startLevels();
-        trainer = folder.trainerJson().map(Trainer::fromJson)
-                .orElseGet(() -> NeatDefaults.newTrainer(folder.settings()));
+        trainer = folder.trainer().orElseGet(() -> NeatDefaults.newTrainer(folder.settings()));
         AtomicInteger number = new AtomicInteger();
         pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
             Thread thread = new Thread(task, "training-game-" + number.incrementAndGet() + " of "

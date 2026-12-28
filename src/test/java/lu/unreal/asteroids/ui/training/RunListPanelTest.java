@@ -5,6 +5,7 @@ import static lu.unreal.asteroids.ui.training.Records.onSwingThread;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.awt.Cursor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,6 +47,30 @@ class RunListPanelTest {
         open();
         try (TrainingRun run = opened.get(20, TimeUnit.SECONDS)) {
             assertEquals("run", run.settings().name());
+        }
+    }
+
+    @Test
+    void cursorShowsThatOpeningTakesTime() throws Exception {
+        create("run").close();
+        show(root);
+        awaitMessage("opens paused");
+        onSwingThread(() -> {
+            find(panel, JButton.class, "Open").doClick(0);
+            // The result can only arrive after this.
+            assertEquals(Cursor.WAIT_CURSOR, panel.getCursor().getType());
+        });
+        opened.get(20, TimeUnit.SECONDS).close();
+    }
+
+    @Test
+    void cursorIsNormalAgainAfterAFailure() throws Exception {
+        try (TrainingRun _ = create("run")) {
+            show(root);
+            awaitMessage("opens paused");
+            open();
+            awaitMessage("already open");
+            onSwingThread(() -> assertEquals(Cursor.DEFAULT_CURSOR, panel.getCursor().getType()));
         }
     }
 

@@ -83,8 +83,8 @@ public final class RunFolder implements AutoCloseable {
     private final FileChannel lock;
     private final RunSettings settings;
     private final CopyOnWriteArrayList<GenerationRecord> records;
-    /** The trainer state that was found when the run was opened. */
-    private final String openedTrainer;
+    /** The trainer that was found when the run was opened, or {@code null}. */
+    private final Trainer openedTrainer;
     private final StartLevels openedStartLevels;
     private final List<String> warnings;
     private volatile int nextGeneration;
@@ -448,19 +448,22 @@ public final class RunFolder implements AutoCloseable {
      * @param nextGeneration the number of finished generations according to the trainer
      * @param historyLength how much of the history file is kept by the next save
      * @param oldHistory the whole history file, if the next save cuts off something that can't be made again
-     * @param trainer the state of the trainer, or {@code null} at the start
+     * @param trainer the trainer, or {@code null} at the start
      * @param startLevels those of the next generation
      * @param trainerIsGood whether it comes from {@code trainer.json} and not from the backup
      */
     private record Contents(List<GenerationRecord> records, int nextGeneration, long historyLength,
-                            byte[] oldHistory, String trainer, StartLevels startLevels,
+                            byte[] oldHistory, Trainer trainer, StartLevels startLevels,
                             boolean trainerIsGood, List<String> warnings) {
         static final Contents EMPTY =
                 new Contents(List.of(), 0, 0, null, null, StartLevels.FIRST, false, List.of());
     }
 
-    /** A state of the trainer that was read without problems. */
-    private record SavedTrainer(String json, StartLevels startLevels, int generations, boolean current) {
+    /** A trainer that was read without problems. */
+    private record SavedTrainer(Trainer trainer, StartLevels startLevels, boolean current) {
+        int generations() {
+            return trainer.generation();
+        }
     }
 
     private static Contents readContents(Path folder, RunSettings settings, FileOperations files)
@@ -471,6 +474,9 @@ public final class RunFolder implements AutoCloseable {
         List<SavedTrainer> trainers = new ArrayList<>();
         boolean damaged = false;
         for (String name : List.of(TRAINER, BACKUP)) {
+            if (!trainers.isEmpty() && history.isComplete(trainers.getFirst().generations())) {
+                break; // Reading the backup as well would take as long again.
+            }
             byte[] trainer = readIfThere(folder.resolve(name), files);
             if (trainer == null) {
                 problems.add(name + " is missing");
@@ -488,23 +494,23 @@ public final class RunFolder implements AutoCloseable {
             return startAgain(folder, content, history, damaged, problems);
         }
         // The backup is better if only the last record is lost, because training makes it again.
-        SavedTrainer trainer = trainers.stream().filter(one -> history.isComplete(one.generations)).findFirst()
+        SavedTrainer trainer = trainers.stream().filter(one -> history.isComplete(one.generations())).findFirst()
                 .orElse(trainers.getFirst());
         List<String> warnings = new ArrayList<>();
         if (!trainer.current) {
             warnings.add("The last save is damaged, so training goes on from the one before, after "
-                    + trainer.generations + " generations. " + (problems.isEmpty() ? HISTORY + ": " + history.problem()
+                    + trainer.generations() + " generations. " + (problems.isEmpty() ? HISTORY + ": " + history.problem()
                             : String.join("; ", problems)));
         }
-        List<GenerationRecord> records = history.before(trainer.generations);
-        int lost = trainer.generations - records.size();
+        List<GenerationRecord> records = history.before(trainer.generations());
+        int lost = trainer.generations() - records.size();
         if (lost > 0) {
             warnings.add("The best players of " + lost + " generations are lost, because " + HISTORY + " is damaged: "
                     + history.problem() + ". Training goes on exactly as before.");
         }
         int length = history.lengthOf(records.size());
         boolean cutsDamagedLines = lost > 0 && content != null && content.length > length;
-        return new Contents(records, trainer.generations, length, cutsDamagedLines ? content : null, trainer.json,
+        return new Contents(records, trainer.generations(), length, cutsDamagedLines ? content : null, trainer.trainer,
                 trainer.startLevels, trainer.current, warnings);
     }
 
@@ -525,28 +531,21 @@ public final class RunFolder implements AutoCloseable {
 
     private static SavedTrainer readTrainer(String content, RunSettings settings, boolean current) {
         JsonObject state = JsonParser.parseString(content).getAsJsonObject();
-        String trainer = state.getAsJsonObject("trainer").toString();
-        int generations = finishedGenerations(trainer, settings);
-        if (wholeNumber(state, "generation") != generations) {
-            throw new IllegalArgumentException("generation must be " + generations + ", as in the trainer");
+        Trainer trainer = Trainer.fromJson(state.getAsJsonObject("trainer").toString());
+        if (trainer.neat().seed() != settings.seed() || trainer.genomes().size() != settings.population()
+                || trainer.neat().settings().inputs() != settings.evolution().inputs().count()) {
+            throw new IllegalArgumentException("it belongs to another run");
         }
-        return new SavedTrainer(trainer, new StartLevels(wholeNumber(state, "highestStartLevel")), generations, current);
+        if (wholeNumber(state, "generation") != trainer.generation()) {
+            throw new IllegalArgumentException("generation must be " + trainer.generation() + ", as in the trainer");
+        }
+        return new SavedTrainer(trainer, new StartLevels(wholeNumber(state, "highestStartLevel")), current);
     }
 
     /** The content of the file with the trainer. The number of generations is first, so that it can be found quickly. */
     private String trainerFile(String trainer, StartLevels startLevels) {
         return "{\"generation\":" + nextGeneration + ",\"highestStartLevel\":" + startLevels.highest()
                 + ",\"trainer\":" + trainer + "}";
-    }
-
-    /** Returns the number of generations in the state of a trainer, after checking all of it. */
-    private static int finishedGenerations(String json, RunSettings settings) {
-        Trainer trainer = Trainer.fromJson(json);
-        if (trainer.neat().seed() != settings.seed() || trainer.genomes().size() != settings.population()
-                || trainer.neat().settings().inputs() != settings.evolution().inputs().count()) {
-            throw new IllegalArgumentException("it belongs to another run");
-        }
-        return trainer.generation();
     }
 
     /**
@@ -664,8 +663,8 @@ public final class RunFolder implements AutoCloseable {
         return List.copyOf(records);
     }
 
-    /** The state of the trainer when the run was opened, or nothing if no generation was finished. */
-    Optional<String> trainerJson() {
+    /** The trainer as it was saved, for whoever trains the run, or nothing if no generation was finished. */
+    Optional<Trainer> trainer() {
         return Optional.ofNullable(openedTrainer);
     }
 
