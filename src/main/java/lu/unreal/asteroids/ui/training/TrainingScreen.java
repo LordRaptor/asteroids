@@ -119,7 +119,11 @@ public final class TrainingScreen extends JPanel {
         network.setBackground(Look.BACKGROUND);
         network.setForeground(Look.TEXT);
         replay = new ReplayPanel(choice, training.settings(), network);
-        options = new OptionsPanel(training, session::setThreads, Evaluation::of);
+        replay.setAsteroidPoints(session.asteroidPoints());
+        options = new OptionsPanel(training, session::setThreads, session.asteroidPoints(), shown -> {
+            session.setAsteroidPoints(shown);
+            replay.setAsteroidPoints(shown);
+        }, Evaluation::of);
         optionsView = Look.scrollable(options);
         // The width must not depend on the height of the text, which depends on the width.
         optionsView.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);

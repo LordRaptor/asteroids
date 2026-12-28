@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import lu.unreal.asteroids.ui.training.Session;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -27,6 +28,7 @@ final class PlayPanel extends JPanel {
     private final Runnable toMenu;
     private final Rules rules;
     private final GameMode mode;
+    private final Session session;
     private final WorldPainter painter = new WorldPainter();
     private final KeyboardPlayer player = new KeyboardPlayer();
     private final StepClock clock = new StepClock();
@@ -50,11 +52,14 @@ final class PlayPanel extends JPanel {
     /** The window around this panel, or {@code null}. */
     private Window window;
 
-    PlayPanel(Runnable toMenu, Rules rules, GameMode mode) {
+    /** @param session remembers whether the points for asteroids are shown, also for the next game */
+    PlayPanel(Runnable toMenu, Rules rules, GameMode mode, Session session) {
         super(new BorderLayout());
         this.toMenu = toMenu;
         this.rules = rules;
         this.mode = mode;
+        this.session = session;
+        painter.setAsteroidPoints(session.asteroidPoints());
         setFocusable(true);
         startGame();
     }
@@ -101,8 +106,15 @@ final class PlayPanel extends JPanel {
         if (running()) {
             show(new TextMenu("PAUSED", Color.WHITE, "")
                     .with("Continue", this::resume)
+                    .withSwitch("Asteroid points", session.asteroidPoints(), this::showAsteroidPoints)
                     .with("Menu", toMenu));
         }
+    }
+
+    private void showAsteroidPoints(boolean shown) {
+        session.setAsteroidPoints(shown);
+        painter.setAsteroidPoints(shown);
+        repaint();
     }
 
     private void show(TextMenu newMenu) {
