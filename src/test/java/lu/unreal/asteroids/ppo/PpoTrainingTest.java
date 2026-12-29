@@ -20,7 +20,7 @@ class PpoTrainingTest {
             new PpoLearning(130, 24, List.of(8), 3e-4, 0, 0.995, 0.95, 0.01, 2, 16);
 
     private static PpoSetup setup(long seed, InputSet inputs, GameMode mode) {
-        return new PpoSetup(seed, inputs, mode, 4, 240, 2, Worlds.RULES);
+        return new PpoSetup(seed, inputs, mode, 4, 240, 2, Worlds.RULES, Penalties.NONE);
     }
 
     @Test

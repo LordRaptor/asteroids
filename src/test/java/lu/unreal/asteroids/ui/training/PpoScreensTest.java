@@ -27,6 +27,7 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.training.PlayerRecord;
 import lu.unreal.asteroids.training.PpoRun;
@@ -211,14 +212,17 @@ class PpoScreensTest {
             type(panel, "population", "x");
             type(panel, "layers", "8,x");
             type(panel, "epochs", "0");
+            type(panel, "shipLossPenalty", "10001");
             type(panel, "worlds", "4");
             type(panel, "stepsPerRound", "4");
             assertFalse(panel.check());
-            for (String name : List.of("layers", "epochs")) {
+            for (String name : List.of("layers", "epochs", "shipLossPenalty")) {
                 assertFalse(find(panel, JLabel.class, name + "Error").getText().isBlank(), name);
             }
             type(panel, "layers", "8");
             type(panel, "epochs", "3");
+            type(panel, "shipLossPenalty", "2500");
+            type(panel, "turnChangePenalty", "15");
             assertFalse(panel.check(), "too few decisions for the minibatches");
             assertFalse(find(panel, JLabel.class, "minibatchesError").getText().isBlank());
             type(panel, "minibatches", "2");
@@ -234,6 +238,7 @@ class PpoScreensTest {
             assertEquals(new PpoLearning(4, 4, List.of(8), PpoLearning.DEFAULT.learningRate(), 0,
                     PpoLearning.DEFAULT.discount(), PpoLearning.DEFAULT.advantageDecay(),
                     PpoLearning.DEFAULT.entropyBonus(), 3, 2), run.settings().learning());
+            assertEquals(new Penalties(2500, 15), run.settings().penalties());
             assertEquals(InputSet.DANGER, run.settings().inputs());
             assertEquals(GameMode.SURVIVAL, run.settings().mode());
             assertEquals(200, run.settings().roundsBetweenSaves());

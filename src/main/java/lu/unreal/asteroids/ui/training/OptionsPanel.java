@@ -368,6 +368,10 @@ final class OptionsPanel extends JPanel implements Scrollable {
         return text.toString();
     }
 
+    private static String penalty(int points) {
+        return points == 0 ? "none" : Look.number(points) + " points";
+    }
+
     private static void addPpo(StringBuilder text, PpoRunSettings settings, RoundRecord record) {
         PpoLearning learning = settings.learning();
         text.append("\nMode: ").append(settings.mode().label())
@@ -386,7 +390,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nDiscount: ").append(PpoLearning.text(learning.discount()))
                 .append("\nAdvantage decay: ").append(PpoLearning.text(learning.advantageDecay()))
                 .append("\nPasses over each round: ").append(learning.epochs())
-                .append("\nMinibatches: ").append(learning.minibatches());
+                .append("\nMinibatches: ").append(learning.minibatches())
+                .append("\nPenalty for losing the ship, only for learning: ")
+                .append(penalty(settings.penalties().shipLost()))
+                .append("\nPenalty for changing between left and right, only for learning: ")
+                .append(penalty(settings.penalties().turnChange()));
         if (record != null) {
             text.append("\n\nRound ").append(Look.number(record.round()))
                     .append("\nTest score, average points in ").append(settings.testGames()).append(" games: ")

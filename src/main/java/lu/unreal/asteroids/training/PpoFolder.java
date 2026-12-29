@@ -31,6 +31,7 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.ppo.GameTotals;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.ppo.PpoTraining;
 import lu.unreal.asteroids.world.GameMode;
@@ -63,7 +64,9 @@ final class PpoFolder implements AutoCloseable {
      * Raise it whenever the files change in a way that this or an earlier version would misread. It is far above that
      * of {@link RunFolder}, so that versions that know nothing of PPO call these runs too new, and not damaged.
      */
-    private static final int FORMAT = 101;
+    private static final int FORMAT = 102;
+    /** Has no penalties. Runs without them are still written like this, so that nothing changes for them. */
+    private static final int FORMAT_WITHOUT_PENALTIES = 101;
     private static final int PROTOTYPE_FORMAT = 1;
 
     private static final String LOG = "log.csv";
@@ -191,7 +194,8 @@ final class PpoFolder implements AutoCloseable {
 
     private static JsonObject toJson(PpoRunSettings settings) {
         JsonObject json = new JsonObject();
-        json.addProperty("format", FORMAT);
+        boolean penalised = !settings.penalties().equals(Penalties.NONE);
+        json.addProperty("format", penalised ? FORMAT : FORMAT_WITHOUT_PENALTIES);
         json.addProperty("method", Method.PPO.name());
         json.addProperty("name", settings.name());
         json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
@@ -215,6 +219,12 @@ final class PpoFolder implements AutoCloseable {
         learns.addProperty("epochs", learning.epochs());
         learns.addProperty("minibatches", learning.minibatches());
         json.add("learning", learns);
+        if (penalised) {
+            JsonObject penalties = new JsonObject();
+            penalties.addProperty("shipLost", settings.penalties().shipLost());
+            penalties.addProperty("turnChange", settings.penalties().turnChange());
+            json.add("penalties", penalties);
+        }
         json.addProperty("rulesVersion", settings.rulesVersion());
         json.addProperty("created", settings.created().toString());
         json.add("rules", JsonParser.parseString(settings.rules().toJson()));
@@ -234,12 +244,14 @@ final class PpoFolder implements AutoCloseable {
             if (isFromPrototype(json) && format == PROTOTYPE_FORMAT) {
                 return readPrototype(json, folder, files);
             }
-            if (format == FORMAT) {
+            if (format == FORMAT || format == FORMAT_WITHOUT_PENALTIES) {
                 return new PpoRunSettings(name(json, folder), Long.parseLong(json.get("seed").getAsString()),
                         RunFiles.readInputs(json, file), RunFiles.readMode(json), wholeNumber(json, "gameMinutes"),
                         wholeNumber(json, "stepsPerDecision"), wholeNumber(json, "roundsBetweenSaves"),
-                        readLearning(json.getAsJsonObject("learning")), wholeNumber(json, "rulesVersion"),
-                        RunFiles.readRules(json.getAsJsonObject("rules"), file), created(json, file));
+                        readLearning(json.getAsJsonObject("learning")),
+                        format == FORMAT ? readPenalties(json.getAsJsonObject("penalties")) : Penalties.NONE,
+                        wholeNumber(json, "rulesVersion"), RunFiles.readRules(json.getAsJsonObject("rules"), file),
+                        created(json, file));
             }
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
@@ -247,6 +259,10 @@ final class PpoFolder implements AutoCloseable {
         throw new RunVersionException(file + (format > FORMAT ? NEWER
                 : " was written by an older version of the game, and this one can't read it") + ": format " + format,
                 false, null);
+    }
+
+    private static Penalties readPenalties(JsonObject json) {
+        return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"));
     }
 
     private static PpoLearning readLearning(JsonObject json) {
@@ -273,7 +289,7 @@ final class PpoFolder implements AutoCloseable {
         PpoLearning learning = readPrototypeLearning(folder, files);
         return new PpoRunSettings(name(json, folder), Long.parseLong(json.get("seed").getAsString()), InputSet.BASIC,
                 GameMode.LEVELS, seconds / 60, wholeNumber(json, "stepsPerDecision"),
-                wholeNumber(json, "roundsBetweenSaves"), learning,
+                wholeNumber(json, "roundsBetweenSaves"), learning, Penalties.NONE,
                 wholeNumber(json, "rulesVersion"), RunFiles.readRules(json.getAsJsonObject("rules"), file),
                 created(json, file));
     }

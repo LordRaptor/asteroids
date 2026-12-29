@@ -19,6 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
@@ -40,7 +41,7 @@ public final class TrainCommand {
                         [--inputs basic|danger|toughness] [--worlds N] [--steps-per-round N]
                         [--steps-per-decision N] [--rounds-between-saves N] [--layers N,N,...] [--learning-rate X]
                         [--planned-rounds N] [--discount X] [--advantage-decay X] [--entropy X] [--epochs N]
-                        [--minibatches N]
+                        [--minibatches N] [--ship-loss-penalty N] [--turn-change-penalty N]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations,
@@ -77,6 +78,9 @@ public final class TrainCommand {
             value, they never change. --discount says how much a reward still counts one decision earlier, and
             --advantage-decay how far ahead real rewards are used instead of estimates. The network learns --epochs
             times from each round, in --minibatches parts.
+            --ship-loss-penalty (up to 10000) and --turn-change-penalty (up to 1000) make the network avoid losing its
+            ship and changing directly between left and right. They are in points, but count only for learning, never in
+            any score. 0 is off and the usual value.
 
             Except for limits, threads and the folder, these can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
@@ -87,7 +91,8 @@ public final class TrainCommand {
             "--hit-rate-power", "--extra-games-for", "--same-games", "--survivors", "--from", "--from-generation");
     private static final Set<String> PPO_OPTIONS = Set.of("--rounds", "--worlds", "--steps-per-round",
             "--steps-per-decision", "--rounds-between-saves", "--layers", "--learning-rate", "--planned-rounds",
-            "--discount", "--advantage-decay", "--entropy", "--epochs", "--minibatches");
+            "--discount", "--advantage-decay", "--entropy", "--epochs", "--minibatches", "--ship-loss-penalty",
+            "--turn-change-penalty");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -425,6 +430,8 @@ public final class TrainCommand {
                             decimal("--advantage-decay", 1).orElse(learning.advantageDecay()),
                             decimal("--entropy", 1).orElse(learning.entropyBonus()),
                             whole("--epochs", learning.epochs()), whole("--minibatches", learning.minibatches())),
+                    new Penalties(whole("--ship-loss-penalty", settings.penalties().shipLost()),
+                            whole("--turn-change-penalty", settings.penalties().turnChange())),
                     settings.rulesVersion(), settings.rules(), settings.created());
         } catch (IllegalArgumentException e) {
             throw new UsageException(e.getMessage());
@@ -776,7 +783,9 @@ public final class TrainCommand {
                 + ", learning rate " + PpoLearning.text(learning.learningRate()) + ", planned rounds " + learning.plannedRounds()
                 + ", discount " + learning.discount() + ", advantage decay " + learning.advantageDecay()
                 + ", entropy bonus " + learning.entropyBonus() + ", passes over each round " + learning.epochs()
-                + ", minibatches " + learning.minibatches();
+                + ", minibatches " + learning.minibatches() + ", penalty for a lost ship "
+                + settings.penalties().shipLost() + ", penalty for changing between left and right "
+                + settings.penalties().turnChange();
     }
 
     private static String describe(RunSettings settings) {
