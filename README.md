@@ -61,7 +61,7 @@ The run keeps the network after some rounds as a player to watch: after each of 
 
 A run is saved after every 50 rounds, or 200 with survival games. Running games can't be saved, so all are cut off then and start anew. A pause loses nothing, but closing the window loses the rounds since the last save. The status line says how many that would be. They are played again when you continue, with the same results.
 
-Two penalties under *Advanced* can make it play more like a person: one for losing the ship, and one for each direct change between turning left and right. Both are off unless you set them. They are in points, but only the network notices them while it learns: no score, chart or test ever contains them. A beginner earns so little that already 1,000 points for the ship teach it to flee first, and to shoot much later. So the penalties usually begin only after round 500, when it can play. Until then, the training is the same as one without them. [ppo.md](docs/benchmarks/ppo.md#penalties) explains the sizes.
+Three penalties under *Advanced* can make it play more like a person: one for losing the ship, one for each direct change between turning left and right, and one for being close to an asteroid. The last one is what each second costs in which the ship touches an asteroid. It falls evenly to 0 at a distance that you can set, and costs nothing while the ship has a shield. All are off unless you set them. They are in points, but only the network notices them while it learns: no score, chart or test ever contains them. A beginner earns so little that already 1,000 points for the ship teach it to flee first, and to shoot much later. So the penalties usually begin only after round 500, when it can play. Until then, the training is the same as one without them. [ppo.md](docs/benchmarks/ppo.md#penalties) explains the sizes.
 
 Rising start levels, the reward for aiming, extra games and starting from a player only exist with NEAT. [ppo.md](docs/benchmarks/ppo.md) has the reasons for the settings, and how well it learns.
 
@@ -91,7 +91,7 @@ asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--thr
                        [--layers N,N,...] [--learning-rate X] [--planned-rounds N] [--discount X]
                        [--advantage-decay X] [--entropy X] [--epochs N] [--minibatches N]
                        [--ship-loss-penalty N] [--turn-change-penalty N]
-                       [--penalties-from-round N]
+                       [--closeness-penalty N] [--closeness-distance N] [--penalties-from-round N]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -123,7 +123,9 @@ With `--method ppo`, these settings of a new run say how the network learns. The
 | `--epochs`, `--minibatches` | 4, 16 | How often the network learns from each round, and in how many parts |
 | `--ship-loss-penalty` | 0 | What losing the ship costs, up to 10,000 points. Only for learning, not in any score. Games that are cut off cost nothing. |
 | `--turn-change-penalty` | 0 | What each direct change between turning left and right costs, up to 1,000 points. Only for learning, not in any score. |
-| `--penalties-from-round` | 500 | The round after which both penalties begin. With 0 they count from the start, but large ones then teach a beginner to flee and not to shoot. Without penalties it means nothing. |
+| `--closeness-penalty` | 0 | What each second costs in which the ship touches an asteroid, up to 1,000 points. It falls evenly to 0 at the distance below. Only for learning, not in any score. Nothing while the ship has a shield. |
+| `--closeness-distance` | 100 | The free space between ship and asteroid from which on closeness costs nothing, from 10 to 400 units; the playfield is 1280x900. Without the penalty it means nothing. |
+| `--penalties-from-round` | 500 | The round after which all penalties begin. With 0 they count from the start, but large ones then teach a beginner to flee and not to shoot. Without penalties it means nothing. |
 
 `--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
@@ -163,7 +165,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with an existing name | *Continue training* |
 | `--method` | *New training*, *How to train* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
-| `--worlds`, `--steps-per-round`, `--steps-per-decision`, `--rounds-between-saves`, `--layers`, `--learning-rate`, `--planned-rounds`, `--discount`, `--advantage-decay`, `--entropy`, `--epochs`, `--minibatches`, `--ship-loss-penalty`, `--turn-change-penalty`, `--penalties-from-round` | *New training*, *Advanced*, once PPO is chosen |
+| `--worlds`, `--steps-per-round`, `--steps-per-decision`, `--rounds-between-saves`, `--layers`, `--learning-rate`, `--planned-rounds`, `--discount`, `--advantage-decay`, `--entropy`, `--epochs`, `--minibatches`, `--ship-loss-penalty`, `--turn-change-penalty`, `--closeness-penalty`, `--closeness-distance`, `--penalties-from-round` | *New training*, *Advanced*, once PPO is chosen |
 | `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power`, `--extra-games-for`, `--same-games`, `--survivors` | *New training*, *Advanced* |
 | `--mode` | *New training*, *Game* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |

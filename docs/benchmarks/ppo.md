@@ -77,11 +77,20 @@ So PPO got about as many points as evolution, in another way: it shoots better a
 
 ## Penalties
 
-The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that. They are off by default. The comparison is at the end of this section.
+The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that, and a third one against flying close to asteroids. They are off by default. The comparison of the first two is at the end of this section.
 
 **Losing the ship.** With the discount of 0.995, a decision looks about 13 seconds ahead. A player that makes 235 points a second, like the long training, therefore loses about 3,000 points of future rewards with its ship already, or somewhat less, because it would not live forever. A penalty of 1,000 adds a third to that, 3,000 doubles it, and 10,000 makes it four times as much. But a beginner makes only 7 to 30 points a second in the first 50 rounds, so its ship is worth 100 to 400 points to it, and even a penalty of 1,000 is several times as much. The penalty then teaches it first of all to flee. In training nothing ends a game in which it only flees, before the time limit, while test games end after 20 seconds without a hit.
 
 **Changing direction.** The penalty counts if the ship turned left in one decision and right in the next, or the other way round. A decision without turning in between avoids it, so look for restless steering of that kind too. The network doesn't sense where it turned last, so it can only learn to be steadier in general. At 2 changes a second, 30 points each are a quarter of what the long training earns, but for a beginner they are more than it earns.
+
+**Being close to an asteroid.** Players trained with PPO typically have about 90 units of free space to the nearest asteroid, and less than 100 for over half of the time; the favourite player of NEAT has 163. This penalty is given in points per second, so it means the same with any number of steps per decision. It counts fully when the ship touches an asteroid and falls evenly to 0 at a distance, usually 100 units: with 300 points and 100 units, a free space of 50 costs 150 points a second, or 10 in a usual decision. Only the nearest asteroid counts, and armoured ones count like all others.
+
+- The free space is measured between circles around the ship and around the farthest corner of the asteroid. Most outlines don't fill their circle, so it can be 0 shortly before a collision.
+- It is measured as a person sees it: across the edges of the playfield, but not for an asteroid that is still entering, which counts only where it really is, and only once some of it is visible.
+- With a shield, that of a new ship or of a pickup, closeness costs nothing, because ramming is fine then.
+- It is measured once, at the end of each decision, and multiplied by the time that the decision lasted. In the usual 1/15 of a second hardly anything moves far, and a decision in which the game ends costs only the time that was played.
+
+A ship that lives longer also pays for longer. If closeness costs more than the player earns near asteroids, losing the ship ends the costs, so a large penalty could even make that attractive. That is one more reason to let it begin only when the player can play.
 
 **Large penalties from the start can stop learning.** In short trials of 300 rounds with one seed, a player with 3,000 for the ship mostly fled and shot little, and one with 100 for changing direction hardly learned to shoot. 1,000 and 30 only delayed learning. The same 3,000 did no visible harm to a player that had trained for 300 rounds without it. So penalties usually begin after round 500. In the long training, most of the progress came before that. A training without penalties is the same until then, so their effect can be compared with the same player.
 
