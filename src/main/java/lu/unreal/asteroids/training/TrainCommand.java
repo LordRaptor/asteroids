@@ -42,7 +42,7 @@ public final class TrainCommand {
                         [--steps-per-decision N] [--rounds-between-saves N] [--layers N,N,...] [--learning-rate X]
                         [--planned-rounds N] [--discount X] [--advantage-decay X] [--entropy X] [--epochs N]
                         [--minibatches N] [--ship-loss-penalty N] [--turn-change-penalty N]
-                        [--penalties-from-round N]
+                        [--closeness-penalty N] [--closeness-distance N] [--penalties-from-round N]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations,
@@ -80,9 +80,12 @@ public final class TrainCommand {
             --advantage-decay how far ahead real rewards are used instead of estimates. The network learns --epochs
             times from each round, in --minibatches parts.
             --ship-loss-penalty (up to 10000) and --turn-change-penalty (up to 1000) make the network avoid losing its
-            ship and changing directly between left and right. They are in points, but count only for learning, never in
-            any score. 0 is off and the usual value. Large ones teach a beginner to flee and not to shoot, so they only
-            begin after round --penalties-from-round, usually 500; with 0, they count from the start.
+            ship and changing directly between left and right. --closeness-penalty (up to 1000) makes it keep away from
+            asteroids: it is what each second costs in which the ship touches one, and falls evenly to 0 where the space
+            between them is --closeness-distance, from 10 to 400 units and usually 100. It costs nothing with a shield.
+            Penalties are in points, but count only for learning, never in any score. 0 is off and the usual value.
+            Large ones teach a beginner to flee and not to shoot, so they only begin after round
+            --penalties-from-round, usually 500; with 0, they count from the start.
 
             Except for limits, threads and the folder, these can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
@@ -94,7 +97,7 @@ public final class TrainCommand {
     private static final Set<String> PPO_OPTIONS = Set.of("--rounds", "--worlds", "--steps-per-round",
             "--steps-per-decision", "--rounds-between-saves", "--layers", "--learning-rate", "--planned-rounds",
             "--discount", "--advantage-decay", "--entropy", "--epochs", "--minibatches", "--ship-loss-penalty",
-            "--turn-change-penalty", "--penalties-from-round");
+            "--turn-change-penalty", "--closeness-penalty", "--closeness-distance", "--penalties-from-round");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -435,6 +438,9 @@ public final class TrainCommand {
                             whole("--epochs", learning.epochs()), whole("--minibatches", learning.minibatches())),
                     new Penalties(whole("--ship-loss-penalty", penalties.shipLost()),
                             whole("--turn-change-penalty", penalties.turnChange()),
+                            whole("--closeness-penalty", penalties.closeness()),
+                            whole("--closeness-distance", penalties.closeness() == 0
+                                    ? Penalties.USUAL_DISTANCE : penalties.closenessDistance()),
                             whole("--penalties-from-round", penalties.equals(Penalties.NONE)
                                     ? Penalties.USUAL_AFTER_ROUND : penalties.afterRound())),
                     settings.rulesVersion(), settings.rules(), settings.created());
@@ -790,7 +796,10 @@ public final class TrainCommand {
                 + ", entropy bonus " + learning.entropyBonus() + ", passes over each round " + learning.epochs()
                 + ", minibatches " + learning.minibatches() + ", penalty for a lost ship "
                 + settings.penalties().shipLost() + ", penalty for changing between left and right "
-                + settings.penalties().turnChange() + (settings.penalties().equals(Penalties.NONE) ? ""
+                + settings.penalties().turnChange() + ", penalty for each second close to an asteroid "
+                + settings.penalties().closeness() + (settings.penalties().closeness() == 0 ? ""
+                        : ", which counts below a distance of " + settings.penalties().closenessDistance())
+                + (settings.penalties().equals(Penalties.NONE) ? ""
                         : ", penalties count after round " + settings.penalties().afterRound());
     }
 

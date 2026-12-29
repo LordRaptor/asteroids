@@ -64,7 +64,9 @@ final class PpoFolder implements AutoCloseable {
      * Raise it whenever the files change in a way that this or an earlier version would misread. It is far above that
      * of {@link RunFolder}, so that versions that know nothing of PPO call these runs too new, and not damaged.
      */
-    private static final int FORMAT = 102;
+    private static final int FORMAT = 103;
+    /** Has no penalty for closeness. Runs without it are still written like this. */
+    private static final int FORMAT_WITHOUT_CLOSENESS = 102;
     /** Has no penalties. Runs without them are still written like this, so that nothing changes for them. */
     private static final int FORMAT_WITHOUT_PENALTIES = 101;
     private static final int PROTOTYPE_FORMAT = 1;
@@ -195,7 +197,9 @@ final class PpoFolder implements AutoCloseable {
     private static JsonObject toJson(PpoRunSettings settings) {
         JsonObject json = new JsonObject();
         boolean penalised = !settings.penalties().equals(Penalties.NONE);
-        json.addProperty("format", penalised ? FORMAT : FORMAT_WITHOUT_PENALTIES);
+        boolean closenessCosts = settings.penalties().closeness() > 0;
+        json.addProperty("format", closenessCosts ? FORMAT
+                : penalised ? FORMAT_WITHOUT_CLOSENESS : FORMAT_WITHOUT_PENALTIES);
         json.addProperty("method", Method.PPO.name());
         json.addProperty("name", settings.name());
         json.addProperty("seed", Long.toString(settings.seed())); // Many JSON tools round large numbers.
@@ -223,6 +227,10 @@ final class PpoFolder implements AutoCloseable {
             JsonObject penalties = new JsonObject();
             penalties.addProperty("shipLost", settings.penalties().shipLost());
             penalties.addProperty("turnChange", settings.penalties().turnChange());
+            if (closenessCosts) {
+                penalties.addProperty("closeness", settings.penalties().closeness());
+                penalties.addProperty("closenessDistance", settings.penalties().closenessDistance());
+            }
             penalties.addProperty("afterRound", settings.penalties().afterRound());
             json.add("penalties", penalties);
         }
@@ -245,12 +253,13 @@ final class PpoFolder implements AutoCloseable {
             if (isFromPrototype(json) && format == PROTOTYPE_FORMAT) {
                 return readPrototype(json, folder, files);
             }
-            if (format == FORMAT || format == FORMAT_WITHOUT_PENALTIES) {
+            if (format >= FORMAT_WITHOUT_PENALTIES && format <= FORMAT) {
                 return new PpoRunSettings(name(json, folder), Long.parseLong(json.get("seed").getAsString()),
                         RunFiles.readInputs(json, file), RunFiles.readMode(json), wholeNumber(json, "gameMinutes"),
                         wholeNumber(json, "stepsPerDecision"), wholeNumber(json, "roundsBetweenSaves"),
                         readLearning(json.getAsJsonObject("learning")),
-                        format == FORMAT ? readPenalties(json.getAsJsonObject("penalties")) : Penalties.NONE,
+                        format == FORMAT_WITHOUT_PENALTIES ? Penalties.NONE
+                                : readPenalties(json.getAsJsonObject("penalties"), format),
                         wholeNumber(json, "rulesVersion"), RunFiles.readRules(json.getAsJsonObject("rules"), file),
                         created(json, file));
             }
@@ -262,10 +271,13 @@ final class PpoFolder implements AutoCloseable {
                 false, null);
     }
 
-    private static Penalties readPenalties(JsonObject json) {
+    private static Penalties readPenalties(JsonObject json, int format) {
         // The trainings that compared the first penalties don't have it, because theirs always counted.
         int afterRound = json.has("afterRound") ? wholeNumber(json, "afterRound") : 0;
-        return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"), afterRound);
+        boolean closenessCosts = format > FORMAT_WITHOUT_CLOSENESS;
+        return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"),
+                closenessCosts ? wholeNumber(json, "closeness") : 0,
+                closenessCosts ? wholeNumber(json, "closenessDistance") : 0, afterRound);
     }
 
     private static PpoLearning readLearning(JsonObject json) {
