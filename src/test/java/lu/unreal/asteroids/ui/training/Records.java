@@ -11,12 +11,20 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
+import lu.unreal.asteroids.ppo.PpoLearning;
+import lu.unreal.asteroids.ppo.PpoSetup;
+import lu.unreal.asteroids.ppo.PpoTraining;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.PpoRunSettings;
+import lu.unreal.asteroids.training.RoundRecord;
+import lu.unreal.asteroids.world.GameMode;
+import lu.unreal.asteroids.world.Worlds;
 import lu.unreal.omnius.genome.Activation;
 import lu.unreal.omnius.genome.BrainKind;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
+import lu.unreal.omnius.ppo.Policy;
 import lu.unreal.omnius.training.Trainer;
 import lu.unreal.omnius.training.TrainerSettings;
 
@@ -61,6 +69,26 @@ final class Records {
             double noise = Math.sin(i * 12.9898) * 43758.5453;
             noise -= Math.floor(noise);
             records.add(record(i, 150 + 8000 * progress * (0.6 + 0.4 * noise), 60 + 3000 * progress * (0.8 + 0.2 * noise)));
+        }
+        return records;
+    }
+
+    static final PpoRunSettings PPO = PpoRunSettings.usual("ppo", 1, GameMode.LEVELS).withTimes(1, 4, 50);
+    private static final Policy POLICY =
+            PpoTraining.create(new PpoSetup(1, InputSet.BASIC, GameMode.LEVELS, 4, 600, 50, Worlds.RULES),
+                    PpoLearning.DEFAULT.withRound(1, 4, 1, 1)).policy();
+
+    static RoundRecord round(int number, double testScore, double trainingAverage) {
+        return new RoundRecord(number, POLICY, testScore, trainingAverage);
+    }
+
+    /** Players of a run with PPO that get better, with the gaps between their rounds that a real run has. */
+    static List<RoundRecord> rounds(int players) {
+        List<RoundRecord> records = new ArrayList<>();
+        int number = 0;
+        for (GenerationRecord like : history(players)) {
+            records.add(round(number, like.testScore(), number == 0 ? Double.NaN : like.averageFitness()));
+            number += Math.clamp(number / 10, 1, 250);
         }
         return records;
     }

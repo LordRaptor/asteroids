@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -18,19 +19,17 @@ import java.util.function.IntToLongFunction;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
 import lu.unreal.asteroids.player.BrainPlayer;
-import lu.unreal.asteroids.world.Rules;
-import lu.unreal.asteroids.world.World;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.GenerationReport;
 import lu.unreal.omnius.training.Trainer;
 
 /**
- * A training run that is saved after every generation. The results depend only on its settings: not on the number of
- * threads, nor on how often it was closed and opened again.
+ * A run that evolves networks and is saved after every generation. The results depend only on its settings: not on the
+ * number of threads, nor on how often it was closed and opened again.
  *
  * <p>Only one thread at a time may train or close it. The other methods are safe from any thread.
  */
-public final class TrainingRun implements AutoCloseable {
+public final class TrainingRun implements Run {
     private final RunFolder folder;
     private final Trainer trainer;
     private final int maxSteps;
@@ -53,11 +52,6 @@ public final class TrainingRun implements AutoCloseable {
             thread.setPriority(Thread.NORM_PRIORITY - 1);
             return thread;
         });
-    }
-
-    /** The number of threads that leaves one core free for the display. */
-    public static int defaultThreads() {
-        return Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
     }
 
     /**
@@ -109,32 +103,17 @@ public final class TrainingRun implements AutoCloseable {
         }
     }
 
+    @Override
     public RunSettings settings() {
         return folder.settings();
     }
 
-    /** The folder with the files of this run. */
+    @Override
     public Path folder() {
         return folder.folder();
     }
 
-    /**
-     * Whether the balance in {@code balance.json} is another one than that of this run. The run keeps its own, so
-     * this is no problem, but its players learn another game than the one that is played from the menu.
-     */
-    public boolean balanceChanged() {
-        return !settings().rules().equals(Rules.standard());
-    }
-
-    /**
-     * Whether the run was started by a version of the game that plays differently, so that replays of old players can
-     * differ from their games.
-     */
-    public boolean rulesChanged() {
-        return settings().rulesVersion() != World.RULES_VERSION;
-    }
-
-    /** What was wrong with the files when the run was opened, in sentences for the user. Usually empty. */
+    @Override
     public List<String> warnings() {
         return folder.warnings();
     }
@@ -144,10 +123,7 @@ public final class TrainingRun implements AutoCloseable {
         return folder.nextGeneration();
     }
 
-    /**
-     * The finished generations in their order, as a list that never changes. If the history file was damaged, some
-     * can be missing, so a position in the list need not be the number of a generation.
-     */
+    @Override
     public List<GenerationRecord> history() {
         return folder.history();
     }
@@ -159,7 +135,18 @@ public final class TrainingRun implements AutoCloseable {
 
     /** The generation with the best player so far, by test score. */
     public Optional<GenerationRecord> champion() {
-        return GenerationRecord.champion(history());
+        return PlayerRecord.champion(history());
+    }
+
+    @Override
+    public int next() {
+        return nextGeneration();
+    }
+
+    /** {@inheritDoc} A generation can't be interrupted, so a pause has to wait for its end. */
+    @Override
+    public Optional<PlayerRecord> train(BooleanSupplier closing, BooleanSupplier pausing) {
+        return Optional.of(trainGeneration(closing));
     }
 
     /**
@@ -364,15 +351,12 @@ public final class TrainingRun implements AutoCloseable {
         }
     }
 
-    /** How many games are played at the same time. */
+    @Override
     public int threads() {
         return pool.getCorePoolSize();
     }
 
-    /**
-     * Changes how many games are played at the same time, also during a generation. That does not change the results.
-     * Threads that are no longer wanted finish their game first. Safe from any thread.
-     */
+    @Override
     public synchronized void setThreads(int threads) {
         checkThreads(threads);
         // The core size must never be above the maximum.
@@ -383,6 +367,20 @@ public final class TrainingRun implements AutoCloseable {
             pool.setCorePoolSize(threads);
             pool.setMaximumPoolSize(threads);
         }
+    }
+
+    @Override
+    public Progress progress() {
+        int all = gamesPerGeneration();
+        int done = Math.min(finishedGames(), all);
+        return new Progress((double) done / all, done, all,
+                done < all ? OptionalInt.empty() : OptionalInt.of(nextGeneration()));
+    }
+
+    /** Nothing, because every generation is saved. */
+    @Override
+    public int unsaved() {
+        return 0;
     }
 
     /** The training games of the current generation that are finished. */
@@ -396,16 +394,11 @@ public final class TrainingRun implements AutoCloseable {
                 + settings().evolution().selection().playersWithExtraGames() * Selection.EXTRA_GAMES;
     }
 
-    /** Why the last generation could not be saved, or nothing if everything is saved. */
+    @Override
     public Optional<IOException> lastSaveFailure() {
         return Optional.ofNullable(lastSaveFailure);
     }
 
-    /**
-     * Lets others open the run, after another attempt to save what could not be saved before.
-     *
-     * @throws IOException if saving failed again; the run is closed anyway
-     */
     @Override
     public void close() throws IOException {
         pool.shutdown();

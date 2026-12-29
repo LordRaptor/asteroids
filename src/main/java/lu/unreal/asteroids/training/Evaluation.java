@@ -7,10 +7,8 @@ import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
-import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.Player;
 import lu.unreal.asteroids.player.SpinAndFirePlayer;
-import lu.unreal.omnius.genome.Genome;
 
 /**
  * Compares a player with {@link SpinAndFirePlayer} in {@link Seeds#EVALUATION_GAMES} games that training has never
@@ -71,9 +69,10 @@ public record Evaluation(List<Comparison> comparisons) {
      * @param cancelled asked often
      * @throws CancellationException if it was cancelled
      */
-    public static Evaluation of(Genome genome, RunSettings settings, IntConsumer progress, BooleanSupplier cancelled) {
+    public static Evaluation of(PlayerRecord record, TrainingSettings settings, IntConsumer progress,
+                                BooleanSupplier cancelled) {
         int[] minutes = IntStream.of(COMMON_MINUTES, settings.gameMinutes()).sorted().distinct().toArray();
-        List<Result> player = play(new BrainPlayer(genome, settings.evolution().inputs()), settings, minutes, 0,
+        List<Result> player = play(record.newPlayer(settings), settings, minutes, 0,
                 progress, cancelled);
         List<Result> spinAndFire = play(new SpinAndFirePlayer(), settings, minutes, Seeds.EVALUATION_GAMES, progress,
                 cancelled);
@@ -82,7 +81,7 @@ public record Evaluation(List<Comparison> comparisons) {
     }
 
     /** Plays every game once and notes the results after each of the given times, which must be in ascending order. */
-    private static List<Result> play(Player player, RunSettings settings, int[] minutes, int gamesBefore,
+    private static List<Result> play(Player player, TrainingSettings settings, int[] minutes, int gamesBefore,
                                      IntConsumer progress, BooleanSupplier cancelled) {
         double[] score = new double[minutes.length];
         double[] seconds = new double[minutes.length];

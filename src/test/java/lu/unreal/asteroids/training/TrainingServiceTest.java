@@ -41,8 +41,8 @@ class TrainingServiceTest {
     void startsPaused() throws Exception {
         try (TrainingService service = service(20)) {
             assertEquals(TrainingService.State.PAUSED, service.state());
-            assertEquals(40, service.gamesPerGeneration());
-            assertEquals(0, service.finishedGames());
+            assertEquals(40, service.progress().all());
+            assertEquals(0, service.progress().done());
         }
     }
 
@@ -50,7 +50,7 @@ class TrainingServiceTest {
     void pauseWaitsForTheGeneration() throws Exception {
         try (TrainingService service = service(300)) {
             service.start();
-            await(() -> service.finishedGames() > 0);
+            await(() -> service.progress().done() > 0);
             assertEquals(TrainingService.State.RUNNING, service.state());
             service.pause();
             assertEquals(TrainingService.State.PAUSING, service.state());
@@ -58,7 +58,7 @@ class TrainingServiceTest {
             assertEquals(TrainingService.State.PAUSED, events.nextState());
             assertEquals(TrainingService.State.PAUSED, service.state());
             assertEquals(1, events.generations.size());
-            assertEquals(0, service.finishedGames());
+            assertEquals(0, service.progress().done());
             assertEquals("training", events.thread);
 
             service.start();
@@ -73,7 +73,7 @@ class TrainingServiceTest {
     void startWhilePausingGoesOn() throws Exception {
         try (TrainingService service = service(100)) {
             service.start();
-            await(() -> service.finishedGames() > 0);
+            await(() -> service.progress().done() > 0);
             service.pause();
             service.start();
             assertEquals(TrainingService.State.RUNNING, service.state());
@@ -119,7 +119,8 @@ class TrainingServiceTest {
         TrainingService[] service = new TrainingService[1];
         Events listener = new Events() {
             @Override
-            public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
+            public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+                GenerationRecord record = (GenerationRecord) player.orElseThrow();
                 seen.add(service[0].limits());
                 minutes.addAndGet(4);
             }
@@ -181,7 +182,7 @@ class TrainingServiceTest {
         TrainingService service = new TrainingService(
                 TrainingRun.create(root, settings(2000, 20), 4), events);
         service.start();
-        await(() -> service.finishedGames() > 0);
+        await(() -> service.progress().done() > 0);
         long start = System.nanoTime();
         service.close();
         assertTrue(System.nanoTime() - start < Duration.ofSeconds(10).toNanos());
@@ -252,7 +253,8 @@ class TrainingServiceTest {
         BlockingQueue<Integer> generations = new LinkedBlockingQueue<>();
         TrainingListener listener = new TrainingListener() {
             @Override
-            public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
+            public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+                GenerationRecord record = (GenerationRecord) player.orElseThrow();
                 generations.add(record.generation());
                 throw new IllegalStateException("expected in this test");
             }
@@ -276,7 +278,8 @@ class TrainingServiceTest {
         TrainingRun run = TrainingRun.create(root, settings(20, 2), 4, 600, new TestFiles());
         service[0] = new TrainingService(run, new Events() {
             @Override
-            public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
+            public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+                GenerationRecord record = (GenerationRecord) player.orElseThrow();
                 service[0].close();
             }
         });
@@ -313,7 +316,8 @@ class TrainingServiceTest {
         volatile String thread;
 
         @Override
-        public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
+        public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+                GenerationRecord record = (GenerationRecord) player.orElseThrow();
             thread = Thread.currentThread().getName();
             generations.add(new Generation(record, saveFailure));
         }

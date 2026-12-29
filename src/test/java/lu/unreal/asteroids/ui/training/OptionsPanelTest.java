@@ -25,6 +25,7 @@ import javax.swing.JTextField;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Method;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService.State;
@@ -91,8 +92,8 @@ class OptionsPanelTest {
     @Test
     void testShowsItsProgressAndResult() throws Exception {
         CountDownLatch go = new CountDownLatch(1);
-        create((genome, settings, progress, _) -> {
-            assertSame(record(3).best(), genome);
+        create((player, settings, progress, _) -> {
+            assertSame(record(3).best(), ((GenerationRecord) player).best());
             assertEquals(training.settings(), settings);
             progress.accept(120);
             awaitLatch(go);
@@ -124,8 +125,8 @@ class OptionsPanelTest {
 
     @Test
     void selectedGenerationCanBeTestedAndCancelled() throws Exception {
-        create((genome, _, _, cancelled) -> {
-            assertSame(record(1).best(), genome);
+        create((player, _, _, cancelled) -> {
+            assertSame(record(1).best(), ((GenerationRecord) player).best());
             while (!cancelled.getAsBoolean()) {
                 Thread.onSpinWait();
             }
@@ -150,7 +151,7 @@ class OptionsPanelTest {
 
     @Test
     void scriptWithoutPointsHasNoFactor() {
-        String text = OptionsPanel.describe(3,
+        String text = OptionsPanel.describe(Method.NEAT, 3,
                 new Evaluation(List.of(
                         new Evaluation.Comparison(3, new Evaluation.Result(10, 50, 0),
                                 new Evaluation.Result(0, 50, 0)))));

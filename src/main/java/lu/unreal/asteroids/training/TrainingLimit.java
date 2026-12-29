@@ -7,9 +7,10 @@ import java.util.OptionalInt;
 
 /**
  * When a {@link TrainingService} pauses by itself. Both limits count from the start of the training, and the one that
- * is reached first ends it. The last generation is always finished, so it can take a little longer than the time.
+ * is reached first ends it. The last generation or round is always finished, so it can take a little longer than the
+ * time.
  *
- * @param generations how many generations to train, at least 1
+ * @param generations how many generations or rounds to train, at least 1
  * @param time how long to train
  */
 public record TrainingLimit(OptionalInt generations, Optional<Duration> time) {

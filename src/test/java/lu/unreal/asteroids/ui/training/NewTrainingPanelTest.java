@@ -25,7 +25,7 @@ import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.OldRuns;
 import lu.unreal.asteroids.training.Origin;
-import lu.unreal.asteroids.training.RunFolder;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Selection;
@@ -41,7 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 class NewTrainingPanelTest {
     @TempDir
     private Path root;
-    private final CompletableFuture<TrainingRun> created = new CompletableFuture<>();
+    private final CompletableFuture<Run> created = new CompletableFuture<>();
 
     @Test
     void rejectsBadInput() throws Exception {
@@ -88,7 +88,7 @@ class NewTrainingPanelTest {
             type(panel, "population", "10");
             click(panel, "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(Optional.of(player), run.settings().origin());
             assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
         }
@@ -107,7 +107,7 @@ class NewTrainingPanelTest {
             type(panel, "name", "run");
             click(panel, "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(Optional.empty(), run.settings().origin());
             assertEquals(InputSet.BASIC, run.settings().evolution().inputs());
         }
@@ -154,13 +154,13 @@ class NewTrainingPanelTest {
         });
         awaitStart(panel[0]);
         onSwingThread(() -> assertTrue(error(panel[0], "name").contains("already")));
-        assertEquals(1, RunFolder.list(root).size());
+        assertEquals(1, Run.list(root).size());
         assertFalse(created.isDone());
         onSwingThread(() -> {
             type(panel[0], "name", "Another");
             click(panel[0], "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals("Another", run.settings().name());
         }
     }
@@ -188,7 +188,7 @@ class NewTrainingPanelTest {
                 JTextField.class, "name").getText());
         createRun(name[0]);
         onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }), "Start training"));
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(name[0] + " (2)", run.settings().name());
         }
     }
@@ -205,7 +205,7 @@ class NewTrainingPanelTest {
             assertTrue(find(panel, JTextArea.class, "message").getText().contains(other.toString()));
             click(panel, "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals("My run", run.settings().name());
             assertEquals(other, run.folder().getParent());
             assertEquals(1, run.threads());
@@ -222,7 +222,7 @@ class NewTrainingPanelTest {
             type(panel, "games", "3");
             click(panel, "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals("My run", run.settings().name());
             assertEquals(-7, run.settings().seed());
             assertEquals(20, run.settings().population());
@@ -249,7 +249,7 @@ class NewTrainingPanelTest {
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(new Evolution(Evolution.DEFAULT.inputs(), 6, 0.25, 0.5, 0.75, HitRateReward.ofPower(1.5),
                     new Selection(12, true, 3)),
                     run.settings().evolution());
@@ -276,7 +276,7 @@ class NewTrainingPanelTest {
             click(panel, "Start training");
             assertFalse(choice(panel, InputSet.BASIC).isEnabled());
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
             assertTrue(run.settings().evolution().startsWithAll());
         }
@@ -305,7 +305,7 @@ class NewTrainingPanelTest {
             click(panel, "Start training");
             assertFalse(find(panel, JRadioButton.class, "mode levels").isEnabled());
         });
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(GameMode.SURVIVAL, run.settings().mode());
             assertEquals(7, run.settings().gameMinutes());
         }
@@ -315,7 +315,7 @@ class NewTrainingPanelTest {
     void unchangedAdvancedFieldsGiveTheDefaults() throws Exception {
         onSwingThread(() -> click(new NewTrainingPanel(new Session(root), created::complete, () -> { }),
                 "Start training"));
-        try (TrainingRun run = created.get(20, TimeUnit.SECONDS)) {
+        try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
             assertEquals(Evolution.DEFAULT, run.settings().evolution());
             assertEquals(RunSettings.defaultGameMinutes(GameMode.LEVELS), run.settings().gameMinutes());
             assertFalse(run.settings().risingStartLevels());
@@ -445,7 +445,7 @@ class NewTrainingPanelTest {
         while (!closed) {
             assertTrue(System.nanoTime() < end);
             Thread.sleep(20);
-            if (!RunFolder.list(root).isEmpty()) {
+            if (!Run.list(root).isEmpty()) {
                 try {
                     TrainingRun.open(root.resolve("run"), 1).close();
                     closed = true;

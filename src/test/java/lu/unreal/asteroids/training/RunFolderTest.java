@@ -96,7 +96,7 @@ class RunFolderTest {
             Map<String, String> before = contents(folder);
             String message = assertThrows(RunVersionException.class, () -> RunFolder.open(folder)).getMessage();
             assertTrue(message.contains(version.getValue()) && message.endsWith("format " + version.getKey()), message);
-            assertEquals(List.of("first try"), RunFolder.list(root).stream().map(RunSummary::name).toList());
+            assertEquals(List.of("first try"), Run.list(root).stream().map(RunSummary::name).toList());
             assertEquals(before, contents(folder));
         }
     }
@@ -296,7 +296,7 @@ class RunFolderTest {
             assertEquals(next.getLast(), run.startLevels());
             assertEquals(List.of(), run.warnings());
         }
-        assertEquals(3, RunFolder.list(root).getFirst().generations());
+        assertEquals(3, Run.list(root).getFirst().finished());
         List<String> history = Files.readAllLines(folder.resolve("history.jsonl"));
         assertTrue(history.get(1).contains("\"startLevel\":1,\"startLevelScore\":1.0"), history.get(1));
         assertTrue(history.get(2).contains("\"startLevel\":2,\"startLevelScore\":0.5"), history.get(2));
@@ -479,7 +479,7 @@ class RunFolderTest {
             TestFiles files = new TestFiles();
             Path folder;
             try (RunFolder run = RunFolder.create(root, SETTINGS, files)) {
-                folder = RunFolder.list(root).getFirst().folder();
+                folder = Run.list(root).getFirst().folder();
                 saveNext(run);
                 saveNext(run);
                 files.successesBeforeFailures = step;
@@ -587,7 +587,7 @@ class RunFolderTest {
             Path folder = onlyFolder();
             RunLockedException e = assertThrows(RunLockedException.class, () -> RunFolder.open(folder));
             assertTrue(e.getMessage().contains("already open"), e.getMessage());
-            assertEquals(1, RunFolder.list(root).size());
+            assertEquals(1, Run.list(root).size());
         }
     }
 
@@ -782,12 +782,12 @@ class RunFolderTest {
         assertThrows(RunVersionException.class, () -> RunFolder.open(folder));
         Files.writeString(file, older);
         // It must not disappear from the list.
-        assertEquals("first try", RunFolder.list(root).getFirst().name());
+        assertEquals("first try", Run.list(root).getFirst().name());
     }
 
     @Test
     void listsRunsNewestFirst() throws IOException {
-        assertEquals(List.of(), RunFolder.list(root.resolve("missing")));
+        assertEquals(List.of(), Run.list(root.resolve("missing")));
         Path older = createWith(2);
         createTrainer();
         saved.clear();
@@ -800,8 +800,8 @@ class RunFolderTest {
         Path damaged = Files.createDirectory(root.resolve("damaged"));
         Files.writeString(damaged.resolve("run.json"), "{");
         Instant time = Files.getLastModifiedTime(older.resolve("trainer.json")).toInstant();
-        assertEquals(List.of(new RunSummary(older, "first try", 2, time),
-                new RunSummary(root.resolve("second"), "second", 0, Instant.EPOCH)), RunFolder.list(root));
+        assertEquals(List.of(new RunSummary(older, "first try", Method.NEAT, 2, time),
+                new RunSummary(root.resolve("second"), "second", Method.NEAT, 0, Instant.EPOCH)), Run.list(root));
     }
 
     @Test
@@ -818,7 +818,7 @@ class RunFolderTest {
                 assertThrows(IOException.class, () -> saveNext(run));
             }
             assertEquals(5, Files.readAllLines(folder.resolve("history.jsonl")).size());
-            assertEquals(2, RunFolder.list(root).getFirst().generations());
+            assertEquals(2, Run.list(root).getFirst().finished());
             files.unwritable = null;
         }
         assertListedAsOpened(folder);
@@ -846,15 +846,15 @@ class RunFolderTest {
         cutInHalf(folder.resolve("trainer.json"));
         cutInHalf(folder.resolve("trainer.json.bak"));
         assertThrows(IOException.class, () -> RunFolder.open(folder));
-        assertEquals(3, RunFolder.list(root).getFirst().generations());
+        assertEquals(3, Run.list(root).getFirst().finished());
     }
 
     private void assertListedAsOpened(Path folder) throws IOException {
         // A copy, because the run itself can be open.
         Path copy = copy(folder, "copy");
         try (RunFolder run = RunFolder.open(copy)) {
-            for (RunSummary listed : RunFolder.list(root)) {
-                assertEquals(run.nextGeneration(), listed.generations(), listed.folder().toString());
+            for (RunSummary listed : Run.list(root)) {
+                assertEquals(run.nextGeneration(), listed.finished(), listed.folder().toString());
             }
         }
         deleteRecursively(copy);

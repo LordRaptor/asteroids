@@ -6,8 +6,8 @@ import java.time.Instant;
 /**
  * A saved run in a list.
  *
- * @param generations the number of finished generations after which training goes on
- * @param lastSaved when the last generation was saved, or when the run was created if there is none
+ * @param finished the number of finished generations or rounds after which training goes on
+ * @param lastSaved when the run was saved for the last time, or when it was created if it never was
  */
-public record RunSummary(Path folder, String name, int generations, Instant lastSaved) {
+public record RunSummary(Path folder, String name, Method method, int finished, Instant lastSaved) {
 }

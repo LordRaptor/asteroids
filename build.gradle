@@ -26,6 +26,7 @@ repositories {
 
 dependencies {
     implementation "lu.unreal:omnius-core:$omniusVersion"
+    implementation "lu.unreal:omnius-ppo:$omniusVersion"
     implementation "lu.unreal:omnius-viewer:$omniusVersion"
     implementation 'com.google.code.gson:gson:2.15.0' // also used by Omnius
     testImplementation platform('org.junit:junit-bom:6.1.3')

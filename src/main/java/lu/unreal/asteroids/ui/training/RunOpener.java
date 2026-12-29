@@ -3,7 +3,7 @@ package lu.unreal.asteroids.ui.training;
 import java.io.IOException;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
-import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.training.Run;
 
 /** Opens or creates runs away from Swing's thread. */
 final class RunOpener {
@@ -16,7 +16,7 @@ final class RunOpener {
      * @param opened gets the run, unless the user has left the screen: then the run is closed again
      * @param failed gets the failure, unless the user has left the screen
      */
-    static void open(Form screen, Callable<TrainingRun> work, Consumer<TrainingRun> opened,
+    static void open(Form screen, Callable<Run> work, Consumer<Run> opened,
                      Consumer<Throwable> failed) {
         Background.run("opening a run", work, run -> {
             if (screen.left()) {
@@ -31,7 +31,7 @@ final class RunOpener {
         });
     }
 
-    private static void close(TrainingRun run) {
+    private static void close(Run run) {
         Background.run("closing an unused run", () -> {
             try (run) {
                 return null;

@@ -12,12 +12,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -33,10 +35,20 @@ public final class TrainCommand {
                         [--inputs basic|danger|toughness] [--hit-rate-power X]
                         [--extra-games-for N] [--same-games on|off] [--survivors N]
                         [--mode levels|survival] [--from RUN [--from-generation N]]
+              asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--threads N]
+                        [--runs-dir PATH] [--mode levels|survival] [--game-minutes N]
+                        [--inputs basic|danger|toughness] [--worlds N] [--steps-per-round N]
+                        [--steps-per-decision N] [--rounds-between-saves N] [--layers N,N,...] [--learning-rate X]
+                        [--planned-rounds N] [--discount X] [--advantage-decay X] [--entropy X] [--epochs N]
+                        [--minibatches N]
               asteroids --evaluate NAME [--runs-dir PATH]
 
-            --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations or
-            --minutes sets an end. --start-connections says how many random connections each of the first networks has,
+            --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations,
+            --rounds or --minutes sets an end. --method says how it trains: neat (evolution: many networks play, and
+            the best have children that differ a little; the usual one) or ppo (one network plays, and learns from its
+            own games what pays off).
+
+            With neat: --start-connections says how many random connections each of the first networks has,
             or all or none. --add-node and --add-connection are the probabilities, from 0 to 1, that a child gets a new
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
             --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
@@ -55,13 +67,27 @@ public final class TrainCommand {
             best of the generation that --from-generation says. RUN is the name of the run or the path of its folder. It
             can be from an older version of the game that can't continue it, since version 1.13, and never changes. The
             inputs are those of the player unless --inputs says something else.
-            These can only be chosen for a new run.
+
+            With ppo: a round is --worlds games side by side with --steps-per-round decisions each, usually 128 and 128.
+            A decision counts for --steps-per-decision steps of the game, of which there are 60 in a second. The run is
+            saved after every --rounds-between-saves rounds, usually 50, or 200 with --mode survival. All games are cut
+            off then. A limit is extended to the next save, but Ctrl+C loses the rounds since the last one.
+            --layers are the hidden nodes of the network, such as 64,64. The learning rate and the entropy bonus, which
+            rewards trying things out, fall evenly to a tenth during --planned-rounds and stay there; with 0, the usual
+            value, they never change. --discount says how much a reward still counts one decision earlier, and
+            --advantage-decay how far ahead real rewards are used instead of estimates. The network learns --epochs
+            times from each round, in --minibatches parts.
+
+            Except for limits, threads and the folder, these can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
-    private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--seed", "--population", "--games",
-            "--generations", "--minutes", "--threads", "--runs-dir", "--start-connections", "--add-node",
-            "--add-connection", "--weight-nudge", "--game-minutes", "--rising-levels", "--inputs",
-            "--hit-rate-power", "--extra-games-for", "--same-games", "--survivors",
-            "--mode", "--from", "--from-generation");
+    private static final Set<String> TRAIN_OPTIONS = Set.of("--train", "--method", "--seed", "--minutes", "--threads",
+            "--runs-dir", "--mode", "--game-minutes", "--inputs");
+    private static final Set<String> NEAT_OPTIONS = Set.of("--population", "--games", "--generations",
+            "--start-connections", "--add-node", "--add-connection", "--weight-nudge", "--rising-levels",
+            "--hit-rate-power", "--extra-games-for", "--same-games", "--survivors", "--from", "--from-generation");
+    private static final Set<String> PPO_OPTIONS = Set.of("--rounds", "--worlds", "--steps-per-round",
+            "--steps-per-decision", "--rounds-between-saves", "--layers", "--learning-rate", "--planned-rounds",
+            "--discount", "--advantage-decay", "--entropy", "--epochs", "--minibatches");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -116,7 +142,9 @@ public final class TrainCommand {
     private static Map<String, String> parse(String[] args) {
         Map<String, String> options = new HashMap<>();
         for (int i = 0; i < args.length; i += 2) {
-            if (!TRAIN_OPTIONS.contains(args[i]) && !EVALUATE_OPTIONS.contains(args[i])) {
+            String option = args[i];
+            if (Stream.of(TRAIN_OPTIONS, NEAT_OPTIONS, PPO_OPTIONS, EVALUATE_OPTIONS)
+                    .noneMatch(known -> known.contains(option))) {
                 throw new UsageException("Unknown option: " + args[i]);
             }
             if (i + 1 == args.length || args[i + 1].startsWith("--")) {
@@ -126,9 +154,10 @@ public final class TrainCommand {
                 throw new UsageException(args[i] + " was given twice");
             }
         }
-        Set<String> allowed = options.containsKey("--train") ? TRAIN_OPTIONS : EVALUATE_OPTIONS;
+        boolean trains = options.containsKey("--train");
         for (String option : options.keySet()) {
-            if (!allowed.contains(option)) {
+            // Whether options fit the method is only known once it is clear whether the run exists.
+            if (!trains && !EVALUATE_OPTIONS.contains(option) || trains && option.equals("--evaluate")) {
                 throw new UsageException(option + " can't be used here");
             }
         }
@@ -177,6 +206,15 @@ public final class TrainCommand {
             case "off" -> Optional.of(false);
             default -> throw new UsageException(option + " must be on or off: " + options.get(option));
         };
+    }
+
+    private Optional<Method> method() {
+        String value = options.get("--method");
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Stream.of(Method.values()).filter(method -> method.label().equals(value)).findFirst()
+                .orElseThrow(() -> new UsageException("--method must be neat or ppo: " + value)));
     }
 
     private Optional<InputSet> inputs() {
@@ -235,7 +273,7 @@ public final class TrainCommand {
         SavedPlayers players = players(root, from);
         players.warning().ifPresent(warning -> err.println("Warning: " + warning));
         int chosen = generation.orElseGet(
-                () -> GenerationRecord.champion(players.generations()).orElseThrow().generation());
+                () -> PlayerRecord.champion(players.generations()).orElseThrow().generation());
         return Optional.of(players.origin(chosen).orElseThrow(() -> new IOException("the history of " + players.run()
                 + " has no generation " + chosen + ". The last one is "
                 + players.generations().getLast().generation())));
@@ -255,7 +293,7 @@ public final class TrainCommand {
         try {
             Path folder = Path.of(from).getFileName();
             if (run.equals(from) || folder != null
-                    && List.of(run, RunFolder.folderName(run)).contains(folder.toString())) {
+                    && List.of(run, RunFiles.folderName(run)).contains(folder.toString())) {
                 return true;
             }
             return run.equals(players(root, from).run()); // The folder can have another name than the run.
@@ -281,7 +319,7 @@ public final class TrainCommand {
 
     /** Finds a run by its name, or by its folder if several runs have the same name. */
     private static Optional<Path> find(Path root, String name) throws IOException {
-        List<RunSummary> runs = RunFolder.list(root);
+        List<RunSummary> runs = Run.list(root);
         List<RunSummary> named = runs.stream().filter(run -> run.name().equals(name)).toList();
         if (named.size() == 1) {
             return Optional.of(named.getFirst().folder());
@@ -296,7 +334,7 @@ public final class TrainCommand {
                     + String.join(", ", named.stream().map(run -> run.folder().getFileName().toString()).toList()));
         }
         // A damaged run is not in the list. Opening it says what is wrong, instead of starting a new one.
-        Path folder = root.resolve(RunFolder.folderName(name));
+        Path folder = root.resolve(RunFiles.folderName(name));
         boolean damaged = Files.exists(folder.resolve("run.json"))
                 && runs.stream().noneMatch(run -> run.folder().equals(folder));
         return damaged ? Optional.of(folder) : Optional.empty();
@@ -308,6 +346,97 @@ public final class TrainCommand {
             throw new UsageException("The name must not be empty");
         }
         Path root = root();
+        Optional<Path> existing = find(root, name);
+        Optional<Method> asked = method();
+        Method method = existing.isPresent() ? Run.method(existing.get()) : asked.orElse(Method.NEAT);
+        if (asked.isPresent() && asked.get() != method) {
+            err.println("This run trains with " + method.label() + ", which can't be changed: " + existing.get());
+            return WRONG_ARGUMENTS;
+        }
+        for (String option : options.keySet()) {
+            if ((method == Method.PPO ? NEAT_OPTIONS : PPO_OPTIONS).contains(option)) {
+                throw new UsageException(option + " can't be used with --method " + method.label());
+            }
+        }
+        return switch (method) {
+            case NEAT -> trainNeat(root, name, existing);
+            case PPO -> trainPpo(root, name, existing);
+        };
+    }
+
+    private int threads() {
+        return number("--threads", 1, 1_000).orElse((long) Run.defaultThreads()).intValue();
+    }
+
+    private TrainingLimit limit(String units) {
+        return new TrainingLimit(
+                number(units, 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
+                number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
+    }
+
+    private int trainPpo(Path root, String name, Optional<Path> existing) throws IOException {
+        TrainingLimit limit = limit("--rounds");
+        int threads = threads();
+        PpoRun run;
+        if (existing.isPresent()) {
+            run = PpoRun.open(existing.get(), threads);
+            PpoRunSettings saved = run.settings();
+            boolean same;
+            try {
+                same = asAsked(saved).equals(saved);
+            } catch (UsageException e) {
+                run.close();
+                throw e;
+            }
+            if (!same) {
+                run.close();
+                err.println("This run was started with other settings, which can't be changed: " + describe(saved));
+                return WRONG_ARGUMENTS;
+            }
+            out.println("Continuing after " + (run.next() - 1) + " rounds: " + run.folder());
+        } else {
+            GameMode mode = mode().orElse(GameMode.LEVELS);
+            run = PpoRun.create(root, asAsked(PpoRunSettings.usual(name, ThreadLocalRandom.current().nextLong(), mode)),
+                    threads);
+            out.println("New run: " + run.folder());
+        }
+        out.println(describe(run.settings()) + ", " + threads + " threads");
+        warn(run);
+        return train(run, limit, new PlayerPrinter(run));
+    }
+
+    /** Returns the settings with everything that the options ask for. */
+    private PpoRunSettings asAsked(PpoRunSettings settings) {
+        PpoLearning learning = settings.learning();
+        try {
+            return new PpoRunSettings(settings.name(),
+                    number("--seed", Long.MIN_VALUE, Long.MAX_VALUE).orElse(settings.seed()),
+                    inputs().orElse(settings.inputs()), mode().orElse(settings.mode()),
+                    whole("--game-minutes", settings.gameMinutes()),
+                    whole("--steps-per-decision", settings.stepsPerDecision()),
+                    whole("--rounds-between-saves", settings.roundsBetweenSaves()),
+                    new PpoLearning(whole("--worlds", learning.worlds()),
+                            whole("--steps-per-round", learning.stepsPerRound()),
+                            Optional.ofNullable(options.get("--layers")).map(PpoLearning::layers)
+                                    .orElse(learning.layers()),
+                            decimal("--learning-rate", 1).orElse(learning.learningRate()),
+                            whole("--planned-rounds", learning.plannedRounds()),
+                            decimal("--discount", 1).orElse(learning.discount()),
+                            decimal("--advantage-decay", 1).orElse(learning.advantageDecay()),
+                            decimal("--entropy", 1).orElse(learning.entropyBonus()),
+                            whole("--epochs", learning.epochs()), whole("--minibatches", learning.minibatches())),
+                    settings.rulesVersion(), settings.rules(), settings.created());
+        } catch (IllegalArgumentException e) {
+            throw new UsageException(e.getMessage());
+        }
+    }
+
+    /** Reads a number whose limits the settings know. */
+    private int whole(String option, int usual) {
+        return number(option, 0, Integer.MAX_VALUE).map(Long::intValue).orElse(usual);
+    }
+
+    private int trainNeat(Path root, String name, Optional<Path> existing) throws IOException {
         Optional<Long> seed = number("--seed", Long.MIN_VALUE, Long.MAX_VALUE);
         Optional<Long> population = number("--population", 2, 10_000);
         Optional<Long> games = number("--games", 1, 100);
@@ -330,12 +459,9 @@ public final class TrainCommand {
             throw new UsageException("--start-connections can't be used with --from: the first networks have the"
                     + " connections of the player");
         }
-        TrainingLimit limit = new TrainingLimit(
-                number("--generations", 1, Integer.MAX_VALUE).stream().mapToInt(Long::intValue).findFirst(),
-                number("--minutes", 1, 1_000_000).map(Duration::ofMinutes));
-        int threads = number("--threads", 1, 1_000).orElse((long) TrainingRun.defaultThreads()).intValue();
+        TrainingLimit limit = limit("--generations");
+        int threads = threads();
 
-        Optional<Path> existing = find(root, name);
         TrainingRun run;
         if (existing.isPresent()) {
             run = TrainingRun.open(existing.get(), threads);
@@ -418,15 +544,7 @@ public final class TrainCommand {
             out.println("New run: " + run.folder());
         }
         out.println(describe(run.settings()) + ", " + threads + " threads");
-        run.warnings().forEach(warning -> err.println("Warning: " + warning));
-        warnAboutRules(run.rulesChanged());
-        if (run.balanceChanged()) {
-            out.println("This run keeps the balance values it was started with. They differ from balance.json.");
-        }
-        return train(run, limit);
-    }
-
-    private int train(TrainingRun run, TrainingLimit limit) {
+        warn(run);
         boolean rising = run.settings().risingStartLevels();
         if (run.settings().evolution().hitRateReward().isOn()) {
             out.println("The hit rate counts in the fitness, so fitness is not points. The test score is.");
@@ -438,25 +556,39 @@ public final class TrainCommand {
         }
         out.println(" generation  best fitness  average fitness  test score  species  seconds"
                 + (rising ? "  start level  score from there" : ""));
-        Printer printer = new Printer(rising);
+        return train(run, limit, new GenerationPrinter(rising));
+    }
+
+    private void warn(Run run) {
+        run.warnings().forEach(warning -> err.println("Warning: " + warning));
+        warnAboutRules(run.settings().rulesChanged());
+        if (run.settings().balanceChanged()) {
+            out.println("This run keeps the balance values it was started with. They differ from balance.json.");
+        }
+    }
+
+    private int train(Run run, TrainingLimit limit, Printer printer) {
+        Method method = run.settings().method();
         TrainingService service = new TrainingService(run, printer, clock);
         Thread stopper = new Thread(() -> {
             // Ctrl+C. The process ends as soon as this thread does.
             service.close();
             if (printer.saveFailure == null) {
-                out.println("Stopped. The run can be continued: " + run.nextGeneration()
-                        + " generations are finished.");
+                out.println("Stopped. The run can be continued: " + finished(run) + ".");
             } else {
-                err.println(describe(printer.saveFailure));
+                err.println(describe(printer.saveFailure, method));
             }
             out.flush();
         }, "stop-training");
         Runtime.getRuntime().addShutdownHook(stopper);
         service.start(limit);
-        try {
-            printer.done.await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        printer.stopped.acquireUninterruptibly();
+        if (run instanceof PpoRun ppo && run.unsaved() > 0 && run.lastSaveFailure().isEmpty()
+                && printer.failure == null) {
+            out.println("Training goes on to round " + (run.next() - 1 + ppo.roundsUntilSave())
+                    + ", which is saved, so that nothing is lost.");
+            service.start(new TrainingLimit(OptionalInt.of(ppo.roundsUntilSave()), Optional.empty()));
+            printer.stopped.acquireUninterruptibly();
         }
         service.close();
         try {
@@ -465,42 +597,48 @@ public final class TrainCommand {
             return DONE; // Ctrl+C was pressed, so the process is about to end.
         }
         if (printer.saveFailure != null) {
-            err.println(describe(printer.saveFailure));
+            err.println(describe(printer.saveFailure, method));
             return FAILED;
         }
         if (printer.failure != null) {
             err.println("Training failed: " + printer.failure);
             return FAILED;
         }
-        run.champion().ifPresent(champion -> out.println(format("Best player so far%s: generation %d, test score %.1f",
-                rising ? " in games from level 1" : "", champion.generation(), champion.testScore())));
+        boolean rising = run.settings() instanceof RunSettings neat && neat.risingStartLevels();
+        PlayerRecord.champion(run.history()).ifPresent(champion -> out.println(format(
+                "Best player so far%s: %s %d, test score %.1f", rising ? " in games from level 1" : "", method.unit(),
+                champion.number(), champion.testScore())));
         return DONE;
     }
 
-    /** Prints a line for each generation. */
-    private final class Printer implements TrainingListener {
-        final CountDownLatch done = new CountDownLatch(1);
-        volatile TrainingService service;
-        volatile Throwable failure;
-        /** Why the last generations could not be saved, known once the service is closed. */
-        volatile Throwable saveFailure;
-        private final boolean rising;
-        private long generationStart = System.nanoTime();
+    private static String finished(Run run) {
+        return switch (run) {
+            case TrainingRun neat -> neat.nextGeneration() + " generations are finished";
+            case PpoRun ppo -> ppo.next() - 1 - ppo.unsaved() + " rounds are saved"
+                    + (ppo.unsaved() == 0 ? "" : ". The " + ppo.unsaved() + " after them are played again, with the"
+                    + " same results");
+        };
+    }
 
-        /** @param rising whether to print the start levels too */
-        Printer(boolean rising) {
-            this.rising = rising;
+    /** Prints what the training does. */
+    private abstract class Printer implements TrainingListener {
+        /** Gets a permit whenever the training stops. */
+        final Semaphore stopped = new Semaphore(0);
+        volatile Throwable failure;
+        /** Why the end of the training could not be saved, known once the service is closed. */
+        volatile Throwable saveFailure;
+        private long lineStart = System.nanoTime();
+
+        /** Returns the seconds since the last line. */
+        final double seconds() {
+            long now = System.nanoTime();
+            double seconds = (now - lineStart) / 1e9;
+            lineStart = now;
+            return seconds;
         }
 
-        @Override
-        public void generationFinished(GenerationRecord record, Optional<IOException> saveFailure) {
-            long now = System.nanoTime();
-            out.println(format("%11d  %12.1f  %15.1f  %10.1f  %7d  %7.1f", record.generation(), record.bestFitness(),
-                    record.averageFitness(), record.testScore(), record.species(), (now - generationStart) / 1e9)
-                    + (rising ? format("  %11d  %16.1f", record.startLevel(), record.startLevelScore()) : ""));
-            generationStart = now;
-            saveFailure.ifPresent(e -> err.println("This generation could not be saved yet. Training goes on, and the "
-                    + "next save tries again: " + e));
+        final void warnAboutSave(IOException failure) {
+            err.println("This could not be saved yet. Training goes on, and the next save tries again: " + failure);
         }
 
         @Override
@@ -511,8 +649,55 @@ public final class TrainCommand {
                 this.failure = failure;
             }
             if (state != TrainingService.State.RUNNING) {
-                done.countDown();
+                stopped.release();
             }
+        }
+    }
+
+    /** Prints a line for each generation. */
+    private final class GenerationPrinter extends Printer {
+        private final boolean rising;
+
+        /** @param rising whether to print the start levels too */
+        GenerationPrinter(boolean rising) {
+            this.rising = rising;
+        }
+
+        @Override
+        public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+            if (player.orElse(null) instanceof GenerationRecord record) {
+                out.println(format("%11d  %12.1f  %15.1f  %10.1f  %7d  %7.1f", record.generation(),
+                        record.bestFitness(), record.averageFitness(), record.testScore(), record.species(), seconds())
+                        + (rising ? format("  %11d  %16.1f", record.startLevel(), record.startLevelScore()) : ""));
+            }
+            saveFailure.ifPresent(this::warnAboutSave);
+        }
+    }
+
+    /** Prints a line for each player that is kept, and for each save. */
+    private final class PlayerPrinter extends Printer {
+        private final PpoRun run;
+        private int unsaved;
+
+        PlayerPrinter(PpoRun run) {
+            this.run = run;
+            out.println("The test score is the average of " + run.settings().testGames() + " games in which the network"
+                    + " always does what it finds best. Points per minute are those of training, where it also tries"
+                    + " things out.");
+            out.println("    round  test score  points/min  hours played  seconds");
+        }
+
+        @Override
+        public void progressed(int next, Optional<PlayerRecord> player, Optional<IOException> saveFailure) {
+            player.ifPresent(record -> out.println(format("%9d  %10.1f  %10s  %12.1f  %7.1f", record.number(),
+                    record.testScore(),
+                    Double.isNaN(record.trainingAverage()) ? "-" : format("%.1f", record.trainingAverage()),
+                    run.settings().minutesPlayed(record.number()) / 60, seconds())));
+            if (unsaved > 0 && run.unsaved() == 0) {
+                out.println(format("%9d  saved", next - 1));
+            }
+            unsaved = run.unsaved();
+            saveFailure.ifPresent(this::warnAboutSave);
         }
     }
 
@@ -521,26 +706,42 @@ public final class TrainCommand {
         Path root = root();
         Path folder = find(root, name).orElseThrow(() -> new IOException("there is no run named " + name + " in "
                 + root));
-        Optional<GenerationRecord> champion;
-        RunSettings settings;
-        try (RunFolder run = RunFolder.open(folder)) {
-            champion = GenerationRecord.champion(run.history());
-            settings = run.settings();
-            run.warnings().forEach(warning -> err.println("Warning: " + warning));
+        Optional<? extends PlayerRecord> champion;
+        TrainingSettings settings;
+        List<String> warnings;
+        switch (Run.method(folder)) {
+            case NEAT -> {
+                try (RunFolder run = RunFolder.open(folder)) {
+                    champion = PlayerRecord.champion(run.history());
+                    settings = run.settings();
+                    warnings = run.warnings();
+                }
+            }
+            case PPO -> {
+                try (PpoFolder run = PpoFolder.open(folder, new FileOperations())) {
+                    champion = PlayerRecord.champion(run.records());
+                    settings = run.settings();
+                    warnings = run.warnings();
+                }
+            }
+            default -> throw new AssertionError();
         }
+        warnings.forEach(warning -> err.println("Warning: " + warning));
+        String unit = settings.method().unit();
         if (champion.isEmpty()) {
-            err.println("This run has no finished generation yet: " + folder);
+            err.println((settings.method() == Method.PPO ? "This run has no player with test games yet: "
+                    : "This run has no finished generation yet: ") + folder);
             return FAILED;
         }
-        warnAboutRules(settings.rulesVersion() != World.RULES_VERSION);
-        Evaluation evaluation = Evaluation.of(champion.get().best(), settings, game -> { }, () -> false);
+        warnAboutRules(settings.rulesChanged());
+        Evaluation evaluation = Evaluation.of(champion.get(), settings, game -> { }, () -> false);
         out.println("Average of " + Seeds.EVALUATION_GAMES + " games that training has never used");
         for (Evaluation.Comparison games : evaluation.comparisons()) {
             out.println();
             out.println("Games of at most " + games.minutes() + (games.minutes() == 1 ? " minute" : " minutes")
                     + (games.isCommon() ? ", to compare players of all runs with the same mode" : ", as in this run"));
             out.println(format("%-24s  %8s  %8s  %8s", "", "Score", "Seconds", "Hit rate"));
-            print("Best, from generation " + champion.get().generation(), games.player());
+            print("Best, from " + unit + " " + champion.get().number(), games.player());
             print("SpinAndFirePlayer", games.spinAndFire());
             out.println(games.ratio().isEmpty() ? "Ratio: none, because SpinAndFirePlayer has no points"
                     : format("Ratio: %.2f", games.ratio().getAsDouble()));
@@ -560,9 +761,22 @@ public final class TrainCommand {
         }
     }
 
-    private static String describe(Throwable saveFailure) {
-        return "Stopped. The last generations could not be saved, and will be trained again when the run continues: "
-                + saveFailure;
+    private static String describe(Throwable saveFailure, Method method) {
+        return "Stopped. The last " + method.units(2) + " could not be saved, and will be trained again when the run"
+                + " continues: " + saveFailure;
+    }
+
+    private static String describe(PpoRunSettings settings) {
+        PpoLearning learning = settings.learning();
+        return "method ppo, seed " + settings.seed() + ", mode " + settings.mode().label() + ", minutes of a game "
+                + settings.gameMinutes() + ", inputs " + settings.inputs().label() + ", steps per decision "
+                + settings.stepsPerDecision() + ", rounds between saves " + settings.roundsBetweenSaves()
+                + ", games side by side " + learning.worlds() + ", decisions of each in a round "
+                + learning.stepsPerRound() + ", hidden layers " + PpoLearning.text(learning.layers())
+                + ", learning rate " + PpoLearning.text(learning.learningRate()) + ", planned rounds " + learning.plannedRounds()
+                + ", discount " + learning.discount() + ", advantage decay " + learning.advantageDecay()
+                + ", entropy bonus " + learning.entropyBonus() + ", passes over each round " + learning.epochs()
+                + ", minibatches " + learning.minibatches();
     }
 
     private static String describe(RunSettings settings) {

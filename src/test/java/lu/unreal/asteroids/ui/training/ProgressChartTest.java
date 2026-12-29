@@ -37,7 +37,7 @@ class ProgressChartTest {
     @Test
     void clickFindsTheNearestGeneration() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             int[] selected = {-1};
             chart.onSelect(generation -> selected[0] = generation);
             chart.setHistory(Records.history(11));
@@ -61,7 +61,7 @@ class ProgressChartTest {
     @Test
     void arrowKeysMoveTheSelection() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             chart.setHistory(Records.history(5));
             chart.moveSelection(-1);
             assertEquals(4, chart.selected());
@@ -77,7 +77,7 @@ class ProgressChartTest {
     @Test
     void theStarSaysThatTestsStartAtLevel1() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             chart.setHistory(Records.history(5));
             assertEquals("Best so far", chart.bestLabel());
             BufferedImage usual = Records.paint(chart, 500, 300);
@@ -92,7 +92,7 @@ class ProgressChartTest {
     @Test
     void emptyAndSingleGenerationArePainted() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             int[] selected = {-1};
             chart.onSelect(generation -> selected[0] = generation);
             Records.paint(chart, 400, 250);
@@ -110,9 +110,9 @@ class ProgressChartTest {
     @Test
     void addingGivesTheSamePictureAsTheWholeHistory() throws Exception {
         onSwingThread(() -> {
-            ProgressChart whole = new ProgressChart();
+            ProgressChart whole = new ProgressChart(new FakeTraining().settings());
             whole.setHistory(Records.history(3000));
-            ProgressChart added = new ProgressChart();
+            ProgressChart added = new ProgressChart(new FakeTraining().settings());
             Records.history(3000).forEach(added::add);
             assertArrayEquals(pixels(whole), pixels(added));
         });
@@ -121,7 +121,7 @@ class ProgressChartTest {
     @Test
     void gapsKeepTheirPlace() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             chart.setHistory(List.of(record(3), record(4), record(9)));
             chart.add(record(10));
             Records.paint(chart, 500, 300);
@@ -139,7 +139,7 @@ class ProgressChartTest {
     @Test
     void championIsTheEarliestBest() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             chart.setHistory(List.of(record(0, 5, 1), record(1, 9, 1)));
             chart.add(record(2, 9, 1));
             assertEquals(1, chart.champion());
@@ -151,7 +151,7 @@ class ProgressChartTest {
     @Test
     void tenThousandGenerationsPaintQuickly() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             chart.setHistory(Records.history(10_000));
             long best = Long.MAX_VALUE;
             for (int i = 0; i < 20; i++) {
@@ -166,7 +166,7 @@ class ProgressChartTest {
     @Test
     void linesShowTheirOwnValues() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             List<GenerationRecord> history = new ArrayList<>();
             for (int i = 0; i < 100; i++) {
                 history.add(record(i, 900, 300));
@@ -182,7 +182,7 @@ class ProgressChartTest {
     @Test
     void columnsOfSeveralGenerationsShowTheirAverage() throws Exception {
         onSwingThread(() -> {
-            ProgressChart chart = new ProgressChart();
+            ProgressChart chart = new ProgressChart(new FakeTraining().settings());
             List<GenerationRecord> history = new ArrayList<>();
             for (int i = 0; i < 100_000; i++) {
                 history.add(record(i, i % 2 * 1000, 0));
@@ -221,7 +221,7 @@ class ProgressChartTest {
     void generationBetweenTwoGapsIsADot() throws Exception {
         onSwingThread(() -> {
             for (int generations : new int[] {200, 20_000}) {
-                ProgressChart chart = new ProgressChart();
+                ProgressChart chart = new ProgressChart(new FakeTraining().settings());
                 List<GenerationRecord> history = new ArrayList<>();
                 for (int i = 0; i < generations; i++) {
                     // One in the middle and the newest one stand alone.
@@ -243,7 +243,7 @@ class ProgressChartTest {
 
     /** All test scores are 500, except for the highest one. */
     private static ProgressChart chartWithout(int generations, int from, int to) {
-        ProgressChart chart = new ProgressChart();
+        ProgressChart chart = new ProgressChart(new FakeTraining().settings());
         List<GenerationRecord> history = new ArrayList<>();
         for (int i = 0; i < generations; i++) {
             if (i < from || i >= to) {

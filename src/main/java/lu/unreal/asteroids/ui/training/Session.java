@@ -5,14 +5,14 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import javax.swing.JFileChooser;
-import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.training.Run;
 
 /** What the user chose for all trainings and games, until the program ends. Only for Swing's thread. */
 public final class Session {
     private final BiFunction<Component, Path, Optional<Path>> chooser;
     private Path runs;
     private boolean asteroidPoints = true;
-    private int threads = TrainingRun.defaultThreads();
+    private int threads = Run.defaultThreads();
 
     /** @param runs the folder with the training runs; it does not have to exist */
     public Session(Path runs) {

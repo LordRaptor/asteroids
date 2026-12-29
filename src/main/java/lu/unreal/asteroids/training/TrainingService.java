@@ -8,14 +8,14 @@ import java.util.concurrent.CancellationException;
 import java.util.function.LongSupplier;
 
 /**
- * Trains a run in the background, generation after generation. It takes over the run: nobody else may train or close
- * it. All methods are safe from any thread, and only {@link #close} waits.
+ * Trains a run in the background, generation after generation or round after round. It takes over the run: nobody else
+ * may train or close it. All methods are safe from any thread, and only {@link #close} waits.
  */
 public final class TrainingService implements AutoCloseable {
     /** What the service is doing. */
     public enum State {
         PAUSED, RUNNING,
-        /** The running generation is the last one before a pause. */
+        /** The training will pause as soon as it can, which is after the running generation or within a round. */
         PAUSING,
         /** Training stopped because of an error. It can be started again. */
         FAILED,
@@ -25,7 +25,7 @@ public final class TrainingService implements AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(TrainingService.class.getName());
 
-    private final TrainingRun run;
+    private final Run run;
     private final TrainingListener listener;
     /** The time in nanoseconds. */
     private final LongSupplier clock;
@@ -34,20 +34,22 @@ public final class TrainingService implements AutoCloseable {
     // Guarded by the monitor.
     private State state = State.PAUSED;
     private TrainingLimit limit = TrainingLimit.NONE;
-    private int generationsSinceStart;
-    /** The generation that is running or comes next, as counted for the limit. */
-    private int generation;
+    /** The generation or round that is running or comes next, as counted for the limit. */
+    private int next;
+    /** The first one that counts for the limit. */
+    private int first;
     private long startTime;
     private volatile boolean closing;
 
     /** Creates a service that is paused. */
-    public TrainingService(TrainingRun run, TrainingListener listener) {
+    public TrainingService(Run run, TrainingListener listener) {
         this(run, listener, System::nanoTime);
     }
 
-    TrainingService(TrainingRun run, TrainingListener listener, LongSupplier clock) {
+    TrainingService(Run run, TrainingListener listener, LongSupplier clock) {
         this.clock = clock;
-        generation = run.nextGeneration();
+        next = run.next();
+        first = next;
         this.run = Objects.requireNonNull(run, "run");
         this.listener = Objects.requireNonNull(listener, "listener");
         thread = new Thread(this::work, "training");
@@ -63,15 +65,15 @@ public final class TrainingService implements AutoCloseable {
 
     /**
      * Starts or continues training, and pauses when a limit is reached. If training is running already, the limit
-     * replaces the one before and counts from now; the running generation counts as the first one. Does nothing after
-     * {@link #close}.
+     * replaces the one before and counts from now; the running generation or round counts as the first one. Does
+     * nothing after {@link #close}.
      */
     public void start(TrainingLimit limit) {
         Objects.requireNonNull(limit, "limit");
         synchronized (monitor) {
             if (!closing) {
                 this.limit = limit;
-                generationsSinceStart = 0;
+                first = next;
                 startTime = clock.getAsLong();
                 state = State.RUNNING;
                 monitor.notifyAll();
@@ -83,10 +85,10 @@ public final class TrainingService implements AutoCloseable {
      * When the training will pause by itself. Both are empty if there is no such limit, or if it is not running or is
      * already pausing.
      *
-     * @param lastGeneration the number of the last generation before the pause
-     * @param timeLeft how long new generations are started; never negative
+     * @param last the number of the last generation or round before the pause
+     * @param timeLeft how long new ones are started; never negative
      */
-    public record Limits(OptionalInt lastGeneration, Optional<Duration> timeLeft) {
+    public record Limits(OptionalInt last, Optional<Duration> timeLeft) {
         private static final Limits NONE = new Limits(OptionalInt.empty(), Optional.empty());
     }
 
@@ -98,7 +100,7 @@ public final class TrainingService implements AutoCloseable {
             }
             OptionalInt last = OptionalInt.empty();
             if (limit.generations().isPresent()) {
-                long number = (long) generation + limit.generations().getAsInt() - generationsSinceStart - 1;
+                long number = (long) first + limit.generations().getAsInt() - 1;
                 last = OptionalInt.of((int) Math.min(number, Integer.MAX_VALUE));
             }
             Duration elapsed = Duration.ofNanos(clock.getAsLong() - startTime);
@@ -107,7 +109,7 @@ public final class TrainingService implements AutoCloseable {
         }
     }
 
-    /** Pauses after the running generation. */
+    /** Pauses after the running generation, or at once if the run can go on within a round. */
     public void pause() {
         synchronized (monitor) {
             if (!closing && state == State.RUNNING) {
@@ -122,9 +124,9 @@ public final class TrainingService implements AutoCloseable {
         }
     }
 
-    /** The training games of the running generation that are finished, or 0 between generations. */
-    public int finishedGames() {
-        return run.finishedGames();
+    /** How far the running generation or round is. */
+    public Progress progress() {
+        return run.progress();
     }
 
     /** How many games are played at the same time. */
@@ -132,19 +134,14 @@ public final class TrainingService implements AutoCloseable {
         return run.threads();
     }
 
-    /** Changes how many games are played at the same time, see {@link TrainingRun#setThreads}. */
+    /** Changes how many games are played at the same time, see {@link Run#setThreads}. */
     public void setThreads(int threads) {
         run.setThreads(threads);
     }
 
-    /** The number of training games in every generation. */
-    public int gamesPerGeneration() {
-        return run.gamesPerGeneration();
-    }
-
     /**
-     * Gives up the running generation, closes the run and waits until that is done. If files are locked, that can
-     * take some seconds. A listener may call this too, but then it does not wait.
+     * Gives up the running generation or round, closes the run and waits until that is done. If files are locked, that
+     * can take some seconds. A listener may call this too, but then it does not wait.
      */
     @Override
     public void close() {
@@ -175,9 +172,9 @@ public final class TrainingService implements AutoCloseable {
             Throwable failure = null;
             try {
                 while (trainsOn()) {
-                    GenerationRecord record = run.trainGeneration(() -> closing);
-                    pauseAtLimit(record);
-                    tell(() -> listener.generationFinished(record, run.lastSaveFailure()));
+                    Optional<PlayerRecord> player = run.train(() -> closing, () -> state() == State.PAUSING);
+                    pauseAtLimit();
+                    tell(() -> listener.progressed(run.next(), player, run.lastSaveFailure()));
                 }
             } catch (Throwable e) {
                 if (closing && e instanceof CancellationException) {
@@ -196,7 +193,7 @@ public final class TrainingService implements AutoCloseable {
         try {
             run.close();
         } catch (Throwable e) {
-            LOG.log(System.Logger.Level.ERROR, "The last generations could not be saved", e);
+            LOG.log(System.Logger.Level.ERROR, "The end of the training could not be saved", e);
             failure = e;
         }
         change(State.CLOSED, failure);
@@ -216,18 +213,17 @@ public final class TrainingService implements AutoCloseable {
         }
     }
 
-    private void pauseAtLimit(GenerationRecord record) {
+    private void pauseAtLimit() {
         synchronized (monitor) {
-            generation = record.generation() + 1;
-            generationsSinceStart++;
+            next = run.next();
             Duration elapsed = Duration.ofNanos(clock.getAsLong() - startTime);
-            if (state == State.RUNNING && limit.reached(generationsSinceStart, elapsed)) {
+            if (state == State.RUNNING && limit.reached(next - first, elapsed)) {
                 state = State.PAUSING;
             }
         }
     }
 
-    /** Decides after each generation whether another one follows, and otherwise pauses. */
+    /** Decides after each generation or round whether another one follows, and otherwise pauses. */
     private boolean trainsOn() {
         synchronized (monitor) {
             if (closing) {

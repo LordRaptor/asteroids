@@ -231,10 +231,10 @@ class TrainingRunTest {
         GenerationRecord lucky = new GenerationRecord(0, any.best(), 900, 80, 100, 1);
         GenerationRecord good = new GenerationRecord(1, any.best(), 500, 80, 200, 1);
         GenerationRecord tie = new GenerationRecord(2, any.best(), 999, 80, 200, 1);
-        assertEquals(good, GenerationRecord.champion(List.of(lucky, good, tie)).orElseThrow());
-        assertTrue(GenerationRecord.champion(List.of()).isEmpty());
+        assertEquals(good, PlayerRecord.champion(List.of(lucky, good, tie)).orElseThrow());
+        assertTrue(PlayerRecord.champion(List.of()).isEmpty());
         try (TrainingRun run = open("run", 1)) {
-            assertEquals(GenerationRecord.champion(history), run.champion());
+            assertEquals(PlayerRecord.champion(history), run.champion());
         }
     }
 
@@ -251,8 +251,8 @@ class TrainingRunTest {
         }
         try (TrainingRun run = TrainingRun.open(root.resolve("full"), 4)) {
             assertEquals(rules, run.settings().rules());
-            assertTrue(run.balanceChanged());
-            assertFalse(run.rulesChanged());
+            assertTrue(run.settings().balanceChanged());
+            assertFalse(run.settings().rulesChanged());
             GenerationRecord record = run.trainGeneration(NEVER);
             BrainPlayer player = new BrainPlayer(record.best(), Evolution.DEFAULT.inputs());
             GameResult first = TrainingGame.play(Seeds.training(11, 1, 0), rules, player, steps, NEVER);
@@ -579,7 +579,7 @@ class TrainingRunTest {
     void standardBalanceIsNoChange() throws IOException {
         RunSettings settings = new RunSettings("run", 1, 10, 2, World.RULES_VERSION, Rules.standard(), Instant.now());
         try (TrainingRun run = TrainingRun.create(root, settings, 1)) {
-            assertFalse(run.balanceChanged());
+            assertFalse(run.settings().balanceChanged());
         }
     }
 
@@ -587,7 +587,7 @@ class TrainingRunTest {
     void rulesChangedIsReported() throws IOException {
         trainWithoutStopping("run", 4);
         try (TrainingRun run = open("run", 1)) {
-            assertFalse(run.rulesChanged());
+            assertFalse(run.settings().rulesChanged());
         }
         Path file = root.resolve("run").resolve("run.json");
         String json = Files.readString(file);
@@ -595,7 +595,7 @@ class TrainingRunTest {
         assertNotEquals(json, changed);
         Files.writeString(file, changed);
         try (TrainingRun run = open("run", 1)) {
-            assertTrue(run.rulesChanged());
+            assertTrue(run.settings().rulesChanged());
             assertEquals(5, run.history().size());
         }
     }
@@ -620,9 +620,9 @@ class TrainingRunTest {
 
     @Test
     void oneCoreStaysFree() throws IOException {
-        assertEquals(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), TrainingRun.defaultThreads());
+        assertEquals(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), Run.defaultThreads());
         assertThrows(IllegalArgumentException.class, () -> TrainingRun.create(root, settings("run"), 0));
-        assertEquals(List.of(), RunFolder.list(root));
+        assertEquals(List.of(), Run.list(root));
     }
 
     private List<GenerationRecord> trainWithoutStopping(String name, int threads) throws IOException {

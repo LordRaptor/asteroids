@@ -1,42 +1,50 @@
 package lu.unreal.asteroids.training;
 
-import com.google.gson.JsonElement;
+import static lu.unreal.asteroids.training.RunFiles.BACKUP;
+import static lu.unreal.asteroids.training.RunFiles.NEWER;
+import static lu.unreal.asteroids.training.RunFiles.SETTINGS;
+import static lu.unreal.asteroids.training.RunFiles.TEMPORARY;
+import static lu.unreal.asteroids.training.RunFiles.TRAINER;
+import static lu.unreal.asteroids.training.RunFiles.closeAfter;
+import static lu.unreal.asteroids.training.RunFiles.createFolder;
+import static lu.unreal.asteroids.training.RunFiles.folderName;
+import static lu.unreal.asteroids.training.RunFiles.lastSaved;
+import static lu.unreal.asteroids.training.RunFiles.lock;
+import static lu.unreal.asteroids.training.RunFiles.method;
+import static lu.unreal.asteroids.training.RunFiles.number;
+import static lu.unreal.asteroids.training.RunFiles.parse;
+import static lu.unreal.asteroids.training.RunFiles.quickNumber;
+import static lu.unreal.asteroids.training.RunFiles.readIfThere;
+import static lu.unreal.asteroids.training.RunFiles.readInputs;
+import static lu.unreal.asteroids.training.RunFiles.readMode;
+import static lu.unreal.asteroids.training.RunFiles.readRules;
+import static lu.unreal.asteroids.training.RunFiles.readSettingsFile;
+import static lu.unreal.asteroids.training.RunFiles.replaceTrainer;
+import static lu.unreal.asteroids.training.RunFiles.retry;
+import static lu.unreal.asteroids.training.RunFiles.trueOrFalse;
+import static lu.unreal.asteroids.training.RunFiles.wholeNumber;
+import static lu.unreal.asteroids.training.RunFiles.writeSafely;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import com.google.gson.stream.JsonReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.math.BigDecimal;
-import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
-import java.nio.channels.OverlappingFileLockException;
-import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
-import lu.unreal.asteroids.player.InputSet;
-import lu.unreal.asteroids.world.GameMode;
-import lu.unreal.asteroids.world.Rules;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.Trainer;
 
 /**
- * The files of one training run. While it is open, no other window or program can open it.
+ * The files of one run that evolves networks. While it is open, no other window or program can open it.
  *
  * <ul>
  * <li>{@code run.json}: the settings, written once, with the {@link Origin} if there is one
@@ -58,14 +66,7 @@ import lu.unreal.omnius.training.Trainer;
  * any thread.
  */
 public final class RunFolder implements AutoCloseable {
-    private static final System.Logger LOG = System.getLogger(RunFolder.class.getName());
-
-    private static final String SETTINGS = "run.json";
     private static final String HISTORY = "history.jsonl";
-    private static final String TRAINER = "trainer.json";
-    private static final String BACKUP = "trainer.json.bak";
-    private static final String LOCK = "run.lock";
-    private static final String TEMPORARY = ".tmp";
 
     /**
      * Raise it whenever the files change in a way that this or an earlier version would misread. Only runs with this
@@ -74,12 +75,6 @@ public final class RunFolder implements AutoCloseable {
     private static final int FORMAT = 10;
     /** The oldest format whose players can be read, that of version 1.13. */
     private static final int OLDEST_WITH_PLAYERS = 6;
-    private static final String NEWER = " was written by a newer version of the game";
-    private static final int TRIES = 10;
-    private static final long FIRST_WAIT = 50;
-    private static final long LONGEST_WAIT = 1000;
-    private static final int LONGEST_NAME = 60;
-    private static final Pattern RESERVED = Pattern.compile("(?i)con|prn|aux|nul|com\\d|lpt\\d");
 
     private final Path folder;
     private final FileOperations files;
@@ -124,33 +119,9 @@ public final class RunFolder implements AutoCloseable {
         return Path.of(System.getProperty("user.home"), ".asteroids", "runs");
     }
 
-    /**
-     * Lists the runs in a folder, the most recently saved first. Everything that is not a run is left out, and open
-     * runs are included.
-     */
-    public static List<RunSummary> list(Path root) throws IOException {
-        List<Path> folders;
-        try (Stream<Path> children = Files.list(root)) {
-            folders = children.filter(Files::isDirectory).toList();
-        } catch (NoSuchFileException e) {
-            return List.of();
-        }
+    /** Describes a run in a list, without opening it. */
+    static RunSummary summary(Path folder) throws IOException {
         FileOperations files = new FileOperations();
-        List<RunSummary> runs = new ArrayList<>();
-        for (Path folder : folders) {
-            if (Files.exists(folder.resolve(SETTINGS))) {
-                try {
-                    runs.add(summary(folder, files));
-                } catch (IOException e) {
-                    LOG.log(System.Logger.Level.WARNING, "A run was left out of the list: " + folder, e);
-                }
-            }
-        }
-        runs.sort(Comparator.comparing(RunSummary::lastSaved).reversed().thenComparing(RunSummary::folder));
-        return List.copyOf(runs);
-    }
-
-    private static RunSummary summary(Path folder, FileOperations files) throws IOException {
         // Without the rules, so that a run whose rules can no longer be read is still in the list.
         Path file = folder.resolve(SETTINGS);
         String name;
@@ -162,17 +133,8 @@ public final class RunFolder implements AutoCloseable {
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        Instant[] lastSaved = {created};
-        for (String trainer : List.of(BACKUP, TRAINER)) {
-            retry(files, () -> {
-                try {
-                    lastSaved[0] = Files.getLastModifiedTime(folder.resolve(trainer)).toInstant();
-                } catch (NoSuchFileException e) {
-                    // Nothing was saved yet.
-                }
-            });
-        }
-        return new RunSummary(folder, name, generationsToContinue(folder, files), lastSaved[0]);
+        return new RunSummary(folder, name, Method.NEAT, generationsToContinue(folder, files),
+                lastSaved(folder, created, files));
     }
 
     /** Returns after how many generations {@link #open} would go on, without reading everything if all is well. */
@@ -183,7 +145,7 @@ public final class RunFolder implements AutoCloseable {
             lines += b == '\n' ? 1 : 0;
         }
         if (lines == 0 && !Files.exists(folder.resolve(TRAINER)) && !Files.exists(folder.resolve(BACKUP))
-                || lines == quickGeneration(folder.resolve(TRAINER))) {
+                || lines == quickNumber(folder.resolve(TRAINER), "generation")) {
             return lines;
         }
         try {
@@ -191,34 +153,6 @@ public final class RunFolder implements AutoCloseable {
         } catch (IOException e) {
             return lines; // It can't be continued. Opening it says why.
         }
-    }
-
-    /**
-     * Reads only the beginning of the state of a trainer, which can have many megabytes.
-     *
-     * @return the number of finished generations, or -1 if the file is missing, incomplete or can't be read now
-     */
-    private static int quickGeneration(Path trainer) {
-        try (SeekableByteChannel channel = Files.newByteChannel(trainer)) {
-            ByteBuffer last = ByteBuffer.allocate(1);
-            channel.position(Math.max(0, channel.size() - 1));
-            if (channel.read(last) != 1 || last.get(0) != '}') {
-                return -1;
-            }
-            channel.position(0);
-            JsonReader json = new JsonReader(new InputStreamReader(Channels.newInputStream(channel),
-                    StandardCharsets.UTF_8));
-            json.beginObject();
-            while (json.hasNext()) {
-                if (json.nextName().equals("generation")) {
-                    return json.nextInt();
-                }
-                json.skipValue();
-            }
-        } catch (IOException | RuntimeException e) {
-            // Whoever needs the number reads the files completely.
-        }
-        return -1;
     }
 
     /** Creates a run in a new folder, whose name is made from the name of the run. */
@@ -265,32 +199,11 @@ public final class RunFolder implements AutoCloseable {
             });
             json.add("rules", JsonParser.parseString(settings.rules().toJson()));
             byte[] content = (json + "\n").getBytes(StandardCharsets.UTF_8);
-            Path temporary = folder.resolve(SETTINGS + TEMPORARY);
-            retry(files, () -> files.write(temporary, content));
-            retry(files, () -> files.replace(temporary, folder.resolve(SETTINGS)));
+            writeSafely(folder.resolve(SETTINGS), content, files);
             return new RunFolder(folder, files, lock, settings, Contents.EMPTY);
         } catch (Throwable e) {
             closeAfter(e, lock);
             throw e;
-        }
-    }
-
-    /** Makes a name that is allowed for a folder on Windows and Linux. */
-    static String folderName(String name) {
-        String safe = name.strip().codePoints().limit(LONGEST_NAME)
-                .map(c -> Character.isLetterOrDigit(c) || c == ' ' || c == '-' ? c : '_')
-                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-                .toString().strip();
-        return RESERVED.matcher(safe).matches() ? "_" + safe : safe;
-    }
-
-    private static Path createFolder(Path root, String name) throws IOException {
-        for (int number = 1; ; number++) {
-            try {
-                return Files.createDirectory(root.resolve(number == 1 ? name : name + " " + number));
-            } catch (FileAlreadyExistsException e) {
-                // Try the next number.
-            }
         }
     }
 
@@ -334,6 +247,9 @@ public final class RunFolder implements AutoCloseable {
         History history = History.read(readIfThere(folder.resolve(HISTORY), files));
         try {
             JsonObject json = parse(content);
+            if (method(json, file) != Method.NEAT) {
+                throw new IOException("it was trained with PPO. Only evolved players can have children");
+            }
             int format = wholeNumber(json, "format");
             if (format > FORMAT) {
                 throw new RunVersionException(file + NEWER + ": format " + format, false, null);
@@ -357,48 +273,15 @@ public final class RunFolder implements AutoCloseable {
         }
     }
 
-    private static FileChannel lock(Path folder, FileOperations files) throws IOException {
-        List<FileChannel> opened = new ArrayList<>();
-        retry(files, () -> opened.add(
-                FileChannel.open(folder.resolve(LOCK), StandardOpenOption.CREATE, StandardOpenOption.WRITE)));
-        FileChannel channel = opened.getFirst();
-        try {
-            FileLock lock = channel.tryLock();
-            if (lock != null) {
-                return channel;
-            }
-        } catch (OverlappingFileLockException e) {
-            // Open in this program.
-        } catch (Throwable e) {
-            closeAfter(e, channel);
-            throw e;
-        }
-        channel.close();
-        throw new RunLockedException(folder);
-    }
-
-    private static void closeAfter(Throwable failure, FileChannel channel) {
-        try {
-            channel.close();
-        } catch (IOException e) {
-            failure.addSuppressed(e);
-        }
-    }
-
-    private static byte[] readSettingsFile(Path file, FileOperations files) throws IOException {
-        byte[] content = readIfThere(file, files);
-        if (content == null) {
-            throw new NoSuchFileException(file.toString(), null, "this folder is not a training run");
-        }
-        return content;
-    }
-
     private static RunSettings readSettings(Path folder, FileOperations files) throws IOException {
         Path file = folder.resolve(SETTINGS);
         byte[] content = readSettingsFile(file, files);
         int format;
         try {
             JsonObject json = parse(content);
+            if (method(json, file) != Method.NEAT) {
+                throw new IOException(file + " belongs to a run that was trained with PPO");
+            }
             format = wholeNumber(json, "format");
             if (format == FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),
@@ -417,26 +300,6 @@ public final class RunFolder implements AutoCloseable {
                 format >= OLDEST_WITH_PLAYERS && format < FORMAT, null);
     }
 
-    private static GameMode readMode(JsonObject run) {
-        JsonElement name = run.get("mode");
-        for (GameMode mode : GameMode.values()) {
-            if (new JsonPrimitive(mode.name()).equals(name)) {
-                return mode;
-            }
-        }
-        throw new IllegalArgumentException("mode must be one of " + List.of(GameMode.values()) + ": "
-                + (name == null ? "it is missing" : name));
-    }
-
-    private static boolean trueOrFalse(JsonObject json, String name) {
-        JsonElement value = json.get(name);
-        if (value instanceof JsonPrimitive primitive && primitive.isBoolean()) {
-            return primitive.getAsBoolean();
-        }
-        throw new IllegalArgumentException(name + " must be true or false: "
-                + (value == null ? "it is missing" : value));
-    }
-
     private static Evolution readEvolution(JsonObject run, Path file) throws RunVersionException {
         if (!(run.get("evolution") instanceof JsonObject evolution)) {
             throw new IllegalArgumentException("evolution is missing or no object");
@@ -453,56 +316,6 @@ public final class RunFolder implements AutoCloseable {
     private static Origin readOrigin(JsonObject origin, Path file) throws RunVersionException {
         return new Origin(origin.get("run").getAsString(), wholeNumber(origin, "generation"),
                 readInputs(origin, file), Genome.fromJson(origin.get("player").toString()));
-    }
-
-    private static InputSet readInputs(JsonObject json, Path file) throws RunVersionException {
-        JsonElement name = json.get("inputs");
-        for (InputSet set : InputSet.values()) {
-            if (new JsonPrimitive(set.name()).equals(name)) {
-                return set;
-            }
-        }
-        if (name instanceof JsonPrimitive primitive && primitive.isString()) {
-            throw new RunVersionException("This version of the game doesn't know the inputs " + name + " in " + file
-                    + ". Use a version that does", false, null);
-        }
-        throw new IllegalArgumentException("inputs must be one of " + List.of(InputSet.values()) + ": "
-                + (name == null ? "it is missing" : name));
-    }
-
-    /** Reads a number without rounding it or cutting anything off. */
-    private static int wholeNumber(JsonObject json, String name) {
-        BigDecimal number = number(json, name);
-        try {
-            return number.intValueExact();
-        } catch (ArithmeticException e) {
-            throw new IllegalArgumentException(name + " must be a whole number in the usual range: " + number, e);
-        }
-    }
-
-    private static BigDecimal number(JsonObject json, String name) {
-        JsonElement value = json.get(name);
-        if (value instanceof JsonPrimitive primitive && primitive.isNumber()) {
-            try {
-                return new BigDecimal(primitive.getAsString());
-            } catch (NumberFormatException e) {
-                // Such as NaN. Same message as for anything else that is no number.
-            }
-        }
-        throw new IllegalArgumentException(name + " must be a number: " + (value == null ? "it is missing" : value));
-    }
-
-    private static Rules readRules(JsonObject rules, Path file) throws IOException {
-        if (rules == null) {
-            throw new RunVersionException(file + " has no rules. It was written by another version of the game", true,
-                    null);
-        }
-        try {
-            return Rules.fromJson(rules.toString());
-        } catch (IllegalArgumentException e) {
-            throw new RunVersionException("This version of the game can't read the rules in " + file + ". The run was "
-                    + "started with another version of the game and can only be continued there: " + e.getMessage(), true, e);
-        }
     }
 
     /**
@@ -695,10 +508,6 @@ public final class RunFolder implements AutoCloseable {
         return json + "\n";
     }
 
-    private static JsonObject parse(byte[] content) {
-        return JsonParser.parseString(new String(content, StandardCharsets.UTF_8)).getAsJsonObject();
-    }
-
     /** The folder with the files. */
     public Path folder() {
         return folder;
@@ -803,20 +612,7 @@ public final class RunFolder implements AutoCloseable {
         }
         if (unsavedTrainer != null) {
             byte[] content = unsavedTrainer.getBytes(StandardCharsets.UTF_8);
-            Path current = folder.resolve(TRAINER);
-            Path temporary = folder.resolve(TRAINER + TEMPORARY);
-            retry(files, () -> files.write(temporary, content));
-            if (trainerIsGood) {
-                retry(files, () -> {
-                    try {
-                        files.replace(current, folder.resolve(BACKUP));
-                    } catch (NoSuchFileException e) {
-                        // Somebody deleted it, so there is nothing to keep.
-                    }
-                });
-                trainerIsGood = false;
-            }
-            retry(files, () -> files.replace(temporary, current));
+            replaceTrainer(folder, content, trainerIsGood, () -> trainerIsGood = false, files);
             trainerIsGood = true;
             unsavedTrainer = null;
         }
@@ -836,43 +632,6 @@ public final class RunFolder implements AutoCloseable {
         closed = true;
         try (lock) {
             saveOpenChanges();
-        }
-    }
-
-    private static byte[] readIfThere(Path file, FileOperations files) throws IOException {
-        byte[][] content = new byte[1][];
-        retry(files, () -> {
-            try {
-                content[0] = files.read(file);
-            } catch (NoSuchFileException e) {
-                content[0] = null;
-            }
-        });
-        return content[0];
-    }
-
-    private interface Action {
-        void run() throws IOException;
-    }
-
-    private static void retry(FileOperations files, Action action) throws IOException {
-        long wait = FIRST_WAIT;
-        for (int attempt = 1; ; attempt++) {
-            try {
-                action.run();
-                return;
-            } catch (IOException e) {
-                if (attempt == TRIES) {
-                    throw e;
-                }
-            }
-            try {
-                files.sleep(wait);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("interrupted while waiting for a locked file", e);
-            }
-            wait = Math.min(2 * wait, LONGEST_WAIT);
         }
     }
 }

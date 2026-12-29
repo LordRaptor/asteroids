@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.JButton;
 import javax.swing.JTextArea;
 import lu.unreal.asteroids.training.OldRuns;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.SavedPlayers;
 import lu.unreal.asteroids.training.TrainingRun;
@@ -31,7 +32,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RunListPanelTest {
     @TempDir
     private Path root;
-    private final CompletableFuture<TrainingRun> opened = new CompletableFuture<>();
+    private final CompletableFuture<Run> opened = new CompletableFuture<>();
     private final CompletableFuture<SavedPlayers> players = new CompletableFuture<>();
     private RunListPanel panel;
 
@@ -48,7 +49,7 @@ class RunListPanelTest {
         show(root);
         awaitMessage("opens paused");
         open();
-        try (TrainingRun run = opened.get(20, TimeUnit.SECONDS)) {
+        try (Run run = opened.get(20, TimeUnit.SECONDS)) {
             assertEquals("run", run.settings().name());
         }
     }
