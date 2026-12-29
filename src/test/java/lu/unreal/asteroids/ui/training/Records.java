@@ -12,6 +12,7 @@ import java.util.concurrent.Callable;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.ppo.PpoLearning;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoSetup;
 import lu.unreal.asteroids.ppo.PpoTraining;
 import lu.unreal.asteroids.training.GenerationRecord;
@@ -75,7 +76,7 @@ final class Records {
 
     static final PpoRunSettings PPO = PpoRunSettings.usual("ppo", 1, GameMode.LEVELS).withTimes(1, 4, 50);
     private static final Policy POLICY =
-            PpoTraining.create(new PpoSetup(1, InputSet.BASIC, GameMode.LEVELS, 4, 600, 50, Worlds.RULES),
+            PpoTraining.create(new PpoSetup(1, InputSet.BASIC, GameMode.LEVELS, 4, 600, 50, Worlds.RULES, Penalties.NONE),
                     PpoLearning.DEFAULT.withRound(1, 4, 1, 1)).policy();
 
     static RoundRecord round(int number, double testScore, double trainingAverage) {

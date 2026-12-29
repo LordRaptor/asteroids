@@ -4,13 +4,14 @@ import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.Turn;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.ppo.StepEnd;
 
 /**
  * The games of a training, played side by side in several places. Where a game ends, the next one starts at once. What
- * the policy is rewarded for is decided in {@link #reward}. Games are played by the threads of a parallel stream, and
+ * the policy is rewarded for is decided in {@link Penalties}. Games are played by the threads of a parallel stream, and
  * the results are the same with any number of them.
  */
 final class SideBySideGames {
@@ -23,6 +24,7 @@ final class SideBySideGames {
     private final double[] rewards;
     private final StepEnd[] ends;
     private int startRound;
+    private Penalties penalties = Penalties.NONE;
     private Tally tally = new Tally();
 
     /**
@@ -55,9 +57,19 @@ final class SideBySideGames {
      */
     void startAll(int round) {
         startRound = round;
+        beginRound(round);
         for (int i = 0; i < places.length; i++) {
             places[i] = new Place(i);
         }
+    }
+
+    /**
+     * Must be called before the first decision of a round, unless all games start anew. Running games go on.
+     *
+     * @param round its number, from 0, which decides whether penalties count yet
+     */
+    void beginRound(int round) {
+        penalties = setup.penalties().next(round);
     }
 
     /**
@@ -84,7 +96,7 @@ final class SideBySideGames {
         return lastObservations;
     }
 
-    /** What the last decision was worth in each place, see {@link #reward}. */
+    /** What the last decision was worth in each place, see {@link Penalties}. */
     double[] rewards() {
         return rewards;
     }
@@ -99,16 +111,6 @@ final class SideBySideGames {
         GameTotals taken = tally.totals();
         tally = new Tally();
         return taken;
-    }
-
-    /**
-     * What a decision is worth to the policy. This is the only place that says so, and it counts in training alone:
-     * points in logs, test games and replays stay those of the game.
-     *
-     * @param points the points that the decision brought in the game
-     */
-    private static double reward(int points) {
-        return points;
     }
 
     /** Adds up what happens. */
@@ -135,6 +137,8 @@ final class SideBySideGames {
         private int number;
         private World world;
         private int maxSteps;
+        /** Where the ship turned in the last decision of this game. */
+        private Turn turn;
         // What the last decision did.
         private int steps;
         private int points;
@@ -150,6 +154,7 @@ final class SideBySideGames {
 
         private void start(int limit) {
             maxSteps = limit;
+            turn = Turn.NONE;
             world = setup.newWorld(seed(setup, startRound, index, number++));
             senses.read(world, observations[index]);
         }
@@ -166,7 +171,9 @@ final class SideBySideGames {
             points = world.score() - scoreBefore;
             fired = world.shotsFired() - firedBefore;
             hit = world.shotsHit() - hitBefore;
-            rewards[index] = reward(points);
+            boolean turnChanged = turn != Turn.NONE && controls.turn() != Turn.NONE && controls.turn() != turn;
+            turn = controls.turn();
+            rewards[index] = penalties.reward(points, world.gameOver(), turnChanged);
             finished = maxSteps == setup.maxSteps() && (world.gameOver() || world.steps() >= maxSteps) ? world : null;
             ends[index] = world.gameOver() ? StepEnd.ENDED
                     : cut || world.steps() >= maxSteps ? StepEnd.CUT_OFF : StepEnd.RUNNING;

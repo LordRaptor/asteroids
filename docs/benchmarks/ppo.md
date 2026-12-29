@@ -75,6 +75,18 @@ And in 1,000 games, beside the best evolved players:
 
 So PPO got about as many points as evolution, in another way: it shoots better and lives shorter. That fits its reward, which is only points. Most of the progress came in the first 500 rounds. After that the players of single rounds went up and down by thousands of points.
 
+## Penalties
+
+The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that. They are off by default, they are not compared yet, and there are no usual values.
+
+**Losing the ship.** With the discount of 0.995, a decision looks about 13 seconds ahead. A player that makes 235 points a second, like the long training, therefore loses about 3,000 points of future rewards with its ship already, or somewhat less, because it would not live forever. A penalty of 1,000 adds a third to that, 3,000 doubles it, and 10,000 makes it four times as much. But a beginner makes only 7 to 30 points a second in the first 50 rounds, so its ship is worth 100 to 400 points to it, and even a penalty of 1,000 is several times as much. The penalty then teaches it first of all to flee. In training nothing ends a game in which it only flees, before the time limit, while test games end after 20 seconds without a hit.
+
+**Changing direction.** The penalty counts if the ship turned left in one decision and right in the next, or the other way round. A decision without turning in between avoids it, so look for restless steering of that kind too. The network doesn't sense where it turned last, so it can only learn to be steadier in general. At 2 changes a second, 30 points each are a quarter of what the long training earns, but for a beginner they are more than it earns.
+
+**Large penalties from the start can stop learning.** In short trials of 300 rounds with one seed, a player with 3,000 for the ship mostly fled and shot little, and one with 100 for changing direction hardly learned to shoot. 1,000 and 30 only delayed learning. The same 3,000 did no visible harm to a player that had trained for 300 rounds without it. So penalties usually begin after round 500. In the long training, most of the progress came before that. A training without penalties is the same until then, so their effect can be compared with the same player.
+
+**How rewards are scaled.** Omnius divides rewards by the deviation of the discounted points so far, and then cuts them off at 10 deviations. This deviation was 1,174 points at the end of the long training, and 1,030 after 300 rounds with seed 11, so for such players a penalty above roughly 10,000 would be cut off without anybody noticing. That is why it can't be larger. With penalties from the start, the limit is much lower, because the player earns less: in the trial with 3,000 for the ship it was 2,800 points after round 50 and 3,620 after round 300, so even those 3,000 were partly cut off at first. As a penalty also makes the deviation larger, points count less in the numbers that the networks learn from. The policy doesn't mind, because its advantages are scaled again in each minibatch, but there a rare large penalty makes all other differences look smaller.
+
 ## What the test games cost
 
 Every player that is kept plays 100 test games. The points of single games differ so much that for good players the average of 10 would usually be off by up to 4,000 points, and that of 100 still by up to 1,200. So a difference of 1,000 or 2,000 points between two players in the chart means nothing, and *best so far* is also the luckiest.

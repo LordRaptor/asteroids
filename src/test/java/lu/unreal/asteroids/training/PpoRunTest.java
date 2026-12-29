@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.World;
@@ -46,8 +47,8 @@ class PpoRunTest {
 
     private static PpoRunSettings settings(String name) {
         return new PpoRunSettings(name, -7, InputSet.BASIC, GameMode.LEVELS, 2, 4, BETWEEN_SAVES,
-                new PpoLearning(8, 16, List.of(8, 4), 1e-3, 10, 0.99, 0.9, 0.02, 2, 4), World.RULES_VERSION,
-                Worlds.RULES, Instant.EPOCH);
+                new PpoLearning(8, 16, List.of(8, 4), 1e-3, 10, 0.99, 0.9, 0.02, 2, 4), Penalties.NONE,
+                World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
     }
 
     private PpoRun create(String name, int threads) throws IOException {
@@ -282,7 +283,7 @@ class PpoRunTest {
     void newerFormatsAreRefused() throws IOException {
         create("run", 1).close();
         Path settings = root.resolve("run/run.json");
-        Files.writeString(settings, Files.readString(settings).replace("\"format\":101", "\"format\":102"));
+        Files.writeString(settings, Files.readString(settings).replace("\"format\":101", "\"format\":103"));
         RunVersionException e = assertThrows(RunVersionException.class, () -> Run.open(root.resolve("run"), 1));
         assertTrue(e.getMessage().contains("newer version"), e.getMessage());
     }
@@ -326,6 +327,66 @@ class PpoRunTest {
         assertTrue(e.getMessage().contains("trainer.json is damaged"), e.getMessage());
         assertTrue(e.getMessage().contains("trainer.json.bak is damaged"), e.getMessage());
         assertFalse(e.getMessage().contains("run.json"), e.getMessage());
+    }
+
+    @Test
+    void penaltiesAreStoredAndOnlyChangeLearning() throws IOException {
+        List<PlayerRecord> free;
+        try (PpoRun run = create("run", 1)) {
+            free = train(run, 6);
+        }
+        JsonObject json = JsonParser.parseString(Files.readString(root.resolve("run/run.json"))).getAsJsonObject();
+        assertFalse(json.has("penalties"), "without penalties, the files are as before");
+        assertEquals(101, json.get("format").getAsInt());
+
+        PpoRunSettings costly = settings("costly").withPenalties(new Penalties(500, 20, 0));
+        String unbroken;
+        try (PpoRun run = PpoRun.create(root, costly, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 6);
+            unbroken = Files.readString(root.resolve("costly/trainer.json"));
+        }
+        assertNotEquals(Files.readString(root.resolve("run/trainer.json")), unbroken);
+        try (PpoRun run = open("costly", 1)) {
+            assertEquals(costly.penalties(), run.settings().penalties());
+            assertEquals(free.getFirst().testScore(), run.history().getFirst().testScore());
+            assertEquals(free.get(1).trainingAverage(), run.history().get(1).trainingAverage(),
+                    "the first round plays the same and shows plain points");
+        }
+        PpoRunSettings again = costly.withName("again");
+        try (PpoRun run = PpoRun.create(root, again, 2, MAX_STEPS, new FileOperations())) {
+            train(run, 3);
+        }
+        try (PpoRun run = open("again", 2)) {
+            train(run, 6);
+        }
+        assertEquals(unbroken, Files.readString(root.resolve("again/trainer.json")));
+    }
+
+    @Test
+    void penaltiesThatBeginLaterAreStored() throws IOException {
+        PpoRunSettings later = settings("later").withPenalties(new Penalties(500, 20, 4));
+        try (PpoRun run = PpoRun.create(root, later, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 6);
+        }
+        PpoRunSettings again = later.withName("again");
+        try (PpoRun run = PpoRun.create(root, again, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 3);
+        }
+        try (PpoRun run = open("again", 1)) {
+            assertEquals(again.penalties(), run.settings().penalties());
+            train(run, 6);
+        }
+        assertEquals(Files.readString(root.resolve("later/trainer.json")),
+                Files.readString(root.resolve("again/trainer.json")));
+
+        // The first comparison was trained before they could begin later.
+        Path file = root.resolve("again/run.json");
+        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        json.getAsJsonObject("penalties").remove("afterRound");
+        Files.writeString(file, json.toString());
+        try (PpoRun run = open("again", 1)) {
+            assertEquals(new Penalties(500, 20, 0), run.settings().penalties());
+        }
     }
 
     /** Turns the run into one of the prototype, in the folder "old one". */

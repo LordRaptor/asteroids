@@ -14,14 +14,16 @@ import lu.unreal.asteroids.world.World;
  * @param maxSteps the number of steps after which a game is cut off
  * @param roundsBetweenSaves after how many rounds the training can be saved. All games are cut off then, because they
  *        can't be saved, so it should take much longer than a game
+ * @param penalties what decisions cost in training, besides the points of the game
  */
 public record PpoSetup(long seed, InputSet inputs, GameMode mode, int stepsPerDecision, int maxSteps,
-                       int roundsBetweenSaves, Rules rules) {
+                       int roundsBetweenSaves, Rules rules, Penalties penalties) {
     /** @throws IllegalArgumentException if a value is not allowed; the message can be shown to the user */
     public PpoSetup {
         Objects.requireNonNull(inputs, "inputs");
         Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(rules, "rules");
+        Objects.requireNonNull(penalties, "penalties");
         if (maxSteps < 1) {
             throw new IllegalArgumentException("maxSteps must be at least 1: " + maxSteps);
         }

@@ -20,7 +20,7 @@ class PpoTrainingTest {
             new PpoLearning(130, 24, List.of(8), 3e-4, 0, 0.995, 0.95, 0.01, 2, 16);
 
     private static PpoSetup setup(long seed, InputSet inputs, GameMode mode) {
-        return new PpoSetup(seed, inputs, mode, 4, 240, 2, Worlds.RULES);
+        return new PpoSetup(seed, inputs, mode, 4, 240, 2, Worlds.RULES, Penalties.NONE);
     }
 
     @Test
@@ -39,6 +39,19 @@ class PpoTrainingTest {
         assertEquals(train(2, PpoTraining.create(SETUP, SETTINGS), 5), before + after);
         // The games of a round in between are gone, so it can't go on there.
         assertThrows(IllegalArgumentException.class, () -> PpoTraining.resume(SETUP, midway()));
+    }
+
+    @Test
+    void untilPenaltiesBeginNothingChanges() throws Exception {
+        for (int begin = 2; begin <= 3; begin++) { // Games are cut off after 2, but go on after 3.
+            PpoSetup later = new PpoSetup(3, InputSet.BASIC, GameMode.LEVELS, 4, 240, 2, Worlds.RULES,
+                    new Penalties(500, 20, begin));
+            PpoTraining free = PpoTraining.create(SETUP, SETTINGS);
+            PpoTraining costly = PpoTraining.create(later, SETTINGS);
+            assertEquals(train(2, free, begin), train(2, costly, begin));
+            assertEquals(free.toJson(), costly.toJson());
+            assertNotEquals(train(2, free, 1), train(2, costly, 1));
+        }
     }
 
     private static String midway() {

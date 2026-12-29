@@ -2,8 +2,10 @@ package lu.unreal.asteroids.ppo;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.Controls;
@@ -26,7 +28,12 @@ class SideBySideGamesTest {
     private static final int STEPS_PER_DECISION = 4;
 
     private static PpoSetup setup(Rules rules, int seconds) {
-        return new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, STEPS_PER_DECISION, 60 * seconds, 10, rules);
+        return setup(rules, seconds, Penalties.NONE);
+    }
+
+    private static PpoSetup setup(Rules rules, int seconds, Penalties penalties) {
+        return new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, STEPS_PER_DECISION, 60 * seconds, 10, rules,
+                penalties);
     }
 
     @Test
@@ -90,7 +97,7 @@ class SideBySideGamesTest {
 
     @Test
     void limitWithinADecisionShortensIt() {
-        PpoSetup setup = new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, 7, 60, 10, SAFE);
+        PpoSetup setup = new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, 7, 60, 10, SAFE, Penalties.NONE);
         SideBySideGames games = new SideBySideGames(setup, 1);
         games.startAll(0);
         for (int decision = 0; decision < 9; decision++) {
@@ -124,6 +131,81 @@ class SideBySideGamesTest {
             games.play(_ -> Controls.IDLE, i == decisions);
         }
         assertEquals(StepEnd.ENDED, games.ends()[0]);
+    }
+
+    @Test
+    void onlyALostShipCostsItsPenalty() {
+        SideBySideGames games = new SideBySideGames(setup(DEADLY, 3600, new Penalties(1000, 0, 0)), 2);
+        SideBySideGames free = new SideBySideGames(setup(DEADLY, 3600), 2);
+        games.startAll(0);
+        free.startAll(0);
+        int lost = 0;
+        while (lost < 5) {
+            games.play(_ -> SPIN_AND_FIRE, false);
+            free.play(_ -> SPIN_AND_FIRE, false);
+            for (int place = 0; place < 2; place++) {
+                boolean ended = games.ends()[place] == StepEnd.ENDED;
+                lost += ended ? 1 : 0;
+                assertEquals(free.rewards()[place] - (ended ? 1000 : 0), games.rewards()[place]);
+            }
+        }
+        assertEquals(free.takeTotals(), games.takeTotals(), "what people see has no penalties");
+    }
+
+    @Test
+    void gamesThatAreCutOffCostNothing() {
+        PpoSetup setup = setup(SAFE, 1, new Penalties(1000, 0, 0));
+        SideBySideGames games = new SideBySideGames(setup, 1);
+        games.startAll(0);
+        for (int decision = 1; decision <= 20; decision++) {
+            games.play(_ -> Controls.IDLE, decision == 20); // The time limit is reached after 15.
+            assertEquals(decision % 15 == 0 || decision == 20 ? StepEnd.CUT_OFF : StepEnd.RUNNING, games.ends()[0]);
+            assertEquals(0, games.rewards()[0]);
+        }
+    }
+
+    @Test
+    void onlyDirectTurnChangesInAGameCostTheirPenalty() {
+        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600, new Penalties(0, 7, 0)), 1);
+        games.startAll(0);
+        List<Turn> turns = List.of(Turn.LEFT, Turn.LEFT, Turn.RIGHT, Turn.LEFT, Turn.NONE, Turn.RIGHT, Turn.RIGHT);
+        List<Integer> costs = List.of(0, 0, 7, 7, 0, 0, 0);
+        for (int i = 0; i < turns.size(); i++) {
+            Turn turn = turns.get(i);
+            games.play(_ -> Controls.of(turn, false, false), i == turns.size() - 1);
+            assertEquals(-costs.get(i), games.rewards()[0], 0, "decision " + i);
+        }
+        games.startAll(1);
+        games.play(_ -> Controls.of(Turn.LEFT, false, false), false);
+        assertEquals(0, games.rewards()[0], 0, "a new game");
+    }
+
+    @Test
+    void penaltiesHaveLimits() {
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(-1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(Penalties.LARGEST_FOR_SHIP + 1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(0, Penalties.LARGEST_FOR_TURN + 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(1, 0, -1));
+        assertEquals(Penalties.NONE, new Penalties(0, 0, 30), "without penalties, their beginning means nothing");
+    }
+
+    @Test
+    void penaltiesCanBeginLater() {
+        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600, new Penalties(0, 7, 3)), 1);
+        games.startAll(0);
+        Turn turn = Turn.LEFT;
+        for (int round = 0; round < 5; round++) {
+            games.beginRound(round);
+            for (int i = 0; i < 3; i++) {
+                Turn next = turn = turn == Turn.LEFT ? Turn.RIGHT : Turn.LEFT;
+                games.play(_ -> Controls.of(next, false, false), false);
+                assertEquals(round < 3 ? 0 : -7, games.rewards()[0], 0, "round " + round);
+            }
+        }
+        games.startAll(3);
+        games.play(_ -> Controls.of(Turn.LEFT, false, false), false);
+        games.play(_ -> Controls.of(Turn.RIGHT, false, false), false);
+        assertEquals(-7, games.rewards()[0], 0, "after a save");
     }
 
     private static double[] inputs(World world) {

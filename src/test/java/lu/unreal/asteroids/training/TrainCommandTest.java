@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import lu.unreal.asteroids.Asteroids;
 import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -553,7 +554,27 @@ class TrainCommandTest {
         assertEquals(2, trainPpo("run", "--epochs", "0"));
         assertTrue(err.contains("from 1 to 100"), err);
         assertEquals(2, trainPpo("run", "--learning-rate", "x"));
+        assertEquals(2, trainPpo("run", "--ship-loss-penalty", "10001"));
+        assertTrue(err.contains("from 0 to 10000"), err);
         assertEquals(List.of(), Run.list(root));
+    }
+
+    @Test
+    void ppoCanHavePenalties() throws IOException {
+        assertEquals(0, trainPpo("run", "--rounds", "1", "--ship-loss-penalty", "300", "--turn-change-penalty", "4"),
+                err);
+        assertTrue(out.contains("penalty for a lost ship 300"), out);
+        try (Run run = Run.open(root.resolve("run"), 1)) {
+            assertEquals(new Penalties(300, 4, Penalties.USUAL_AFTER_ROUND),
+                    ((PpoRun) run).settings().penalties());
+        }
+        assertEquals(2, trainPpo("run", "--rounds", "1", "--penalties-from-round", "7"), "it is another training");
+        assertEquals(0, trainPpo("early", "--rounds", "1", "--turn-change-penalty", "4", "--penalties-from-round",
+                "0"), err);
+        assertTrue(out.contains("penalties count after round 0"), out);
+        try (Run run = Run.open(root.resolve("early"), 1)) {
+            assertEquals(new Penalties(0, 4, 0), ((PpoRun) run).settings().penalties());
+        }
     }
 
     @Test
