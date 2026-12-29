@@ -223,6 +223,7 @@ class PpoScreensTest {
             type(panel, "epochs", "3");
             type(panel, "shipLossPenalty", "2500");
             type(panel, "turnChangePenalty", "15");
+            type(panel, "penaltiesFromRound", "70");
             assertFalse(panel.check(), "too few decisions for the minibatches");
             assertFalse(find(panel, JLabel.class, "minibatchesError").getText().isBlank());
             type(panel, "minibatches", "2");
@@ -238,7 +239,7 @@ class PpoScreensTest {
             assertEquals(new PpoLearning(4, 4, List.of(8), PpoLearning.DEFAULT.learningRate(), 0,
                     PpoLearning.DEFAULT.discount(), PpoLearning.DEFAULT.advantageDecay(),
                     PpoLearning.DEFAULT.entropyBonus(), 3, 2), run.settings().learning());
-            assertEquals(new Penalties(2500, 15), run.settings().penalties());
+            assertEquals(new Penalties(2500, 15, 70), run.settings().penalties());
             assertEquals(InputSet.DANGER, run.settings().inputs());
             assertEquals(GameMode.SURVIVAL, run.settings().mode());
             assertEquals(200, run.settings().roundsBetweenSaves());

@@ -565,7 +565,15 @@ class TrainCommandTest {
                 err);
         assertTrue(out.contains("penalty for a lost ship 300"), out);
         try (Run run = Run.open(root.resolve("run"), 1)) {
-            assertEquals(new Penalties(300, 4), ((PpoRun) run).settings().penalties());
+            assertEquals(new Penalties(300, 4, Penalties.USUAL_AFTER_ROUND),
+                    ((PpoRun) run).settings().penalties());
+        }
+        assertEquals(2, trainPpo("run", "--rounds", "1", "--penalties-from-round", "7"), "it is another training");
+        assertEquals(0, trainPpo("early", "--rounds", "1", "--turn-change-penalty", "4", "--penalties-from-round",
+                "0"), err);
+        assertTrue(out.contains("penalties count after round 0"), out);
+        try (Run run = Run.open(root.resolve("early"), 1)) {
+            assertEquals(new Penalties(0, 4, 0), ((PpoRun) run).settings().penalties());
         }
     }
 

@@ -223,6 +223,7 @@ final class PpoFolder implements AutoCloseable {
             JsonObject penalties = new JsonObject();
             penalties.addProperty("shipLost", settings.penalties().shipLost());
             penalties.addProperty("turnChange", settings.penalties().turnChange());
+            penalties.addProperty("afterRound", settings.penalties().afterRound());
             json.add("penalties", penalties);
         }
         json.addProperty("rulesVersion", settings.rulesVersion());
@@ -262,7 +263,9 @@ final class PpoFolder implements AutoCloseable {
     }
 
     private static Penalties readPenalties(JsonObject json) {
-        return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"));
+        // The trainings that compared the first penalties don't have it, because theirs always counted.
+        int afterRound = json.has("afterRound") ? wholeNumber(json, "afterRound") : 0;
+        return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"), afterRound);
     }
 
     private static PpoLearning readLearning(JsonObject json) {

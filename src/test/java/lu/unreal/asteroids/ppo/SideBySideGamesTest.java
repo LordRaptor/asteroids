@@ -135,7 +135,7 @@ class SideBySideGamesTest {
 
     @Test
     void onlyALostShipCostsItsPenalty() {
-        SideBySideGames games = new SideBySideGames(setup(DEADLY, 3600, new Penalties(1000, 0)), 2);
+        SideBySideGames games = new SideBySideGames(setup(DEADLY, 3600, new Penalties(1000, 0, 0)), 2);
         SideBySideGames free = new SideBySideGames(setup(DEADLY, 3600), 2);
         games.startAll(0);
         free.startAll(0);
@@ -154,7 +154,7 @@ class SideBySideGamesTest {
 
     @Test
     void gamesThatAreCutOffCostNothing() {
-        PpoSetup setup = setup(SAFE, 1, new Penalties(1000, 0));
+        PpoSetup setup = setup(SAFE, 1, new Penalties(1000, 0, 0));
         SideBySideGames games = new SideBySideGames(setup, 1);
         games.startAll(0);
         for (int decision = 1; decision <= 20; decision++) {
@@ -166,7 +166,7 @@ class SideBySideGamesTest {
 
     @Test
     void onlyDirectTurnChangesInAGameCostTheirPenalty() {
-        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600, new Penalties(0, 7)), 1);
+        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600, new Penalties(0, 7, 0)), 1);
         games.startAll(0);
         List<Turn> turns = List.of(Turn.LEFT, Turn.LEFT, Turn.RIGHT, Turn.LEFT, Turn.NONE, Turn.RIGHT, Turn.RIGHT);
         List<Integer> costs = List.of(0, 0, 7, 7, 0, 0, 0);
@@ -182,9 +182,30 @@ class SideBySideGamesTest {
 
     @Test
     void penaltiesHaveLimits() {
-        assertThrows(IllegalArgumentException.class, () -> new Penalties(-1, 0));
-        assertThrows(IllegalArgumentException.class, () -> new Penalties(Penalties.LARGEST_FOR_SHIP + 1, 0));
-        assertThrows(IllegalArgumentException.class, () -> new Penalties(0, Penalties.LARGEST_FOR_TURN + 1));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(-1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(Penalties.LARGEST_FOR_SHIP + 1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(0, Penalties.LARGEST_FOR_TURN + 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Penalties(1, 0, -1));
+        assertEquals(Penalties.NONE, new Penalties(0, 0, 30), "without penalties, their beginning means nothing");
+    }
+
+    @Test
+    void penaltiesCanBeginLater() {
+        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600, new Penalties(0, 7, 3)), 1);
+        games.startAll(0);
+        Turn turn = Turn.LEFT;
+        for (int round = 0; round < 5; round++) {
+            games.beginRound(round);
+            for (int i = 0; i < 3; i++) {
+                Turn next = turn = turn == Turn.LEFT ? Turn.RIGHT : Turn.LEFT;
+                games.play(_ -> Controls.of(next, false, false), false);
+                assertEquals(round < 3 ? 0 : -7, games.rewards()[0], 0, "round " + round);
+            }
+        }
+        games.startAll(3);
+        games.play(_ -> Controls.of(Turn.LEFT, false, false), false);
+        games.play(_ -> Controls.of(Turn.RIGHT, false, false), false);
+        assertEquals(-7, games.rewards()[0], 0, "after a save");
     }
 
     private static double[] inputs(World world) {

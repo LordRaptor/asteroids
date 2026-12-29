@@ -42,6 +42,7 @@ public final class TrainCommand {
                         [--steps-per-decision N] [--rounds-between-saves N] [--layers N,N,...] [--learning-rate X]
                         [--planned-rounds N] [--discount X] [--advantage-decay X] [--entropy X] [--epochs N]
                         [--minibatches N] [--ship-loss-penalty N] [--turn-change-penalty N]
+                        [--penalties-from-round N]
               asteroids --evaluate NAME [--runs-dir PATH]
 
             --train starts a run, or continues it if it exists. It goes on until Ctrl+C, unless --generations,
@@ -80,7 +81,8 @@ public final class TrainCommand {
             times from each round, in --minibatches parts.
             --ship-loss-penalty (up to 10000) and --turn-change-penalty (up to 1000) make the network avoid losing its
             ship and changing directly between left and right. They are in points, but count only for learning, never in
-            any score. 0 is off and the usual value.
+            any score. 0 is off and the usual value. Large ones teach a beginner to flee and not to shoot, so they only
+            begin after round --penalties-from-round, usually 500; with 0, they count from the start.
 
             Except for limits, threads and the folder, these can only be chosen for a new run.
             --evaluate compares the best player of a run with a simple scripted one.""";
@@ -92,7 +94,7 @@ public final class TrainCommand {
     private static final Set<String> PPO_OPTIONS = Set.of("--rounds", "--worlds", "--steps-per-round",
             "--steps-per-decision", "--rounds-between-saves", "--layers", "--learning-rate", "--planned-rounds",
             "--discount", "--advantage-decay", "--entropy", "--epochs", "--minibatches", "--ship-loss-penalty",
-            "--turn-change-penalty");
+            "--turn-change-penalty", "--penalties-from-round");
     private static final Set<String> EVALUATE_OPTIONS = Set.of("--evaluate", "--runs-dir");
 
     private static final int DONE = 0;
@@ -413,6 +415,7 @@ public final class TrainCommand {
     /** Returns the settings with everything that the options ask for. */
     private PpoRunSettings asAsked(PpoRunSettings settings) {
         PpoLearning learning = settings.learning();
+        Penalties penalties = settings.penalties();
         try {
             return new PpoRunSettings(settings.name(),
                     number("--seed", Long.MIN_VALUE, Long.MAX_VALUE).orElse(settings.seed()),
@@ -430,8 +433,10 @@ public final class TrainCommand {
                             decimal("--advantage-decay", 1).orElse(learning.advantageDecay()),
                             decimal("--entropy", 1).orElse(learning.entropyBonus()),
                             whole("--epochs", learning.epochs()), whole("--minibatches", learning.minibatches())),
-                    new Penalties(whole("--ship-loss-penalty", settings.penalties().shipLost()),
-                            whole("--turn-change-penalty", settings.penalties().turnChange())),
+                    new Penalties(whole("--ship-loss-penalty", penalties.shipLost()),
+                            whole("--turn-change-penalty", penalties.turnChange()),
+                            whole("--penalties-from-round", penalties.equals(Penalties.NONE)
+                                    ? Penalties.USUAL_AFTER_ROUND : penalties.afterRound())),
                     settings.rulesVersion(), settings.rules(), settings.created());
         } catch (IllegalArgumentException e) {
             throw new UsageException(e.getMessage());
@@ -785,7 +790,8 @@ public final class TrainCommand {
                 + ", entropy bonus " + learning.entropyBonus() + ", passes over each round " + learning.epochs()
                 + ", minibatches " + learning.minibatches() + ", penalty for a lost ship "
                 + settings.penalties().shipLost() + ", penalty for changing between left and right "
-                + settings.penalties().turnChange();
+                + settings.penalties().turnChange() + (settings.penalties().equals(Penalties.NONE) ? ""
+                        : ", penalties count after round " + settings.penalties().afterRound());
     }
 
     private static String describe(RunSettings settings) {

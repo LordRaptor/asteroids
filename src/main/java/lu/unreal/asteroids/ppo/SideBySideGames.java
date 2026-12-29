@@ -24,6 +24,7 @@ final class SideBySideGames {
     private final double[] rewards;
     private final StepEnd[] ends;
     private int startRound;
+    private Penalties penalties = Penalties.NONE;
     private Tally tally = new Tally();
 
     /**
@@ -56,9 +57,19 @@ final class SideBySideGames {
      */
     void startAll(int round) {
         startRound = round;
+        beginRound(round);
         for (int i = 0; i < places.length; i++) {
             places[i] = new Place(i);
         }
+    }
+
+    /**
+     * Must be called before the first decision of a round, unless all games start anew. Running games go on.
+     *
+     * @param round its number, from 0, which decides whether penalties count yet
+     */
+    void beginRound(int round) {
+        penalties = setup.penalties().next(round);
     }
 
     /**
@@ -162,7 +173,7 @@ final class SideBySideGames {
             hit = world.shotsHit() - hitBefore;
             boolean turnChanged = turn != Turn.NONE && controls.turn() != Turn.NONE && controls.turn() != turn;
             turn = controls.turn();
-            rewards[index] = setup.penalties().reward(points, world.gameOver(), turnChanged);
+            rewards[index] = penalties.reward(points, world.gameOver(), turnChanged);
             finished = maxSteps == setup.maxSteps() && (world.gameOver() || world.steps() >= maxSteps) ? world : null;
             ends[index] = world.gameOver() ? StepEnd.ENDED
                     : cut || world.steps() >= maxSteps ? StepEnd.CUT_OFF : StepEnd.RUNNING;

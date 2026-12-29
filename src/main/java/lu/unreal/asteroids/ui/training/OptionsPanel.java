@@ -28,6 +28,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
+import lu.unreal.asteroids.ppo.Penalties;
 import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
@@ -395,6 +396,10 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append(penalty(settings.penalties().shipLost()))
                 .append("\nPenalty for changing between left and right, only for learning: ")
                 .append(penalty(settings.penalties().turnChange()));
+        if (!settings.penalties().equals(Penalties.NONE)) {
+            text.append("\nPenalties count: ").append(settings.penalties().afterRound() == 0 ? "from the start"
+                    : "after round " + Look.number(settings.penalties().afterRound()));
+        }
         if (record != null) {
             text.append("\n\nRound ").append(Look.number(record.round()))
                     .append("\nTest score, average points in ").append(settings.testGames()).append(" games: ")

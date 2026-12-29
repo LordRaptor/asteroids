@@ -99,6 +99,7 @@ public final class NewTrainingPanel extends Form {
     // Only for PPO
     private final Field shipLossPenalty;
     private final Field turnChangePenalty;
+    private final Field penaltiesFromRound;
     private final Field stepsPerDecision;
     private final Field layers;
     private final Field learningRate;
@@ -170,6 +171,9 @@ public final class NewTrainingPanel extends Form {
         turnChangePenalty = new Field(advanced, "turnChangePenalty",
                 "Penalty for each direct change between left and right, only for learning (0 to "
                         + Penalties.LARGEST_FOR_TURN + ")", String.valueOf(Penalties.NONE.turnChange()));
+        penaltiesFromRound = new Field(advanced, "penaltiesFromRound",
+                "Penalties begin after this round (0: at once, but large ones teach a beginner only to flee)",
+                String.valueOf(Penalties.USUAL_AFTER_ROUND));
         PpoLearning usual = PpoLearning.DEFAULT;
         stepsPerDecision = new Field(advanced, "stepsPerDecision",
                 "Steps of the game per decision (60 are a second)",
@@ -299,8 +303,8 @@ public final class NewTrainingPanel extends Form {
     }
 
     private List<Field> ppoFields() {
-        return List.of(shipLossPenalty, turnChangePenalty, stepsPerDecision, layers, learningRate, entropyBonus,
-                plannedRounds, discount, advantageDecay, worlds, stepsPerRound, epochs, minibatches, roundsBetweenSaves);
+        return List.of(shipLossPenalty, turnChangePenalty, penaltiesFromRound, stepsPerDecision, layers, learningRate,
+                entropyBonus, plannedRounds, discount, advantageDecay, worlds, stepsPerRound, epochs, minibatches, roundsBetweenSaves);
     }
 
     private List<Field> allFields() {
@@ -591,8 +595,9 @@ public final class NewTrainingPanel extends Form {
         PpoLearning usual = PpoLearning.DEFAULT;
         PpoRunSettings run = PpoRunSettings.usual("run", 0, mode);
         boolean penaltiesAreRight = shipLossPenalty.check(() -> shipLossPenalty.checkCount(
-                        count -> new Penalties(count, 0)))
-                & turnChangePenalty.check(() -> turnChangePenalty.checkCount(count -> new Penalties(0, count)));
+                        count -> new Penalties(count, 0, 0)))
+                & turnChangePenalty.check(() -> turnChangePenalty.checkCount(count -> new Penalties(0, count, 0)))
+                & penaltiesFromRound.check(() -> penaltiesFromRound.checkCount(count -> new Penalties(1, 1, count)));
         boolean advancedIsRight = penaltiesAreRight
                 & layers.check(() -> usual.withLayers(PpoLearning.layers(layers.text())))
                 & learningRate.check(() -> usual.withRates(learningRate.decimal(), 0, usual.entropyBonus()))
@@ -637,8 +642,8 @@ public final class NewTrainingPanel extends Form {
     private PpoRunSettings ppoSettings() {
         return new PpoRunSettings(name.text(), seed.seed(), inputs, mode, gameMinutes.count(),
                 stepsPerDecision.count(), roundsBetweenSaves.count(), learning(),
-                new Penalties(shipLossPenalty.count(), turnChangePenalty.count()), World.RULES_VERSION,
-                Rules.standard(), Instant.now());
+                new Penalties(shipLossPenalty.count(), turnChangePenalty.count(), penaltiesFromRound.count()),
+                World.RULES_VERSION, Rules.standard(), Instant.now());
     }
 
     private boolean checkNeat() {

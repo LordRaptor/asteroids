@@ -339,7 +339,7 @@ class PpoRunTest {
         assertFalse(json.has("penalties"), "without penalties, the files are as before");
         assertEquals(101, json.get("format").getAsInt());
 
-        PpoRunSettings costly = settings("costly").withPenalties(new Penalties(500, 20));
+        PpoRunSettings costly = settings("costly").withPenalties(new Penalties(500, 20, 0));
         String unbroken;
         try (PpoRun run = PpoRun.create(root, costly, 1, MAX_STEPS, new FileOperations())) {
             train(run, 6);
@@ -360,6 +360,33 @@ class PpoRunTest {
             train(run, 6);
         }
         assertEquals(unbroken, Files.readString(root.resolve("again/trainer.json")));
+    }
+
+    @Test
+    void penaltiesThatBeginLaterAreStored() throws IOException {
+        PpoRunSettings later = settings("later").withPenalties(new Penalties(500, 20, 4));
+        try (PpoRun run = PpoRun.create(root, later, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 6);
+        }
+        PpoRunSettings again = later.withName("again");
+        try (PpoRun run = PpoRun.create(root, again, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 3);
+        }
+        try (PpoRun run = open("again", 1)) {
+            assertEquals(again.penalties(), run.settings().penalties());
+            train(run, 6);
+        }
+        assertEquals(Files.readString(root.resolve("later/trainer.json")),
+                Files.readString(root.resolve("again/trainer.json")));
+
+        // The first comparison was trained before they could begin later.
+        Path file = root.resolve("again/run.json");
+        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        json.getAsJsonObject("penalties").remove("afterRound");
+        Files.writeString(file, json.toString());
+        try (PpoRun run = open("again", 1)) {
+            assertEquals(new Penalties(500, 20, 0), run.settings().penalties());
+        }
     }
 
     /** Turns the run into one of the prototype, in the folder "old one". */

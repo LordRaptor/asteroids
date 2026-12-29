@@ -77,6 +77,8 @@ public final class PpoTraining {
         LearningReport report = ppo.learn(games.observations());
         if (savePointNext) {
             games.startAll(ppo.round());
+        } else {
+            games.beginRound(ppo.round());
         }
         return Optional.of(new Round(report, games.takeTotals()));
     }
