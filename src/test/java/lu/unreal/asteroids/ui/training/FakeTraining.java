@@ -9,15 +9,18 @@ import java.util.OptionalInt;
 import java.util.concurrent.CountDownLatch;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.training.Evolution;
-import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
 import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.PlayerRecord;
+import lu.unreal.asteroids.training.PpoRunSettings;
+import lu.unreal.asteroids.training.Progress;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingService;
 import lu.unreal.asteroids.training.TrainingService.State;
+import lu.unreal.asteroids.training.TrainingSettings;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.asteroids.world.Worlds;
@@ -34,7 +37,12 @@ final class FakeTraining implements Training {
     List<String> warnings = List.of();
     /** Only needed if the history has gaps. */
     int nextGeneration = -1;
-    List<GenerationRecord> history = List.of();
+    List<? extends PlayerRecord> history = List.of();
+    /** The settings of a run with PPO, or {@code null} for evolution. */
+    PpoRunSettings ppo;
+    volatile int unsaved;
+    /** Used instead of the finished games, unless it is {@code null}. */
+    volatile Progress progress;
     TrainingLimit limit;
     TrainingService.Limits limits = new TrainingService.Limits(OptionalInt.empty(), Optional.empty());
     int threads = 2;
@@ -54,8 +62,13 @@ final class FakeTraining implements Training {
         }, session, start, toMenu, origin -> chosen = origin);
     }
 
-    void finish(GenerationRecord record, IOException saveFailure) {
-        listener.generationFinished(record, Optional.ofNullable(saveFailure));
+    void finish(PlayerRecord record, IOException saveFailure) {
+        listener.progressed(record.number() + 1, Optional.of(record), Optional.ofNullable(saveFailure));
+    }
+
+    /** Finishes a round, of which no player is kept. */
+    void finishRound(int next) {
+        listener.progressed(next, Optional.empty(), Optional.empty());
     }
 
     void change(State newState, Throwable failure) {
@@ -64,8 +77,8 @@ final class FakeTraining implements Training {
     }
 
     @Override
-    public RunSettings settings() {
-        return new RunSettings(name, 42, 150, 5, 7, GameMode.LEVELS, risingStartLevels, World.RULES_VERSION,
+    public TrainingSettings settings() {
+        return ppo != null ? ppo : new RunSettings(name, 42, 150, 5, 7, GameMode.LEVELS, risingStartLevels, World.RULES_VERSION,
                 Worlds.RULES,
                 new Evolution(InputSet.BASIC, Evolution.allConnections(InputSet.BASIC), 0.125, 0.25, 0.5, hitRateReward,
                         selection),
@@ -73,7 +86,7 @@ final class FakeTraining implements Training {
     }
 
     @Override
-    public List<GenerationRecord> history() {
+    public List<? extends PlayerRecord> history() {
         return history;
     }
 
@@ -93,7 +106,12 @@ final class FakeTraining implements Training {
     }
 
     @Override
-    public int nextGeneration() {
+    public int unsaved() {
+        return unsaved;
+    }
+
+    @Override
+    public int next() {
         return nextGeneration < 0 ? history.size() : nextGeneration;
     }
 
@@ -139,13 +157,9 @@ final class FakeTraining implements Training {
     }
 
     @Override
-    public int finishedGames() {
-        return finishedGames;
-    }
-
-    @Override
-    public int gamesPerGeneration() {
-        return 750;
+    public Progress progress() {
+        return progress != null ? progress
+                : new Progress(finishedGames / 750.0, finishedGames, 750, OptionalInt.empty());
     }
 
     @Override

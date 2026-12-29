@@ -3,14 +3,14 @@ package lu.unreal.asteroids.ui.training;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.JButton;
-import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.PlayerRecord;
 import lu.unreal.asteroids.training.SavedPlayers;
 
 /** Lists the best players of a run that need not be open, to start a new training from one of them. */
 @SuppressWarnings("serial") // never serialized
 public final class PlayersPanel extends Form {
-    private final HistoryPanel history = new HistoryPanel();
+    private final HistoryPanel history = new HistoryPanel(null);
 
     /**
      * Creates the list, with the best player selected.
@@ -25,8 +25,8 @@ public final class PlayersPanel extends Form {
         history.showOnlyPlayers();
         history.setHistory(players.generations());
         history.onSelect(generation -> name(start, generation));
-        history.onWatch(record -> newTraining.accept(players.origin(record)));
-        int best = GenerationRecord.champion(players.generations()).orElseThrow().generation();
+        history.onWatch(record -> players.origin(record.number()).ifPresent(newTraining));
+        int best = PlayerRecord.champion(players.generations()).orElseThrow().generation();
         history.select(best);
         name(start, best);
         fill(history, List.of(start, backButton()));

@@ -28,15 +28,20 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
+import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Method;
+import lu.unreal.asteroids.training.PlayerRecord;
+import lu.unreal.asteroids.training.PpoRunSettings;
+import lu.unreal.asteroids.training.RoundRecord;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Seeds;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingService;
-import lu.unreal.omnius.genome.Genome;
+import lu.unreal.asteroids.training.TrainingSettings;
 
 /** What a training rarely needs: limits, the load on the computer, a test of its players, and where it is stored. */
 @SuppressWarnings("serial") // never serialized
@@ -48,18 +53,20 @@ final class OptionsPanel extends JPanel implements Scrollable {
 
     /** Plays the games of a test, see {@link Evaluation#of}. */
     interface Tester {
-        Evaluation test(Genome genome, RunSettings settings, IntConsumer progress, BooleanSupplier cancelled);
+        Evaluation test(PlayerRecord player, TrainingSettings settings, IntConsumer progress, BooleanSupplier cancelled);
     }
 
     private final Training training;
     private final IntConsumer threadsChanged;
     private final Tester tester;
     /** The best player so far, or {@code null}. */
-    private GenerationRecord best;
-    /** The generation that the user has selected, or {@code null}. */
-    private GenerationRecord selected;
+    private PlayerRecord best;
+    /** The player that the user has selected, or {@code null}. */
+    private PlayerRecord selected;
 
-    private final Limit generations = new Limit("limitGenerations", "Generations", Integer.MAX_VALUE);
+    /** "generation" or "round". */
+    private final String unit;
+    private final Limit generations;
     private final Limit minutes = new Limit("limitMinutes", "Minutes", LONGEST_MINUTES);
     private final JButton apply = Look.button("Use these from now on", this::start);
     private final int mostThreads;
@@ -72,11 +79,13 @@ final class OptionsPanel extends JPanel implements Scrollable {
     private final JTextArea result = text("testResult", Look.TEXT);
     private final JTextArea details = text("details", Look.TEXT);
 
+    private Consumer<Boolean> onSampling = _ -> { };
+
     /** The running test, or {@code null}. */
     private Test test;
 
     /** A running test of a player. */
-    private record Test(int generation, AtomicInteger finishedGames, AtomicBoolean cancelled) {
+    private record Test(int number, AtomicInteger finishedGames, AtomicBoolean cancelled) {
     }
 
     /**
@@ -92,6 +101,9 @@ final class OptionsPanel extends JPanel implements Scrollable {
         this.training = training;
         this.threadsChanged = threadsChanged;
         this.tester = tester;
+        Method method = training.settings().method();
+        unit = method.unit();
+        generations = new Limit("limitGenerations", method == Method.PPO ? "Rounds" : "Generations", Integer.MAX_VALUE);
         mostThreads = Math.max(Runtime.getRuntime().availableProcessors(), training.threads());
         setBackground(Look.BACKGROUND);
 
@@ -116,11 +128,18 @@ final class OptionsPanel extends JPanel implements Scrollable {
         points.setSelected(asteroidPoints);
         points.addActionListener(_ -> asteroidPointsChanged.accept(points.isSelected()));
         add(row(points));
+        if (method == Method.PPO) {
+            JCheckBox sampling = Look.checkBox("sampling", "Try things out, as in training");
+            sampling.setToolTipText("In training, the network draws each decision by its probability. In test games it"
+                    + " always takes the most likely one");
+            sampling.addActionListener(_ -> onSampling.accept(sampling.isSelected()));
+            add(row(sampling));
+        }
 
         add(heading("Test a player"));
         add(paragraph("Compares a player with a simple script that only spins and fires, in " + Seeds.EVALUATION_GAMES
-                + " games that training never uses. Training can go on meanwhile, and the run stays as it is. Select a"
-                + " generation in the chart or the history to test that one. Longer games give more"
+                + " games that training never uses. Training can go on meanwhile, and the run stays as it is. Select a "
+                + unit + " in the chart or the history to test that one. Longer games give more"
                 + " points, so compare players of different trainings by the games of " + Evaluation.COMMON_MINUTES
                 + " minutes."));
         testBest.setName("testBest");
@@ -134,6 +153,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
         add(heading("This run"));
         details.setFocusable(true); // so that the folder can be copied
         add(details);
+    }
+
+    /** Sets who hears whether players try things out in replays. Only runs with PPO offer it. */
+    void onSampling(Consumer<Boolean> listener) {
+        onSampling = listener;
     }
 
     private static JLabel heading(String text) {
@@ -237,19 +261,20 @@ final class OptionsPanel extends JPanel implements Scrollable {
         more.setEnabled(now < mostThreads);
     }
 
-    private void test(GenerationRecord record) {
-        Test started = new Test(record.generation(), new AtomicInteger(), new AtomicBoolean());
+    private void test(PlayerRecord record) {
+        Test started = new Test(record.number(), new AtomicInteger(), new AtomicBoolean());
         test = started;
-        RunSettings settings = training.settings();
+        TrainingSettings settings = training.settings();
         Background.run("testing a player", () -> {
             Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
             try {
-                return Optional.of(tester.test(record.best(), settings,
+                return Optional.of(tester.test(record, settings,
                         started.finishedGames::set, started.cancelled::get));
             } catch (CancellationException e) {
                 return Optional.<Evaluation>empty();
             }
-        }, evaluation -> finished(evaluation.map(found -> describe(record.generation(), found)).orElse("Cancelled."),
+        }, evaluation -> finished(
+                evaluation.map(found -> describe(settings.method(), record.number(), found)).orElse("Cancelled."),
                 false), e -> finished(e instanceof IllegalArgumentException
                 ? "This player can't be tested, because it was made by another version of the game."
                 : "The test failed. Details: " + e, true));
@@ -272,8 +297,8 @@ final class OptionsPanel extends JPanel implements Scrollable {
         revalidate();
     }
 
-    static String describe(int generation, Evaluation evaluation) {
-        StringBuilder text = new StringBuilder("Generation " + Look.number(generation));
+    static String describe(Method method, int number, Evaluation evaluation) {
+        StringBuilder text = new StringBuilder((method == Method.PPO ? "Round " : "Generation ") + Look.number(number));
         for (Evaluation.Comparison games : evaluation.comparisons()) {
             text.append("\n\nGames of at most ").append(games.minutes())
                     .append(games.minutes() == 1 ? " minute" : " minutes")
@@ -295,16 +320,18 @@ final class OptionsPanel extends JPanel implements Scrollable {
 
     private void updateTest() {
         testBest.setText(best == null ? "Test the best player"
-                : "Test generation " + Look.number(best.generation()) + (training.settings().risingStartLevels() ? " (best from level 1)" : " (best)"));
+                : "Test " + unit + " " + Look.number(best.number())
+                + (training.settings() instanceof RunSettings neat && neat.risingStartLevels()
+                        ? " (best from level 1)" : " (best)"));
         testBest.setEnabled(test == null && best != null);
         testSelected.setText(selected == null ? "Test the selected one"
-                : "Test generation " + Look.number(selected.generation()));
+                : "Test " + unit + " " + Look.number(selected.number()));
         testSelected.setEnabled(test == null && selected != null);
         cancel.setEnabled(test != null && !test.cancelled.get());
         if (test != null) {
             result.setForeground(Look.TEXT);
-            setText(result, test.cancelled.get() ? "Stopping the test\u2026" : "Testing generation "
-                    + Look.number(test.generation) + ": " + test.finishedGames + " of " + Evaluation.GAMES + " games");
+            setText(result, test.cancelled.get() ? "Stopping the test\u2026" : "Testing " + unit + " "
+                    + Look.number(test.number) + ": " + test.finishedGames + " of " + Evaluation.GAMES + " games");
         }
     }
 
@@ -312,11 +339,11 @@ final class OptionsPanel extends JPanel implements Scrollable {
      * Shows what has changed.
      *
      * @param newBest the best player so far, or {@code null}
-     * @param newSelected the generation that the user has selected, or {@code null}
-     * @param newest the last generation, or {@code null}
-     * @param lastNanos how long the last generation took, or 0 if that is not known
+     * @param newSelected the player that the user has selected, or {@code null}
+     * @param newest the last player, or {@code null}
+     * @param lastNanos how long the last generation or round took, or 0 if that is not known
      */
-    void update(GenerationRecord newBest, GenerationRecord newSelected, GenerationRecord newest, long lastNanos) {
+    void update(PlayerRecord newBest, PlayerRecord newSelected, PlayerRecord newest, long lastNanos) {
         best = newBest;
         selected = newSelected;
         apply.setEnabled(training.state() == TrainingService.State.RUNNING);
@@ -325,12 +352,55 @@ final class OptionsPanel extends JPanel implements Scrollable {
         setText(details, details(newSelected == null ? newest : newSelected, lastNanos));
     }
 
-    private String details(GenerationRecord record, long lastNanos) {
-        RunSettings settings = training.settings();
+    private String details(PlayerRecord record, long lastNanos) {
+        TrainingSettings settings = training.settings();
         StringBuilder text = new StringBuilder("Folder: ").append(training.folder())
                 .append("\nStarted: ").append(TIME.format(settings.created().atZone(ZoneId.systemDefault())))
-                .append("\nSeed: ").append(settings.seed())
-                .append("\nPlayers per generation: ").append(Look.number(settings.population()))
+                .append("\nMethod: ").append(settings.method()).append(", ").append(settings.method().description())
+                .append("\nSeed: ").append(settings.seed());
+        switch (settings) {
+            case RunSettings neat -> addNeat(text, neat, (GenerationRecord) record);
+            case PpoRunSettings ppo -> addPpo(text, ppo, (RoundRecord) record);
+        }
+        if (lastNanos > 0) {
+            text.append(String.format(Locale.ENGLISH, "\n\nThe last %s took %.1f seconds.", unit, lastNanos / 1e9));
+        }
+        return text.toString();
+    }
+
+    private static void addPpo(StringBuilder text, PpoRunSettings settings, RoundRecord record) {
+        PpoLearning learning = settings.learning();
+        text.append("\nMode: ").append(settings.mode().label())
+                .append("\nLongest game in minutes: ").append(settings.gameMinutes())
+                .append("\nInputs: ").append(settings.inputs().label()).append(", ")
+                .append(settings.inputs().description())
+                .append("\nHidden layers: ").append(PpoLearning.text(learning.layers()))
+                .append("\nSteps of the game per decision: ").append(settings.stepsPerDecision())
+                .append("\nRounds between saves: ").append(settings.roundsBetweenSaves())
+                .append("\nGames side by side: ").append(learning.worlds())
+                .append("\nDecisions of each game in a round: ").append(learning.stepsPerRound())
+                .append("\nLearning rate: ").append(PpoLearning.text(learning.learningRate()))
+                .append("\nReward for trying things out: ").append(PpoLearning.text(learning.entropyBonus()))
+                .append("\nBoth fall to a tenth: ").append(learning.plannedRounds() == 0 ? "never"
+                        : "during " + Look.number(learning.plannedRounds()) + " rounds")
+                .append("\nDiscount: ").append(PpoLearning.text(learning.discount()))
+                .append("\nAdvantage decay: ").append(PpoLearning.text(learning.advantageDecay()))
+                .append("\nPasses over each round: ").append(learning.epochs())
+                .append("\nMinibatches: ").append(learning.minibatches());
+        if (record != null) {
+            text.append("\n\nRound ").append(Look.number(record.round()))
+                    .append("\nTest score, average points in ").append(settings.testGames()).append(" games: ")
+                    .append(Look.number(record.testScore()))
+                    .append("\nPoints per minute in training since the player before: ")
+                    .append(Double.isNaN(record.pointsPerMinute()) ? "not known"
+                            : Look.number(record.pointsPerMinute()))
+                    .append("\nHas played: ").append(HistoryTableModel.duration(
+                            settings.minutesPlayed(record.round())));
+        }
+    }
+
+    private void addNeat(StringBuilder text, RunSettings settings, GenerationRecord record) {
+        text.append("\nPlayers per generation: ").append(Look.number(settings.population()))
                 .append("\nGames per player: ").append(settings.gamesPerPlayer())
                 .append("\nLongest game in minutes: ").append(settings.gameMinutes())
                 .append("\nInputs: ").append(settings.evolution().inputs().label()).append(", ")
@@ -373,10 +443,6 @@ final class OptionsPanel extends JPanel implements Scrollable {
                         .append("\nPoints from there, in 10 other games: ").append(Look.number(record.startLevelScore()));
             }
         }
-        if (lastNanos > 0) {
-            text.append(String.format(Locale.ENGLISH, "\n\nThe last generation took %.1f seconds.", lastNanos / 1e9));
-        }
-        return text.toString();
     }
 
     /** Keeps the marked text while nothing changes. */

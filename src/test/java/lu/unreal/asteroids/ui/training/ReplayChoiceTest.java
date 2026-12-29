@@ -94,11 +94,11 @@ class ReplayChoiceTest {
         finish(0);
         finish(1);
         choice.latest();
-        assertEquals(new Replay(record(1), Seeds.training(training.settings().seed(), 1, 0), false), choice.current().orElseThrow());
+        assertEquals(new Replay(record(1), Seeds.training(training.settings().seed(), 1, 0), -1, false), choice.current().orElseThrow());
         choice.older();
-        assertEquals(new Replay(record(0), Seeds.test(0), true), choice.current().orElseThrow());
+        assertEquals(new Replay(record(0), Seeds.test(0), 0, true), choice.current().orElseThrow());
         choice.watch(record(1));
-        assertEquals(new Replay(record(1), Seeds.test(0), true), choice.current().orElseThrow());
+        assertEquals(new Replay(record(1), Seeds.test(0), 0, true), choice.current().orElseThrow());
     }
 
     @Test
@@ -112,30 +112,30 @@ class ReplayChoiceTest {
     @Test
     void savedRunStartsWithItsNewest() {
         ReplayChoice saved = new ReplayChoice(training.settings(), Records.history(20));
-        assertEquals(19, saved.current().orElseThrow().record().generation());
+        assertEquals(19, saved.current().orElseThrow().record().number());
         assertFalse(saved.current().orElseThrow().fromHistory());
         assertTrue(saved.hasOlder());
     }
 
     private void finish(int generation) {
-        choice.generationFinished(record(generation));
+        choice.add(record(generation));
     }
 
     private int shown() {
-        return choice.current().orElseThrow().record().generation();
+        return choice.current().orElseThrow().record().number();
     }
 
     @Test
     void stepsOverGaps() {
         ReplayChoice damaged = new ReplayChoice(training.settings(), List.of(record(3), record(4), record(9)));
         damaged.older();
-        assertEquals(4, damaged.current().orElseThrow().record().generation());
+        assertEquals(4, damaged.current().orElseThrow().record().number());
         damaged.older();
         assertFalse(damaged.hasOlder());
-        damaged.generationFinished(record(10));
+        damaged.add(record(10));
         damaged.newer();
         damaged.newer();
-        assertEquals(9, damaged.current().orElseThrow().record().generation());
+        assertEquals(9, damaged.current().orElseThrow().record().number());
         assertTrue(damaged.hasNewer());
     }
 }

@@ -2,7 +2,6 @@ package lu.unreal.asteroids.ppo;
 
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
-import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.Controls;
 import lu.unreal.asteroids.world.World;
@@ -10,9 +9,9 @@ import lu.unreal.omnius.neat.SeededRandom;
 import lu.unreal.omnius.ppo.StepEnd;
 
 /**
- * The games of a training, played side by side in several places. Where a game ends, the next one starts at once. The
- * reward is the points, and nothing else. Games are played by the threads of a parallel stream, and the results are the
- * same with any number of them.
+ * The games of a training, played side by side in several places. Where a game ends, the next one starts at once. What
+ * the policy is rewarded for is decided in {@link #reward}. Games are played by the threads of a parallel stream, and
+ * the results are the same with any number of them.
  */
 final class SideBySideGames {
     private static final long GAME_SEED = 0x990_5EEDL;
@@ -41,8 +40,8 @@ final class SideBySideGames {
     SideBySideGames(PpoSetup setup, int count) {
         this.setup = setup;
         places = new Place[count];
-        observations = new double[count][InputSet.BASIC.count()];
-        lastObservations = new double[count][InputSet.BASIC.count()];
+        observations = new double[count][setup.inputs().count()];
+        lastObservations = new double[count][setup.inputs().count()];
         rewards = new double[count];
         ends = new StepEnd[count];
     }
@@ -85,7 +84,7 @@ final class SideBySideGames {
         return lastObservations;
     }
 
-    /** The points that the last decision brought in each place. */
+    /** What the last decision was worth in each place, see {@link #reward}. */
     double[] rewards() {
         return rewards;
     }
@@ -96,18 +95,24 @@ final class SideBySideGames {
     }
 
     /** Returns what happened since the last call. */
-    Tally takeTally() {
-        Tally taken = tally;
+    GameTotals takeTotals() {
+        GameTotals taken = tally.totals();
         tally = new Tally();
         return taken;
     }
 
     /**
-     * What happened in all games together. Only games with the usual limit that were not cut off for saving count as
-     * finished. Their points are a little too low in the first minutes after a save, because short games finish first; the
-     * points of all steps don't have this flaw.
+     * What a decision is worth to the policy. This is the only place that says so, and it counts in training alone:
+     * points in logs, test games and replays stay those of the game.
+     *
+     * @param points the points that the decision brought in the game
      */
-    static final class Tally {
+    private static double reward(int points) {
+        return points;
+    }
+
+    /** Adds up what happens. */
+    private static final class Tally {
         long steps;
         long points;
         long shotsFired;
@@ -116,12 +121,17 @@ final class SideBySideGames {
         int finished;
         long finishedPoints;
         long finishedSteps;
+
+        GameTotals totals() {
+            return new GameTotals(steps, points, shotsFired, shotsHit, finished, shipsLost, finishedPoints,
+                    finishedSteps);
+        }
     }
 
     /** Where one game after the other is played. */
     private final class Place {
         private final int index;
-        private final Senses senses = new Senses(InputSet.BASIC);
+        private final Senses senses = new Senses(setup.inputs());
         private int number;
         private World world;
         private int maxSteps;
@@ -140,7 +150,7 @@ final class SideBySideGames {
 
         private void start(int limit) {
             maxSteps = limit;
-            world = new World(seed(setup, startRound, index, number++), 0, setup.rules());
+            world = setup.newWorld(seed(setup, startRound, index, number++));
             senses.read(world, observations[index]);
         }
 
@@ -156,7 +166,7 @@ final class SideBySideGames {
             points = world.score() - scoreBefore;
             fired = world.shotsFired() - firedBefore;
             hit = world.shotsHit() - hitBefore;
-            rewards[index] = points;
+            rewards[index] = reward(points);
             finished = maxSteps == setup.maxSteps() && (world.gameOver() || world.steps() >= maxSteps) ? world : null;
             ends[index] = world.gameOver() ? StepEnd.ENDED
                     : cut || world.steps() >= maxSteps ? StepEnd.CUT_OFF : StepEnd.RUNNING;

@@ -10,6 +10,7 @@ import static lu.unreal.asteroids.training.RunFiles.createFolder;
 import static lu.unreal.asteroids.training.RunFiles.folderName;
 import static lu.unreal.asteroids.training.RunFiles.lastSaved;
 import static lu.unreal.asteroids.training.RunFiles.lock;
+import static lu.unreal.asteroids.training.RunFiles.method;
 import static lu.unreal.asteroids.training.RunFiles.number;
 import static lu.unreal.asteroids.training.RunFiles.parse;
 import static lu.unreal.asteroids.training.RunFiles.quickNumber;
@@ -36,16 +37,14 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.stream.Stream;
 import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.training.Trainer;
 
 /**
- * The files of one training run. While it is open, no other window or program can open it.
+ * The files of one run that evolves networks. While it is open, no other window or program can open it.
  *
  * <ul>
  * <li>{@code run.json}: the settings, written once, with the {@link Origin} if there is one
@@ -67,8 +66,6 @@ import lu.unreal.omnius.training.Trainer;
  * any thread.
  */
 public final class RunFolder implements AutoCloseable {
-    private static final System.Logger LOG = System.getLogger(RunFolder.class.getName());
-
     private static final String HISTORY = "history.jsonl";
 
     /**
@@ -122,33 +119,9 @@ public final class RunFolder implements AutoCloseable {
         return Path.of(System.getProperty("user.home"), ".asteroids", "runs");
     }
 
-    /**
-     * Lists the runs in a folder, the most recently saved first. Everything that is not a run is left out, and open
-     * runs are included.
-     */
-    public static List<RunSummary> list(Path root) throws IOException {
-        List<Path> folders;
-        try (Stream<Path> children = Files.list(root)) {
-            folders = children.filter(Files::isDirectory).toList();
-        } catch (NoSuchFileException e) {
-            return List.of();
-        }
+    /** Describes a run in a list, without opening it. */
+    static RunSummary summary(Path folder) throws IOException {
         FileOperations files = new FileOperations();
-        List<RunSummary> runs = new ArrayList<>();
-        for (Path folder : folders) {
-            if (Files.exists(folder.resolve(SETTINGS))) {
-                try {
-                    runs.add(summary(folder, files));
-                } catch (IOException e) {
-                    LOG.log(System.Logger.Level.WARNING, "A run was left out of the list: " + folder, e);
-                }
-            }
-        }
-        runs.sort(Comparator.comparing(RunSummary::lastSaved).reversed().thenComparing(RunSummary::folder));
-        return List.copyOf(runs);
-    }
-
-    private static RunSummary summary(Path folder, FileOperations files) throws IOException {
         // Without the rules, so that a run whose rules can no longer be read is still in the list.
         Path file = folder.resolve(SETTINGS);
         String name;
@@ -160,7 +133,7 @@ public final class RunFolder implements AutoCloseable {
         } catch (RuntimeException e) {
             throw new IOException(file + " is damaged: " + e.getMessage(), e);
         }
-        return new RunSummary(folder, name, generationsToContinue(folder, files),
+        return new RunSummary(folder, name, Method.NEAT, generationsToContinue(folder, files),
                 lastSaved(folder, created, files));
     }
 
@@ -274,6 +247,9 @@ public final class RunFolder implements AutoCloseable {
         History history = History.read(readIfThere(folder.resolve(HISTORY), files));
         try {
             JsonObject json = parse(content);
+            if (method(json, file) != Method.NEAT) {
+                throw new IOException("it was trained with PPO. Only evolved players can have children");
+            }
             int format = wholeNumber(json, "format");
             if (format > FORMAT) {
                 throw new RunVersionException(file + NEWER + ": format " + format, false, null);
@@ -303,6 +279,9 @@ public final class RunFolder implements AutoCloseable {
         int format;
         try {
             JsonObject json = parse(content);
+            if (method(json, file) != Method.NEAT) {
+                throw new IOException(file + " belongs to a run that was trained with PPO");
+            }
             format = wholeNumber(json, "format");
             if (format == FORMAT) {
                 return new RunSettings(json.get("name").getAsString(), Long.parseLong(json.get("seed").getAsString()),

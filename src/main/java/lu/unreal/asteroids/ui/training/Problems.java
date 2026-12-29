@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
+import lu.unreal.asteroids.training.Method;
 import lu.unreal.asteroids.training.RunLockedException;
 import lu.unreal.asteroids.training.RunVersionException;
 
@@ -49,13 +50,13 @@ final class Problems {
                 + " that no other program uses the files. " + details(failure);
     }
 
-    static String closing(Throwable failure) {
-        return "The last generations could not be saved. They are trained again when you continue this run, with the"
+    static String closing(Method method, Throwable failure) {
+        return "The last " + method.units(2) + " could not be saved. They are trained again when you continue this run, with the"
                 + " same results. " + details(failure);
     }
 
-    static String lastAttempt(IOException failure) {
-        return "The last generations are not saved yet. This is the last attempt. If it fails, they are trained again"
+    static String lastAttempt(Method method, IOException failure) {
+        return "The last " + method.units(2) + " are not saved yet. This is the last attempt. If it fails, they are trained again"
                 + " when you continue this run, with the same results. " + details(failure);
     }
 
@@ -64,15 +65,18 @@ final class Problems {
      *
      * @param failure why the last save failed, or {@code null} if it did not
      */
-    static String givingUp(IOException failure) {
+    static String givingUp(Method method, IOException failure) {
         return "Saving takes too long. " + (failure == null ? "Another program may be using the files."
-                : "The last save failed.") + " Generations that are not saved are trained again when you continue this"
+                : "The last save failed.") + " What is not saved of the last " + method.units(2) + " is trained again when you continue this"
                 + " run, with the same results." + (failure == null ? "" : " " + details(failure));
     }
 
-    static String training(Throwable failure) {
-        return "Training stopped because of an error. Everything up to the last saved generation is safe. Press Start"
-                + " to try again. " + details(failure);
+    static String training(Method method, Throwable failure) {
+        return "Training stopped because of an error. Everything up to the last saved " + method.unit() + " is safe. "
+                + switch (method) {
+                    case NEAT -> "Press Start to try again. ";
+                    case PPO -> "Go to the menu and open this training again to go on from there. ";
+                } + details(failure);
     }
 
     private static String details(Throwable failure) {

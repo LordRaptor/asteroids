@@ -28,12 +28,15 @@ import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import lu.unreal.asteroids.training.Evaluation;
 import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.Method;
 import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.PlayerRecord;
+import lu.unreal.asteroids.training.Progress;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.TrainingListener;
-import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService;
-import lu.unreal.omnius.viewer.GenomeView;
+import lu.unreal.asteroids.training.TrainingSettings;
 
 /**
  * Shows a run while it is trained: a replay of its players, their network, and the progress as a chart and a list. The
@@ -44,7 +47,7 @@ public final class TrainingScreen extends JPanel {
     private static final int TIMER_MILLIS = 100;
     private static final int GAP = 8;
     private static final int SIDE = 12;
-    /** How long a closing window waits for the last save. Unsaved generations are trained again next time. */
+    /** How long a closing window waits for the last save. What is not saved is trained again next time. */
     private static final int LONGEST_SAVING_MILLIS = 2000;
     /** How long a closing window then says that generations are lost. */
     private static final int NOTICE_MILLIS = 4000;
@@ -52,14 +55,15 @@ public final class TrainingScreen extends JPanel {
     private static final String HISTORY = "History";
 
     private final Training training;
+    private final Method method;
     private final Runnable toMenu;
     private final Consumer<Origin> newTraining;
-    private final List<GenerationRecord> records;
+    private final List<PlayerRecord> records;
     private final ReplayChoice choice;
     private final ReplayPanel replay;
-    private final GenomeView network = new GenomeView();
-    private final ProgressChart chart = new ProgressChart();
-    private final HistoryPanel history = new HistoryPanel();
+    private final NetworkPanel network;
+    private final ProgressChart chart;
+    private final HistoryPanel history;
     private final OptionsPanel options;
     private final JScrollPane optionsView;
     private final JPanel progress = new JPanel(new BorderLayout());
@@ -80,6 +84,7 @@ public final class TrainingScreen extends JPanel {
     private final JButton older = Look.button("< Older", () -> step(true));
     private final JButton newer = Look.button("Newer >", () -> step(false));
     private final JButton latest = Look.button("Latest", this::latest);
+    private final JButton tour = Look.button("All in turn", this::tour);
     private final JButton slower = Look.button("\u2212", () -> changeSpeed(false));
     private final JButton faster = Look.button("+", () -> changeSpeed(true));
     private final JLabel speed = Look.label("", Font.PLAIN, 14, Look.TEXT);
@@ -88,9 +93,11 @@ public final class TrainingScreen extends JPanel {
     private final Timer timer = new Timer(TIMER_MILLIS, _ -> update());
 
     private int selected = -1;
-    /** The number of the generation that is trained next or now. */
-    private int nextGeneration;
-    /** How long the last generation took, or 0 if none was trained since the run was opened. */
+    /** The number of the generation or round that is trained next or now. */
+    private int next;
+    /** The player that a tour has shown last, or {@code null}. */
+    private PlayerRecord toured;
+    /** How long the last generation or round took, or 0 if none was trained since the run was opened. */
     private long lastNanos;
     private IOException saveFailure;
     private Throwable failure;
@@ -111,7 +118,7 @@ public final class TrainingScreen extends JPanel {
      * @param toMenu leaves this screen; called once the run is closed
      * @param newTraining leaves this screen for a new training that starts from a player; called once the run is closed
      */
-    public TrainingScreen(TrainingRun run, Session session, boolean start, Runnable toMenu,
+    public TrainingScreen(Run run, Session session, boolean start, Runnable toMenu,
                           Consumer<Origin> newTraining) {
         this(listener -> Training.of(run, listener), session, start, toMenu, newTraining);
     }
@@ -121,29 +128,34 @@ public final class TrainingScreen extends JPanel {
         super(new BorderLayout());
         this.toMenu = toMenu;
         this.newTraining = newTraining;
-        training = connection.apply(new Messages());
+        Messages messages = new Messages();
+        training = connection.apply(messages);
         records = new ArrayList<>(training.history());
-        nextGeneration = training.nextGeneration();
+        next = training.next();
+        messages.before = next;
+        method = training.settings().method();
+        network = new NetworkPanel(training.settings());
+        chart = new ProgressChart(training.settings());
+        history = new HistoryPanel(training.settings());
         choice = new ReplayChoice(training.settings(), records);
-        network.setBackground(Look.BACKGROUND);
-        network.setForeground(Look.TEXT);
         replay = new ReplayPanel(choice, training.settings(), network);
         replay.setAsteroidPoints(session.asteroidPoints());
         options = new OptionsPanel(training, session::setThreads, session.asteroidPoints(), shown -> {
             session.setAsteroidPoints(shown);
             replay.setAsteroidPoints(shown);
         }, Evaluation::of);
+        options.onSampling(replay::setSampling);
         optionsView = Look.scrollable(options);
         // The width must not depend on the height of the text, which depends on the width.
         optionsView.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
         optionsView.setVisible(false);
-        if (training.settings().risingStartLevels()) {
+        if (startLevelsRise()) {
             chart.showThatTestsStartAtLevel1();
             history.showStartLevels();
         }
-        if (training.settings().evolution().hitRateReward().isOn()) {
+        if (training.settings() instanceof RunSettings neat && neat.evolution().hitRateReward().isOn()) {
             chart.showThatHitRateCounts();
-            if (!training.settings().risingStartLevels()) {
+            if (!startLevelsRise()) {
                 history.showThatHitRateCounts();
             }
         }
@@ -172,6 +184,10 @@ public final class TrainingScreen extends JPanel {
         update();
     }
 
+    private boolean startLevelsRise() {
+        return training.settings() instanceof RunSettings neat && neat.risingStartLevels();
+    }
+
     /** Gives the replay the space that fits the shape of the playfield, and the rest to the other parts. */
     private JPanel content() {
         progress.setBackground(Look.BACKGROUND);
@@ -194,7 +210,9 @@ public final class TrainingScreen extends JPanel {
         JPanel historyCard = new JPanel(new BorderLayout());
         historyCard.setOpaque(false);
         historyCard.add(history);
-        historyCard.add(start, BorderLayout.SOUTH);
+        if (method == Method.NEAT) {
+            historyCard.add(start, BorderLayout.SOUTH); // Only evolved players can have children.
+        }
         cardPanel.add(historyCard, HISTORY);
         progress.add(tabs, BorderLayout.NORTH);
         progress.add(cardPanel);
@@ -254,6 +272,11 @@ public final class TrainingScreen extends JPanel {
         left.add(older);
         left.add(newer);
         left.add(latest);
+        if (method == Method.PPO) {
+            tour.setToolTipText("Shows what the network has learned: every player for one game, from the first to the"
+                    + " latest");
+            left.add(tour);
+        }
         left.add(speedControl());
         buttons.add(left, BorderLayout.WEST);
         JPanel right = row(FlowLayout.RIGHT);
@@ -329,22 +352,32 @@ public final class TrainingScreen extends JPanel {
 
     /** Passes the messages of the training on to Swing's thread, without waiting for it. */
     private final class Messages implements TrainingListener {
-        /** When the running generation began. Only for the thread of the training. */
-        private long generationStart;
+        // Only for the thread of the training.
+        /** When the running generation or round began. */
+        private long started;
+        /** Whether it was interrupted since then, so that nobody knows how long it takes. */
+        private boolean interrupted;
+        /** The number that came next at the last message. */
+        private int before;
 
         @Override
-        public void generationFinished(GenerationRecord record, Optional<IOException> failed) {
+        public void progressed(int following, Optional<PlayerRecord> player, Optional<IOException> failed) {
             long now = System.nanoTime();
-            long took = now - generationStart;
-            generationStart = now;
+            boolean finished = following != before;
+            long took = finished && !interrupted ? now - started : 0;
+            interrupted = !finished;
+            before = following;
+            started = now;
             EventQueue.invokeLater(() -> {
-                lastNanos = took;
-                records.add(record);
-                nextGeneration = record.generation() + 1;
-                chart.add(record);
-                history.add(record);
-                choice.generationFinished(record);
-                replay.choiceChanged();
+                lastNanos = took > 0 ? took : lastNanos;
+                next = following;
+                player.ifPresent(record -> {
+                    records.add(record);
+                    chart.add(record);
+                    history.add(record);
+                    choice.add(record);
+                    replay.choiceChanged();
+                });
                 saveFailure = failed.orElse(null);
                 update();
             });
@@ -353,7 +386,7 @@ public final class TrainingScreen extends JPanel {
         @Override
         public void stateChanged(TrainingService.State state, Throwable failed) {
             if (state == TrainingService.State.RUNNING) {
-                generationStart = System.nanoTime();
+                started = System.nanoTime();
             }
             EventQueue.invokeLater(() -> {
                 if (state == TrainingService.State.CLOSED) {
@@ -407,32 +440,48 @@ public final class TrainingScreen extends JPanel {
         update();
     }
 
+    private void tour() {
+        choice.tour();
+        showChoice();
+    }
+
+    /** Selects the player that a tour shows now, once for each, so that the user can still select others. */
+    private void followTour() {
+        PlayerRecord shown = choice.touring() ? choice.current().orElseThrow().record() : null;
+        if (shown != toured) {
+            toured = shown;
+            if (shown != null) {
+                select(shown.number());
+            }
+        }
+    }
+
     private void changeSpeed(boolean up) {
         replay.setSpeed(up ? replay.speed() * 2 : replay.speed() / 2);
         update();
     }
 
-    private void watch(GenerationRecord record) {
+    private void watch(PlayerRecord record) {
         choice.watch(record);
         showChoice();
     }
 
     private void watchSelected() {
-        Generations.find(records, selected).ifPresent(this::watch);
+        Players.find(records, selected).ifPresent(this::watch);
     }
 
     private void showChoice() {
         replay.choiceChanged();
-        choice.current().filter(Replay::fromHistory).ifPresent(shown -> select(shown.record().generation()));
+        choice.current().filter(Replay::fromHistory).ifPresent(shown -> select(shown.record().number()));
         update();
     }
 
-    /** Selects a generation in the chart and in the list. */
-    private void select(int generation) {
-        selected = generation;
-        chart.setSelected(generation);
-        if (history.selected() != generation) {
-            history.select(generation);
+    /** Selects a player in the chart and in the list. */
+    private void select(int number) {
+        selected = number;
+        chart.setSelected(number);
+        if (history.selected() != number) {
+            history.select(number);
         }
         update();
     }
@@ -450,9 +499,11 @@ public final class TrainingScreen extends JPanel {
     }
 
     private void startFromSelected() {
-        RunSettings settings = training.settings();
-        Generations.find(records, selected).ifPresent(record -> closeAndLeave(() -> newTraining.accept(
-                new Origin(settings.name(), record.generation(), settings.evolution().inputs(), record.best()))));
+        TrainingSettings settings = training.settings();
+        if (Players.find(records, selected).orElse(null) instanceof GenerationRecord record) {
+            closeAndLeave(() -> newTraining.accept(
+                    new Origin(settings.name(), record.generation(), settings.inputs(), record.best())));
+        }
     }
 
     /** If the last save fails, this screen stays and says so. The next try then leaves it. */
@@ -469,7 +520,8 @@ public final class TrainingScreen extends JPanel {
     }
 
     /**
-     * Closes the run in the background. The running generation is given up and trained again next time.
+     * Closes the run in the background. The running generation, or the rounds since the last save, are given up and
+     * trained again next time.
      *
      * @param then called on Swing's thread once the run is closed, also if the last save failed
      */
@@ -520,6 +572,12 @@ public final class TrainingScreen extends JPanel {
     }
 
     private void showLastNotice(Runnable leave) {
+        if (method == Method.PPO && saveFailure == null && closeFailure == null) {
+            // It is only still learning. The user knew what closing loses, and files are safe at any moment.
+            leaving.stop();
+            leave.run();
+            return;
+        }
         lastNotice = true;
         leaving.stop();
         leaving = later(NOTICE_MILLIS, leave);
@@ -544,14 +602,16 @@ public final class TrainingScreen extends JPanel {
     void update() {
         TrainingService.State state = training.state();
         boolean closing = whenClosed != null;
-        int games = training.gamesPerGeneration();
-        int finished = Math.min(training.finishedGames(), games);
+        Progress part = training.progress();
+        followTour();
         boolean busy = !closing
                 && (state == TrainingService.State.RUNNING || state == TrainingService.State.PAUSING);
-        status.setText(statusText(state, finished, games));
-        progressLine.show(busy ? (double) finished / games : 0);
+        status.setText(statusText(state, part));
+        progressLine.show(busy ? part.part() : 0);
         replay.setEmptyMessage(closing ? ""
-                : nextGeneration > 0 ? "The earlier players are lost. The best player of the next generation appears here."
+                : method == Method.PPO ? "Press Start to begin. Even the untrained network is shown here, as soon as it"
+                + " has played its test games."
+                : next > 0 ? "The earlier players are lost. The best player of the next generation appears here."
                 : busy ? "The first generation is playing its training games. Its best player appears here as soon as"
                 + " they are finished."
                 : "No generation is finished yet. Press Start to train the first one.");
@@ -565,22 +625,24 @@ public final class TrainingScreen extends JPanel {
         older.setEnabled(choice.hasOlder());
         newer.setEnabled(choice.hasNewer());
         latest.setEnabled(!records.isEmpty());
+        tour.setEnabled(!records.isEmpty());
+        tour.setForeground(choice.touring() ? Look.CHAMPION : Look.TEXT);
         latest.setForeground(choice.followingLatest() ? Look.TEXT : Look.CHAMPION);
         speed.setText(replay.speed() + "\u00D7");
         slower.setEnabled(replay.speed() > 1);
         faster.setEnabled(replay.speed() < ReplayPanel.HIGHEST_SPEED);
         watch.setEnabled(selected >= 0);
-        watch.setText(selected >= 0 ? "Watch generation " + Look.number(selected) : "Watch");
+        watch.setText(selected >= 0 ? "Watch " + method.unit() + " " + Look.number(selected) : "Watch");
         startFrom.setEnabled(selected >= 0 && (!closing || closed));
         startFrom.setText(selected >= 0 ? "Start new training from generation " + Look.number(selected)
                 : "Start new training from\u2026");
         menu.setEnabled(!closing || closed);
         show(problem, problemText(state));
-        options.update(GenerationRecord.champion(records).orElse(null),
-                Generations.find(records, selected).orElse(null), records.isEmpty() ? null : records.getLast(), lastNanos);
+        options.update(PlayerRecord.champion(records).orElse(null),
+                Players.find(records, selected).orElse(null), records.isEmpty() ? null : records.getLast(), lastNanos);
     }
 
-    private String statusText(TrainingService.State state, int finished, int games) {
+    private String statusText(TrainingService.State state, Progress part) {
         if (lastNotice) {
             return "Closing in a few seconds. Close the window again to leave now.";
         }
@@ -590,8 +652,13 @@ public final class TrainingScreen extends JPanel {
         if (whenClosed != null) {
             return "Saving\u2026 This can take some seconds if another program uses the files.";
         }
-        String generation = "generation " + Look.number(nextGeneration);
-        String levels = training.settings().risingStartLevels()
+        if (method == Method.PPO) {
+            return roundText(state, part) + lossText();
+        }
+        int finished = part.done();
+        int games = part.all();
+        String generation = "generation " + Look.number(next);
+        String levels = startLevelsRise()
                 ? ", start levels 1 to " + training.highestStartLevel() : "";
         String playing = finished < games
                 ? generation + ", " + Look.number(finished) + " of " + Look.number(games) + " games" + levels
@@ -600,39 +667,61 @@ public final class TrainingScreen extends JPanel {
             case RUNNING -> "Training: " + playing + limitText();
             case PAUSING -> "Pausing after this generation: " + playing;
             case FAILED -> "Stopped in " + generation + ".";
-            default -> nextGeneration == 0 ? "Paused before the first generation."
-                    : "Paused after generation " + Look.number(nextGeneration - 1) + ".";
+            default -> next == 0 ? "Paused before the first generation."
+                    : "Paused after generation " + Look.number(next - 1) + ".";
         };
+    }
+
+    private String roundText(TrainingService.State state, Progress part) {
+        String round = "round " + Look.number(next);
+        String doing = part.tested().isEmpty() ? round
+                : "test games of " + (part.tested().getAsInt() == 0 ? "the untrained network"
+                : "round " + Look.number(part.tested().getAsInt())) + ", " + part.done() + " of " + part.all();
+        return switch (state) {
+            case RUNNING -> "Training: " + doing + limitText();
+            case PAUSING -> "Pausing: " + doing;
+            case FAILED -> "Stopped in " + round + ".";
+            default -> part.tested().isEmpty() && part.done() > 0 ? "Paused in " + round + "."
+                    : next == 1 ? "Paused before the first round." : "Paused after round " + Look.number(next - 1) + ".";
+        };
+    }
+
+    /** Says what closing would cost, because runs with PPO can only be saved now and then. */
+    private String lossText() {
+        int lost = training.unsaved();
+        String dot = training.state() == TrainingService.State.RUNNING
+                || training.state() == TrainingService.State.PAUSING ? ". " : " ";
+        return lost == 0 ? "" : dot + "Closing now would lose " + Look.number(lost) + " " + method.units(lost) + ".";
     }
 
     private String limitText() {
         TrainingService.Limits limits = training.limits();
         List<String> texts = new ArrayList<>();
-        limits.lastGeneration().ifPresent(last -> texts.add("after generation " + Look.number(last)));
+        limits.last().ifPresent(last -> texts.add("after " + method.unit() + " " + Look.number(last)));
         limits.timeLeft().ifPresent(left -> {
             long minutes = left.plusSeconds(59).toMinutes();
-            texts.add(minutes == 0 ? "after this generation" : "in " + Look.number(minutes) + " min");
+            texts.add(minutes == 0 ? "after this " + method.unit() : "in " + Look.number(minutes) + " min");
         });
         return texts.isEmpty() ? "" : ". Pauses " + String.join(" or ", texts);
     }
 
     private String problemText(TrainingService.State state) {
         if (closeFailure != null) {
-            return Problems.closing(closeFailure);
+            return Problems.closing(method, closeFailure);
         }
         if (lastNotice) {
-            return Problems.givingUp(saveFailure);
+            return Problems.givingUp(method, saveFailure);
         }
         if (whenClosed != null && !closed && saveFailure != null) {
-            return Problems.lastAttempt(saveFailure);
+            return Problems.lastAttempt(method, saveFailure);
         }
         if (state == TrainingService.State.FAILED && failure != null) {
-            return Problems.training(failure);
+            return Problems.training(method, failure);
         }
         return saveFailure == null ? "" : Problems.saving(saveFailure);
     }
 
-    /** A thin line that fills up while a generation plays. */
+    /** A thin line that fills up while a generation plays, or up to the next save. */
     private static final class ProgressLine extends JPanel {
         private double part;
 

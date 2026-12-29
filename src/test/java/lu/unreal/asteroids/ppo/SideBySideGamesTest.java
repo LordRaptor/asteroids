@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.Turn;
 import lu.unreal.asteroids.world.World;
@@ -25,7 +26,7 @@ class SideBySideGamesTest {
     private static final int STEPS_PER_DECISION = 4;
 
     private static PpoSetup setup(Rules rules, int seconds) {
-        return new PpoSetup(5, STEPS_PER_DECISION, seconds, 10, rules);
+        return new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, STEPS_PER_DECISION, 60 * seconds, 10, rules);
     }
 
     @Test
@@ -89,14 +90,14 @@ class SideBySideGamesTest {
 
     @Test
     void limitWithinADecisionShortensIt() {
-        PpoSetup setup = new PpoSetup(5, 7, 1, 10, SAFE);
+        PpoSetup setup = new PpoSetup(5, InputSet.BASIC, GameMode.LEVELS, 7, 60, 10, SAFE);
         SideBySideGames games = new SideBySideGames(setup, 1);
         games.startAll(0);
         for (int decision = 0; decision < 9; decision++) {
             games.play(_ -> Controls.IDLE, false);
             assertEquals(decision == 8 ? StepEnd.CUT_OFF : StepEnd.RUNNING, games.ends()[0]);
         }
-        assertEquals(60, games.takeTally().steps);
+        assertEquals(60, games.takeTotals().steps());
     }
 
     @Test
@@ -106,7 +107,7 @@ class SideBySideGamesTest {
         games.play(_ -> SPIN_AND_FIRE, false);
         games.play(_ -> SPIN_AND_FIRE, true);
         assertArrayEquals(new StepEnd[] {StepEnd.CUT_OFF, StepEnd.CUT_OFF, StepEnd.CUT_OFF}, games.ends());
-        assertEquals(0, games.takeTally().finished);
+        assertEquals(0, games.takeTotals().finished());
     }
 
     @Test

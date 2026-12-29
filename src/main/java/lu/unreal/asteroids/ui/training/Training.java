@@ -2,19 +2,21 @@ package lu.unreal.asteroids.ui.training;
 
 import java.nio.file.Path;
 import java.util.List;
-import lu.unreal.asteroids.training.GenerationRecord;
-import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.training.PlayerRecord;
+import lu.unreal.asteroids.training.Progress;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.TrainingLimit;
 import lu.unreal.asteroids.training.TrainingListener;
 import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.training.TrainingService;
+import lu.unreal.asteroids.training.TrainingSettings;
 
 /** What the training screen needs from a run. Only {@link #close} waits, so everything else fits Swing's thread. */
 interface Training {
-    RunSettings settings();
+    TrainingSettings settings();
 
-    /** The generations so far, before the training starts. */
-    List<GenerationRecord> history();
+    /** The players so far, before the training starts. */
+    List<? extends PlayerRecord> history();
 
     /** Whether the rules of the game have changed since the run was started. */
     boolean rulesChanged();
@@ -22,10 +24,19 @@ interface Training {
     /** What was wrong with the files of the run, in sentences for the user. */
     List<String> warnings();
 
-    /** The number of the next generation, before the training starts. The history can be shorter if a part of it is lost. */
-    int nextGeneration();
+    /**
+     * The number of the next generation or round, before the training starts. The history can be shorter if a part of
+     * it is lost.
+     */
+    int next();
 
-    /** The highest level at which games of the next generation start. Changes while the training runs. */
+    /** How many finished rounds are lost if the run is closed now, see {@link Run#unsaved}. */
+    int unsaved();
+
+    /**
+     * The highest level at which games of the next generation start, or 1 if they always start there. Changes while the
+     * training runs.
+     */
     int highestStartLevel();
 
     /** Whether a normal game uses other balance values than the run, which keeps its own. */
@@ -49,37 +60,36 @@ interface Training {
 
     TrainingService.State state();
 
-    int finishedGames();
+    /** How far the running generation or round is. */
+    Progress progress();
 
-    int gamesPerGeneration();
-
-    /** Gives up the running generation, saves what is not saved yet and waits until the run is closed. */
+    /** Gives up the running generation or round, saves what is not saved yet and waits until the run is closed. */
     void close();
 
     /** Trains an open run in the background, at first paused. */
-    static Training of(TrainingRun run, TrainingListener listener) {
-        List<GenerationRecord> history = run.history();
-        int next = run.nextGeneration();
+    static Training of(Run run, TrainingListener listener) {
+        List<? extends PlayerRecord> history = run.history();
+        int next = run.next();
         TrainingService service = new TrainingService(run, listener);
         return new Training() {
             @Override
-            public RunSettings settings() {
+            public TrainingSettings settings() {
                 return run.settings();
             }
 
             @Override
-            public List<GenerationRecord> history() {
+            public List<? extends PlayerRecord> history() {
                 return history;
             }
 
             @Override
             public boolean rulesChanged() {
-                return run.rulesChanged();
+                return run.settings().rulesChanged();
             }
 
             @Override
             public boolean balanceChanged() {
-                return run.balanceChanged();
+                return run.settings().balanceChanged();
             }
 
             @Override
@@ -88,13 +98,18 @@ interface Training {
             }
 
             @Override
-            public int nextGeneration() {
+            public int next() {
                 return next;
             }
 
             @Override
+            public int unsaved() {
+                return run.unsaved();
+            }
+
+            @Override
             public int highestStartLevel() {
-                return run.startLevels().highest();
+                return run instanceof TrainingRun neat ? neat.startLevels().highest() : 1;
             }
 
             @Override
@@ -133,13 +148,8 @@ interface Training {
             }
 
             @Override
-            public int finishedGames() {
-                return service.finishedGames();
-            }
-
-            @Override
-            public int gamesPerGeneration() {
-                return service.gamesPerGeneration();
+            public Progress progress() {
+                return service.progress();
             }
 
             @Override

@@ -15,13 +15,13 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
-import lu.unreal.asteroids.player.BrainPlayer;
-import lu.unreal.asteroids.player.Senses;
-import lu.unreal.asteroids.training.RunSettings;
+import lu.unreal.asteroids.player.Player;
+import lu.unreal.asteroids.training.Method;
+import lu.unreal.asteroids.training.RoundRecord;
 import lu.unreal.asteroids.training.TrainingGame;
+import lu.unreal.asteroids.training.TrainingSettings;
 import lu.unreal.asteroids.ui.StepClock;
 import lu.unreal.asteroids.ui.WorldPainter;
-import lu.unreal.omnius.viewer.GenomeView;
 
 /**
  * Plays the chosen replay in real time, over and over, and shows the network of its player at work. It runs on Swing's
@@ -37,8 +37,8 @@ public final class ReplayPanel extends JPanel {
     private static final Color SHADE = new Color(0, 0, 0, 150);
 
     private final ReplayChoice choice;
-    private final RunSettings settings;
-    private final GenomeView networkView;
+    private final TrainingSettings settings;
+    private final NetworkPanel networkView;
     private final LongSupplier workClock;
     private final WorldPainter painter = new WorldPainter();
     private final StepClock clock = new StepClock();
@@ -46,9 +46,9 @@ public final class ReplayPanel extends JPanel {
     private final JLabel title = Look.label(" ", Font.BOLD, 18, Look.TEXT);
     private final JLabel subtitle = Look.label(" ", Font.PLAIN, 13, Look.MUTED);
     private final JLabel score = Look.label("", Font.PLAIN, 18, Look.TEXT);
-    /** What is being played, or {@code null} before the first generation. */
+    /** What is being played, or {@code null} before the first player. */
     private Replay replay;
-    private BrainPlayer player;
+    private Player player;
     /** The running game, or {@code null} if there is none to show. */
     private TrainingGame game;
     /** Shown instead of a game. */
@@ -58,6 +58,8 @@ public final class ReplayPanel extends JPanel {
     private boolean inBreak;
     /** How many times faster than real time the replays run. */
     private int speed = 1;
+    /** Whether players of a run with PPO try things out as in training. */
+    private boolean sampling;
 
     /**
      * Creates a panel that shows the current choice.
@@ -65,12 +67,12 @@ public final class ReplayPanel extends JPanel {
      * @param settings those of the run, whose rules can differ from those of a normal game
      * @param networkView shows the network of the player
      */
-    public ReplayPanel(ReplayChoice choice, RunSettings settings, GenomeView networkView) {
+    public ReplayPanel(ReplayChoice choice, TrainingSettings settings, NetworkPanel networkView) {
         this(choice, settings, networkView, System::nanoTime);
     }
 
     /** @param workClock measures how long the steps of a tick take */
-    ReplayPanel(ReplayChoice choice, RunSettings settings, GenomeView networkView, LongSupplier workClock) {
+    ReplayPanel(ReplayChoice choice, TrainingSettings settings, NetworkPanel networkView, LongSupplier workClock) {
         super(new BorderLayout());
         this.workClock = workClock;
         this.choice = choice;
@@ -78,8 +80,6 @@ public final class ReplayPanel extends JPanel {
         this.networkView = networkView;
         title.setName("title");
         subtitle.setName("subtitle");
-        networkView.setInputLabels(settings.evolution().inputs().labels());
-        networkView.setOutputLabels(Senses.OUTPUT_LABELS);
         setBackground(Color.BLACK);
         JPanel text = new JPanel(new BorderLayout());
         text.setOpaque(false);
@@ -119,7 +119,15 @@ public final class ReplayPanel extends JPanel {
         repaint();
     }
 
-    /** Sets what is shown before the first generation. */
+    /** Sets whether players of a run with PPO try things out, instead of doing what they find best. */
+    void setSampling(boolean on) {
+        sampling = on;
+        if (replay != null) {
+            start(replay);
+        }
+    }
+
+    /** Sets what is shown before the first player. */
     void setEmptyMessage(String text) {
         if (replay == null && !text.equals(message)) {
             message = text;
@@ -131,13 +139,13 @@ public final class ReplayPanel extends JPanel {
         replay = next;
         inBreak = false;
         clock.restart();
-        title.setText("Generation " + next.record().generation());
-        subtitle.setText(next.fromHistory() ? "Test game, the same for all generations"
-                : "Live: repeats its first training game");
+        title.setText(title(next));
+        subtitle.setText(subtitle(next));
         try {
-            player = new BrainPlayer(next.record().best(), settings.evolution().inputs());
+            player = next.record() instanceof RoundRecord round ? round.newPlayer(settings, sampling)
+                    : next.record().newPlayer(settings);
             game = newGame(next, player);
-            networkView.showBrain(player.brain());
+            networkView.show(player);
         } catch (IllegalArgumentException e) {
             game = null;
             networkView.clear();
@@ -147,8 +155,24 @@ public final class ReplayPanel extends JPanel {
         repaint();
     }
 
+    private String title(Replay next) {
+        int number = next.record().number();
+        return settings.method() == Method.NEAT ? "Generation " + number
+                : "Round " + number + (number == 0 ? ": untrained" : "");
+    }
+
+    private String subtitle(Replay next) {
+        if (settings.method() == Method.NEAT) {
+            return next.fromHistory() ? "Test game, the same for all generations"
+                    : "Live: repeats its first training game";
+        }
+        return (next.fromHistory() ? "Test game 1, the same for all rounds"
+                : "Live: test game " + (next.testGame() + 1) + " of " + settings.testGames())
+                + (sampling ? ", but trying things out" : "");
+    }
+
     /** The only place where replays start, so that they all use the rules and limits of the training. */
-    private TrainingGame newGame(Replay replay, BrainPlayer player) {
+    private TrainingGame newGame(Replay replay, Player player) {
         return new TrainingGame(replay.seed(), settings, player, settings.maxSteps());
     }
 
@@ -186,7 +210,7 @@ public final class ReplayPanel extends JPanel {
             }
         }
         if (due > 0) {
-            networkView.showBrain(player.brain());
+            networkView.show(player);
             updateScore();
             repaint();
         }

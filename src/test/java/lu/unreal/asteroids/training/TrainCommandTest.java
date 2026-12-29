@@ -43,7 +43,7 @@ class TrainCommandTest {
         assertTrue(out.lines().anyMatch(line -> line.strip().startsWith("0 ")), out);
         assertEquals(0, train("a/b", "--generations", "2"), err);
         assertTrue(out.contains("Continuing"), out);
-        assertEquals(1, RunFolder.list(root).size());
+        assertEquals(1, Run.list(root).size());
         try (RunFolder run = RunFolder.open(root.resolve("a_b"))) {
             assertEquals(4, run.history().size());
             assertEquals(new RunSettings("a/b", 7, 10, 1, World.RULES_VERSION, Rules.standard(), run.settings().created()),
@@ -59,7 +59,7 @@ class TrainCommandTest {
         assertEquals(2, train("run", "--population", "11", "--generations", "1"));
         assertEquals(2, train("run", "--games", "2", "--generations", "1"));
         assertEquals(0, train("run", "--seed", "7", "--population", "10", "--games", "1", "--generations", "1"), err);
-        assertEquals(1, RunFolder.list(root).size());
+        assertEquals(1, Run.list(root).size());
     }
 
     @Test
@@ -170,7 +170,7 @@ class TrainCommandTest {
         assertUsage("--train", "run", "--from-generation", "3");
         assertUsage("--train", "run", "--from", "tough-607", "--from-generation", "-1");
         assertUsage("--train", "run", "--from", "tough-607", "--start-connections", "6");
-        assertEquals(1, RunFolder.list(root).size());
+        assertEquals(1, Run.list(root).size());
     }
 
     private static String[] with(String[] options, String... more) {
@@ -333,7 +333,7 @@ class TrainCommandTest {
         assertTrue(err.contains("mode survival,"), err);
         assertUsage("--train", "x", "--mode", "endless");
         assertUsage("--train", "x", "--mode", "survival", "--rising-levels", "on");
-        assertEquals(1, RunFolder.list(root).size());
+        assertEquals(1, Run.list(root).size());
     }
 
     @Test
@@ -349,7 +349,7 @@ class TrainCommandTest {
         assertFalse(out.contains("as in this run"), out);
         GenerationRecord champion;
         try (RunFolder run = RunFolder.open(root.resolve("run"))) {
-            champion = GenerationRecord.champion(run.history()).orElseThrow();
+            champion = PlayerRecord.champion(run.history()).orElseThrow();
         }
         double points = 0;
         for (int game = 0; game < Seeds.EVALUATION_GAMES; game++) {
@@ -396,7 +396,7 @@ class TrainCommandTest {
         create("run", 2);
         assertEquals(0, train("run 2", "--seed", "2", "--generations", "1"), err);
         assertEquals(0, train("run", "--seed", "1", "--generations", "1"), err);
-        assertEquals(2, RunFolder.list(root).size());
+        assertEquals(2, Run.list(root).size());
     }
 
     @Test
@@ -418,7 +418,7 @@ class TrainCommandTest {
         List<String> window = output.lines()
                 .filter(line -> line.contains(" java.awt.") || line.contains(" javax.swing.")).toList();
         assertEquals(List.of(), window);
-        assertEquals(1, RunFolder.list(root.resolve("runs")).getFirst().generations());
+        assertEquals(1, Run.list(root.resolve("runs")).getFirst().finished());
     }
 
     @Test
@@ -429,7 +429,7 @@ class TrainCommandTest {
         // The clock is read at the start and after each generation, and is 25 seconds later every time.
         assertEquals(0, run(() -> seconds.addAndGet(25) * 1_000_000_000L,
                 "--train", "run", "--minutes", "1", "--runs-dir", root.toString()), err);
-        assertEquals(3, RunFolder.list(root).getFirst().generations());
+        assertEquals(3, Run.list(root).getFirst().finished());
     }
 
     @Test
@@ -512,5 +512,54 @@ class TrainCommandTest {
         out = outBytes.toString(StandardCharsets.UTF_8);
         err = errBytes.toString(StandardCharsets.UTF_8);
         return code;
+    }
+
+    private static final String[] SMALL_PPO = {"--method", "ppo", "--worlds", "4", "--steps-per-round", "16",
+        "--layers", "8", "--minibatches", "4", "--rounds-between-saves", "3", "--game-minutes", "1", "--seed", "5"};
+
+    private int trainPpo(String name, String... more) {
+        return train(name, Stream.of(SMALL_PPO, more).flatMap(Stream::of).toArray(String[]::new));
+    }
+
+    @Test
+    void ppoTrainsUpToASaveAndContinues() throws IOException {
+        assertEquals(0, trainPpo("run", "--rounds", "2"), err);
+        assertTrue(out.contains("Training goes on to round 3"), out);
+        assertTrue(out.lines().anyMatch(line -> line.strip().startsWith("0 ")), out);
+        assertTrue(out.lines().anyMatch(line -> line.strip().equals("3  saved")), out);
+        assertTrue(out.contains("Best player so far: round "), out);
+        // An existing run knows its method.
+        assertEquals(0, train("run", "--rounds", "3", "--seed", "5"), err);
+        assertTrue(out.contains("Continuing after 3 rounds"), out);
+        assertFalse(out.contains("goes on to round"), out);
+        assertEquals(6, Run.list(root).getFirst().finished());
+        assertEquals(2, train("run", "--rounds", "3", "--discount", "0.5"));
+        assertTrue(err.contains("discount 0.995"), err);
+        assertEquals(2, train("run", "--method", "neat"));
+        assertTrue(err.contains("trains with ppo"), err);
+        assertEquals(1, Run.list(root).size());
+    }
+
+    @Test
+    void optionsOfTheOtherMethodAreRefused() throws IOException {
+        for (String option : List.of("--population", "--rising-levels", "--hit-rate-power", "--extra-games-for",
+                "--from", "--generations")) {
+            assertEquals(2, trainPpo("run", option, "1"), option);
+            assertTrue(err.contains(option + " can't be used with --method ppo"), err);
+        }
+        assertEquals(2, train("run", "--layers", "8"));
+        assertTrue(err.contains("--layers can't be used with --method neat"), err);
+        assertEquals(2, train("run", "--method", "dream"));
+        assertEquals(2, trainPpo("run", "--epochs", "0"));
+        assertTrue(err.contains("from 1 to 100"), err);
+        assertEquals(2, trainPpo("run", "--learning-rate", "x"));
+        assertEquals(List.of(), Run.list(root));
+    }
+
+    @Test
+    void ppoPlayersCanBeEvaluated() {
+        assertEquals(0, trainPpo("run", "--rounds", "3"), err);
+        assertEquals(0, run("--evaluate", "run", "--runs-dir", root.toString()), err);
+        assertTrue(out.contains("Best, from round "), out);
     }
 }

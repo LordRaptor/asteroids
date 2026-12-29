@@ -5,38 +5,29 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ForkJoinPool;
-import java.util.stream.IntStream;
+import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Worlds;
-import lu.unreal.omnius.ppo.PpoSettings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class PpoTrainingTest {
     /** Games are short, so that many of them end in a round. */
-    private static final PpoSetup SETUP = new PpoSetup(3, 4, 4, 2, Worlds.RULES);
+    private static final PpoSetup SETUP = setup(3, InputSet.BASIC, GameMode.LEVELS);
     /** So many worlds that Omnius shares them out among the threads. */
-    private static final PpoSettings SETTINGS = PpoTraining.settings(130).stepsPerRound(24)
-            .policyLayers(List.of(8)).valueLayers(List.of(8)).epochs(2).build();
-    private static final String[] SMALL = {"--worlds", "4", "--steps-per-round", "16", "--layers", "8",
-            "--rounds-between-saves", "3", "--game-seconds", "5"};
+    private static final PpoLearning SETTINGS =
+            new PpoLearning(130, 24, List.of(8), 3e-4, 0, 0.995, 0.95, 0.01, 2, 16);
 
-    @TempDir
-    private Path runs;
+    private static PpoSetup setup(long seed, InputSet inputs, GameMode mode) {
+        return new PpoSetup(seed, inputs, mode, 4, 240, 2, Worlds.RULES);
+    }
 
     @Test
     void theNumberOfThreadsDoesNotMatter() throws Exception {
         String one = train(1, PpoTraining.create(SETUP, SETTINGS), 5);
         assertEquals(one, train(4, PpoTraining.create(SETUP, SETTINGS), 5));
-        PpoSetup other = new PpoSetup(4, 4, 4, 2, Worlds.RULES);
+        PpoSetup other = setup(4, InputSet.BASIC, GameMode.LEVELS);
         assertNotEquals(one, train(1, PpoTraining.create(other, SETTINGS), 5));
     }
 
@@ -52,7 +43,7 @@ class PpoTrainingTest {
 
     private static String midway() {
         PpoTraining training = PpoTraining.create(SETUP, SETTINGS);
-        training.playRound();
+        training.playRound(() -> false).orElseThrow();
         return training.toJson();
     }
 
@@ -62,9 +53,9 @@ class PpoTrainingTest {
             return pool.submit(() -> {
                 StringBuilder text = new StringBuilder();
                 for (int i = 0; i < rounds; i++) {
-                    PpoTraining.Round round = training.playRound();
-                    text.append(round.report()).append(round.games().points).append(' ')
-                            .append(round.games().finishedPoints).append(' ').append(round.games().shotsFired)
+                    PpoTraining.Round round = training.playRound(() -> false).orElseThrow();
+                    text.append(round.report()).append(round.games().points()).append(' ')
+                            .append(round.games().finishedPoints()).append(' ').append(round.games().shotsFired())
                             .append(training.policy().toJson());
                 }
                 return text.toString();
@@ -73,57 +64,44 @@ class PpoTrainingTest {
     }
 
     @Test
-    void theCommandWritesTheSameFilesAfterContinuing() throws IOException {
-        command(0, "--train", "whole", "--rounds", "6", "--threads", "1");
-        command(0, "--train", "parts", "--rounds", "2", "--threads", "3");
-        // As after a crash: rounds and snapshots that are not part of the saved training.
-        Files.writeString(runs.resolve("parts/log.csv"), "4,lost\n", java.nio.file.StandardOpenOption.APPEND);
-        command(0, "--train", "parts", "--rounds", "6", "--threads", "2");
-        assertEquals(files("whole"), files("parts"));
-        assertEquals(7, Files.readAllLines(runs.resolve("whole/log.csv")).size());
-        assertEquals(List.of(0, 1, 2, 3, 4, 5, 6), new PpoFolder(runs.resolve("whole")).snapshots());
-    }
-
-    private List<String> files(String name) throws IOException {
-        List<String> all = new ArrayList<>();
-        for (String file : List.of("run.json", "log.csv", "trainer.json", "snapshots/round-0000001.json",
-                "snapshots/round-0000006.json")) {
-            all.add(Files.readString(runs.resolve(name).resolve(file)));
+    void aStopWithinARoundDoesNotMatter() {
+        PpoTraining whole = PpoTraining.create(SETUP, SETTINGS);
+        PpoTraining stopped = PpoTraining.create(SETUP, SETTINGS);
+        for (int i = 0; i < 3; i++) {
+            whole.playRound(() -> false).orElseThrow();
+            int[] asked = {0};
+            assertTrue(stopped.playRound(() -> asked[0]++ == 10).isEmpty());
+            assertEquals(i, stopped.round());
+            stopped.playRound(() -> false).orElseThrow();
         }
-        return all;
+        assertEquals(whole.toJson(), stopped.toJson());
     }
 
     @Test
-    void settingsOfAnExistingTrainingCannotChange() {
-        command(0, "--train", "run", "--rounds", "0");
-        assertTrue(command(2, "--train", "run", "--seed", "8").contains("keeps its settings"));
-        command(2, "--train", "run", "--worlds", "4");
-        command(1, "--watch", "missing");
-        command(2, "--round", "4");
-    }
-
-    /** Runs a command with small games and returns what it printed. */
-    private String command(int expected, String... args) {
-        List<String> all = new ArrayList<>(List.of(args));
-        all.addAll(List.of("--runs-dir", runs.toString()));
-        if (args[0].equals("--train") && !Files.exists(runs.resolve(args[1]))) {
-            all.addAll(List.of(SMALL));
+    void survivalAndOtherInputsWork() {
+        for (InputSet inputs : InputSet.values()) {
+            PpoSetup setup = setup(3, inputs, GameMode.SURVIVAL);
+            PpoTraining training = PpoTraining.create(setup, SETTINGS);
+            training.playRound(() -> false).orElseThrow();
+            training.playRound(() -> false).orElseThrow();
+            assertEquals(2, PpoTraining.resume(setup, training.toJson()).round());
+            assertEquals(inputs.count(), training.policy().inputs());
         }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
-        int code = PpoCommand.run(all.toArray(String[]::new), out, out);
-        String text = bytes.toString(StandardCharsets.UTF_8);
-        assertEquals(expected, code, text);
-        return text;
     }
 
     @Test
-    void snapshotsAreFrequentAtFirst() {
-        List<Integer> due = IntStream.rangeClosed(0, 5000).filter(PpoFolder::isSnapshotDue).boxed().toList();
-        assertEquals(List.of(0, 1, 2, 3), due.subList(0, 4));
-        for (int i = 2; i < due.size(); i++) {
-            int gap = due.get(i) - due.get(i - 1);
-            assertTrue(gap >= due.get(i - 1) - due.get(i - 2) && gap <= 250);
-        }
+    void wrongSettingsAreRefusedWithAMessage() {
+        PpoLearning usual = PpoLearning.DEFAULT;
+        assertThrows(IllegalArgumentException.class, () -> usual.withRound(0, 128, 4, 16));
+        assertThrows(IllegalArgumentException.class, () -> usual.withRound(2, 2, 4, 16));
+        assertThrows(IllegalArgumentException.class, () -> usual.withRates(0, 0, 0.01));
+        assertThrows(IllegalArgumentException.class, () -> usual.withRates(1e-3, 0, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> usual.withRewards(1.1, 0.95));
+        assertThrows(IllegalArgumentException.class, () -> usual.withLayers(List.of()));
+        assertThrows(IllegalArgumentException.class, () -> PpoLearning.layers("64,x"));
+        assertEquals(List.of(32, 16), PpoLearning.layers("32, 16"));
+        PpoLearning falling = usual.withRates(1e-3, 100, 0.02);
+        assertEquals(falling, PpoLearning.of(falling.settings(InputSet.BASIC)));
+        assertEquals(usual, PpoLearning.of(usual.settings(InputSet.BASIC)));
     }
 }

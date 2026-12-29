@@ -28,7 +28,6 @@ import lu.unreal.omnius.genome.Genome;
 import lu.unreal.omnius.neat.InitialConnections;
 import lu.unreal.omnius.neat.Neat;
 import lu.unreal.omnius.neat.Settings;
-import lu.unreal.omnius.viewer.GenomeView;
 import org.junit.jupiter.api.Test;
 
 /** Plays without a window: the tests give the time. */
@@ -44,7 +43,7 @@ class ReplayPanelTest {
     @Test
     void panelPaintsWithoutAnyGeneration() throws Exception {
         onSwingThread(() -> {
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of()), SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of()), SETTINGS, new NetworkPanel(SETTINGS));
             tick(panel, 5);
             Records.paint(panel, 700, 500);
             Records.paint(panel, 1, 1);
@@ -58,7 +57,7 @@ class ReplayPanelTest {
             GenerationRecord record = record(12);
             GameResult original = TrainingGame.play(Seeds.training(42, 12, 0), RULES, new BrainPlayer(record.best(), InputSet.BASIC),
                     SETTINGS.maxSteps(), () -> false);
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0), record)), SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0), record)), SETTINGS, new NetworkPanel(SETTINGS));
             TrainingGame game = panel.game().orElseThrow();
             tickUntilFinished(panel);
             assertEquals(original, game.result());
@@ -84,7 +83,7 @@ class ReplayPanelTest {
                 ReplayPanel panel = new ReplayPanel(
                         new ReplayChoice(SETTINGS, List.of(new GenerationRecord(0, player, 1, 1, 1, 1))),
                         new RunSettings("run", 42, 10, 1, minutes, World.RULES_VERSION, safe, EVOLUTION,
-                                Instant.EPOCH), new GenomeView());
+                                Instant.EPOCH), new NetworkPanel(SETTINGS));
                 TrainingGame game = panel.game().orElseThrow();
                 tickUntilFinished(panel);
                 assertTrue(game.outOfTime());
@@ -97,11 +96,11 @@ class ReplayPanelTest {
     void newestFollowsAfterAShortBreak() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0)));
-            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new NetworkPanel(SETTINGS));
             TrainingGame first = panel.game().orElseThrow();
             tick(panel, 5);
-            choice.generationFinished(record(1));
-            choice.generationFinished(record(2));
+            choice.add(record(1));
+            choice.add(record(2));
             panel.choiceChanged();
             assertEquals(first, panel.game().orElseThrow());
             tickUntilFinished(panel);
@@ -109,7 +108,7 @@ class ReplayPanelTest {
             assertEquals(first, panel.game().orElseThrow());
             tick(panel, 10);
             assertNotEquals(first, panel.game().orElseThrow());
-            assertEquals(2, choice.current().orElseThrow().record().generation());
+            assertEquals(2, choice.current().orElseThrow().record().number());
         });
     }
 
@@ -117,7 +116,7 @@ class ReplayPanelTest {
     void captionTellsLiveAndTestGamesApart() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
-            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new NetworkPanel(SETTINGS));
             assertEquals("Generation 1", find(panel, JLabel.class, "title").getText());
             assertTrue(find(panel, JLabel.class, "subtitle").getText().startsWith("Live"));
             choice.older();
@@ -135,7 +134,7 @@ class ReplayPanelTest {
                     SETTINGS.maxSteps(), () -> false);
             int before = Integer.MAX_VALUE;
             for (int speed = 1; speed <= ReplayPanel.HIGHEST_SPEED; speed *= 2) {
-                ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record)), SETTINGS, new GenomeView(),
+                ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record)), SETTINGS, new NetworkPanel(SETTINGS),
                         () -> 0);
                 panel.setSpeed(speed);
                 TrainingGame game = panel.game().orElseThrow();
@@ -151,7 +150,7 @@ class ReplayPanelTest {
     void speedStaysForTheNextReplays() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
-            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView(), () -> 0);
+            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new NetworkPanel(SETTINGS), () -> 0);
             panel.setSpeed(8);
             TrainingGame first = panel.game().orElseThrow();
             tickUntilFinished(panel);
@@ -170,7 +169,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             long[] work = new long[1];
             // Every step takes 3 ms, so 3 of them fit into a tick.
-            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(12))), SETTINGS, new GenomeView(),
+            ReplayPanel panel = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(12))), SETTINGS, new NetworkPanel(SETTINGS),
                     () -> work[0] += 3_000_000);
             panel.setSpeed(16);
             tick(panel, 11);
@@ -185,7 +184,7 @@ class ReplayPanelTest {
     void steppingSwitchesAtOnce() throws Exception {
         onSwingThread(() -> {
             ReplayChoice choice = new ReplayChoice(SETTINGS, List.of(record(0), record(1)));
-            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new GenomeView());
+            ReplayPanel panel = new ReplayPanel(choice, SETTINGS, new NetworkPanel(SETTINGS));
             tick(panel, 5);
             choice.older();
             panel.choiceChanged();
@@ -199,7 +198,7 @@ class ReplayPanelTest {
         onSwingThread(() -> {
             var genome = Neat.create(Settings.builder(2, 1, BrainKind.withoutMemory()).build(), 1).newGenome();
             ReplayPanel panel = new ReplayPanel(
-                    new ReplayChoice(SETTINGS, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), SETTINGS, new GenomeView());
+                    new ReplayChoice(SETTINGS, List.of(new GenerationRecord(0, genome, 1, 1, 1, 1))), SETTINGS, new NetworkPanel(SETTINGS));
             assertTrue(panel.game().isEmpty());
             assertTrue(panel.message().contains("another version"));
             tick(panel, 5);
@@ -211,7 +210,7 @@ class ReplayPanelTest {
     void timerRunsOnlyWhileThePanelIsShown() throws Exception {
         ReplayPanel[] panel = new ReplayPanel[1];
         onSwingThread(() -> {
-            panel[0] = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0))), SETTINGS, new GenomeView());
+            panel[0] = new ReplayPanel(new ReplayChoice(SETTINGS, List.of(record(0))), SETTINGS, new NetworkPanel(SETTINGS));
             panel[0].addNotify();
         });
         long end = System.nanoTime() + 5_000_000_000L;

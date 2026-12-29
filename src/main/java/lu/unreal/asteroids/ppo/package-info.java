@@ -1,5 +1,5 @@
 /**
- * A prototype: players that learn with PPO instead of evolving. It has its own command, files and window, and changes
- * nothing about the other trainings.
+ * Lets a single network learn from its own games with PPO: the games, their rewards and the learning, but no files and
+ * no window. A {@link lu.unreal.asteroids.training.PpoRun} makes a saved training out of it.
  */
 package lu.unreal.asteroids.ppo;

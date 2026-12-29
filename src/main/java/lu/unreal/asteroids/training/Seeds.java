@@ -4,8 +4,14 @@ import lu.unreal.omnius.neat.SeededRandom;
 
 /** The seeds of all games that belong to training. Saved runs depend on them, so they must never change. */
 public final class Seeds {
-    /** The number of test games. */
+    /** The number of test games of each player that evolved. */
     public static final int TEST_GAMES = 10;
+
+    /**
+     * The number of test games of each player of a run with PPO: all of the others, and more, because it has few
+     * players.
+     */
+    public static final int PPO_TEST_GAMES = 100;
 
     /** The number of games that compare finished players. */
     public static final int EVALUATION_GAMES = 100;
@@ -51,7 +57,7 @@ public final class Seeds {
         return SeededRandom.derived(EVALUATION_SEED, game).nextLong();
     }
 
-    /** The seed of a test game, from 0 to {@link #TEST_GAMES} - 1. They are the same in all runs. */
+    /** The seed of a test game, from 0 to {@link TrainingSettings#testGames} - 1. They are the same in all runs. */
     public static long test(int game) {
         return SeededRandom.derived(TEST_SEED, game).nextLong();
     }

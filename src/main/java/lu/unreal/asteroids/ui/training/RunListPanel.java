@@ -18,10 +18,11 @@ import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
+import lu.unreal.asteroids.training.Method;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.RunFolder;
 import lu.unreal.asteroids.training.RunSummary;
 import lu.unreal.asteroids.training.SavedPlayers;
-import lu.unreal.asteroids.training.TrainingRun;
 
 /** Lists the saved runs and opens one. */
 @SuppressWarnings("serial") // never serialized
@@ -29,7 +30,7 @@ public final class RunListPanel extends Form {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final Session session;
-    private final Consumer<TrainingRun> opened;
+    private final Consumer<Run> opened;
     private final Consumer<SavedPlayers> showPlayers;
     private final Runs model = new Runs();
     private final JTable table = new JTable(model);
@@ -45,18 +46,19 @@ public final class RunListPanel extends Form {
      * @param showPlayers shows the players of the chosen run, which stays closed, on Swing's thread
      * @param back leaves the list
      */
-    public RunListPanel(Session session, Consumer<TrainingRun> opened, Consumer<SavedPlayers> showPlayers,
+    public RunListPanel(Session session, Consumer<Run> opened, Consumer<SavedPlayers> showPlayers,
                         Runnable back) {
         super("Continue training", back);
         this.session = session;
         this.opened = opened;
         this.showPlayers = showPlayers;
         players.setToolTipText("Start a new training from a player of this one, also if an older version of the game"
-                + " made it, since 1.13");
+                + " made it, since 1.13. Only for NEAT");
         fill(Look.scrollable(table), List.of(open, players, folder, backButton()));
-        table.getColumnModel().getColumn(0).setPreferredWidth(400);
-        table.getColumnModel().getColumn(1).setPreferredWidth(110);
-        table.getColumnModel().getColumn(2).setPreferredWidth(150);
+        table.getColumnModel().getColumn(0).setPreferredWidth(350);
+        table.getColumnModel().getColumn(1).setPreferredWidth(70);
+        table.getColumnModel().getColumn(2).setPreferredWidth(140);
+        table.getColumnModel().getColumn(3).setPreferredWidth(150);
         table.getTableHeader().setForeground(Look.MUTED);
         Look.Cell header = new Look.Cell(SwingConstants.LEFT);
         header.setBackground(Look.BACKGROUND);
@@ -79,7 +81,7 @@ public final class RunListPanel extends Form {
         });
         table.getSelectionModel().addListSelectionListener(_ -> {
             open.setEnabled(table.getSelectedRow() >= 0);
-            players.setEnabled(table.getSelectedRow() >= 0);
+            players.setEnabled(hasPlayers(table.getSelectedRow()));
         });
         load();
     }
@@ -102,6 +104,11 @@ public final class RunListPanel extends Form {
         });
     }
 
+    /** Whether a new training can start from a player of the run in this row. Only evolved ones can have children. */
+    private boolean hasPlayers(int row) {
+        return row >= 0 && model.runs.get(row).method() == Method.NEAT;
+    }
+
     private void chooseFolder() {
         if (session.chooseRuns(this)) {
             load();
@@ -115,7 +122,7 @@ public final class RunListPanel extends Form {
      */
     private record Listing(List<RunSummary> runs, List<String> unreadable) {
         static Listing read(Path root) throws IOException {
-            List<RunSummary> runs = RunFolder.list(root);
+            List<RunSummary> runs = Run.list(root);
             if (!Files.isDirectory(root)) {
                 return new Listing(runs, List.of());
             }
@@ -155,7 +162,7 @@ public final class RunListPanel extends Form {
         int threads = session.threads();
         setBusy(true);
         say("Opening \u201c" + run.name() + "\u201d\u2026", false);
-        RunOpener.open(this, () -> TrainingRun.open(run.folder(), threads), opened, e -> {
+        RunOpener.open(this, () -> Run.open(run.folder(), threads), opened, e -> {
             setBusy(false);
             say(Problems.opening(run.name(), e), true);
         });
@@ -181,7 +188,7 @@ public final class RunListPanel extends Form {
 
     private void setBusy(boolean busy) {
         open.setEnabled(!busy);
-        players.setEnabled(!busy);
+        players.setEnabled(!busy && hasPlayers(table.getSelectedRow()));
         folder.setEnabled(!busy);
         table.setEnabled(!busy);
         // The message is at the bottom, but whoever has just clicked looks at the list.
@@ -194,7 +201,7 @@ public final class RunListPanel extends Form {
     }
 
     private static final class Runs extends AbstractTableModel {
-        private static final List<String> NAMES = List.of("Name", "Generations", "Last saved");
+        private static final List<String> NAMES = List.of("Name", "Method", "Trained", "Last saved");
         private List<RunSummary> runs = List.of();
 
         @Override
@@ -217,7 +224,8 @@ public final class RunListPanel extends Form {
             RunSummary run = runs.get(row);
             return switch (column) {
                 case 0 -> run.name();
-                case 1 -> Look.number(run.generations());
+                case 1 -> run.method().name();
+                case 2 -> Look.number(run.finished()) + " " + run.method().units(run.finished());
                 default -> TIME.format(run.lastSaved().atZone(ZoneId.systemDefault()));
             };
         }

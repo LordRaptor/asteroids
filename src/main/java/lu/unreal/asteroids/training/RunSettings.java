@@ -3,11 +3,12 @@ package lu.unreal.asteroids.training;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import lu.unreal.asteroids.player.InputSet;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 
 /**
- * What a training run was started with. It never changes.
+ * What a run that evolves networks was started with. It never changes.
  *
  * @param name what the owner calls the run; its folder can be named differently
  * @param seed decides everything that is random in the run
@@ -26,7 +27,7 @@ import lu.unreal.asteroids.world.Rules;
  */
 public record RunSettings(String name, long seed, int population, int gamesPerPlayer, int gameMinutes,
                           GameMode mode, boolean risingStartLevels, int rulesVersion, Rules rules,
-                          Evolution evolution, Instant created, Optional<Origin> origin) {
+                          Evolution evolution, Instant created, Optional<Origin> origin) implements TrainingSettings {
     public static final int DEFAULT_POPULATION = 150;
     public static final int DEFAULT_GAMES_PER_PLAYER = 5;
     public static final int LONGEST_GAME_MINUTES = 60;
@@ -70,9 +71,7 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
         Objects.requireNonNull(rules, "rules");
         Objects.requireNonNull(evolution, "evolution");
         Objects.requireNonNull(created, "created");
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("The name must not be empty");
-        }
+        check(name, gameMinutes);
         if (population < 2 || population > 10_000) {
             throw new IllegalArgumentException("The population must be from 2 to 10000: " + population);
         }
@@ -90,11 +89,33 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
             throw new IllegalArgumentException("Must be 0, or from 2 to all " + population + " players: "
                     + evolution.selection().playersWithExtraGames());
         }
+        origin.ifPresent(player -> player.withInputs(evolution.inputs())); // Fails if that is impossible.
+    }
+
+    /** Checks what every run has. */
+    static void check(String name, int gameMinutes) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("The name must not be empty");
+        }
         if (gameMinutes < 1 || gameMinutes > LONGEST_GAME_MINUTES) {
             throw new IllegalArgumentException("The minutes of a game must be from 1 to " + LONGEST_GAME_MINUTES + ": "
                     + gameMinutes);
         }
-        origin.ifPresent(player -> player.withInputs(evolution.inputs())); // Fails if that is impossible.
+    }
+
+    @Override
+    public Method method() {
+        return Method.NEAT;
+    }
+
+    @Override
+    public InputSet inputs() {
+        return evolution.inputs();
+    }
+
+    @Override
+    public int testGames() {
+        return Seeds.TEST_GAMES;
     }
 
     /** How many training games the best player of each generation plays, with the extra ones of the selection. */
@@ -110,10 +131,5 @@ public record RunSettings(String name, long seed, int population, int gamesPerPl
     /** The seed of a training game that only the best players of a generation play. Both numbers start with 0. */
     long extraSeed(int generation, int game) {
         return Seeds.extra(seed, evolution.selection().seedGeneration(generation), game);
-    }
-
-    /** The number of steps after which a game ends at the latest. */
-    public int maxSteps() {
-        return TrainingGame.steps(gameMinutes);
     }
 }

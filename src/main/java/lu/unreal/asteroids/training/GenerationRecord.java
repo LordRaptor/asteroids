@@ -1,8 +1,7 @@
 package lu.unreal.asteroids.training;
 
-import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
+import lu.unreal.asteroids.player.BrainPlayer;
 import lu.unreal.omnius.genome.Genome;
 
 /**
@@ -23,7 +22,8 @@ import lu.unreal.omnius.genome.Genome;
  *        test score.
  */
 public record GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness,
-                               double testScore, int species, int startLevel, double startLevelScore) {
+                               double testScore, int species, int startLevel, double startLevelScore)
+        implements PlayerRecord {
     /** A generation whose games all started at level 1. */
     public GenerationRecord(int generation, Genome best, double bestFitness, double averageFitness, double testScore,
                             int species) {
@@ -45,17 +45,18 @@ public record GenerationRecord(int generation, Genome best, double bestFitness, 
         }
     }
 
-    /**
-     * The record with the best player so far: the highest test score, the earliest one on a tie. Test games start at
-     * level 1 in all runs, so it need not be the best player at later levels.
-     */
-    public static Optional<GenerationRecord> champion(List<GenerationRecord> history) {
-        GenerationRecord champion = null;
-        for (GenerationRecord record : history) {
-            if (champion == null || record.testScore > champion.testScore) {
-                champion = record;
-            }
-        }
-        return Optional.ofNullable(champion);
+    @Override
+    public int number() {
+        return generation;
+    }
+
+    @Override
+    public double trainingAverage() {
+        return averageFitness;
+    }
+
+    @Override
+    public BrainPlayer newPlayer(TrainingSettings settings) {
+        return new BrainPlayer(best, settings.inputs());
     }
 }

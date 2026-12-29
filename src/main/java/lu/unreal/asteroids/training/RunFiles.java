@@ -83,6 +83,21 @@ final class RunFiles {
         }
     }
 
+    /** Reads how a run trains. Runs that don't say so are older than the choice, or come from the prototype of PPO. */
+    static Method method(JsonObject json, Path file) throws RunVersionException {
+        JsonElement name = json.get("method");
+        for (Method method : Method.values()) {
+            if (new JsonPrimitive(method.name()).equals(name)) {
+                return method;
+            }
+        }
+        if (name != null) {
+            throw new RunVersionException("This version of the game doesn't know the method " + name + " in " + file
+                    + ". Use a version that does", false, null);
+        }
+        return PpoFolder.isFromPrototype(json) ? Method.PPO : Method.NEAT;
+    }
+
     static byte[] readSettingsFile(Path file, FileOperations files) throws IOException {
         byte[] content = readIfThere(file, files);
         if (content == null) {

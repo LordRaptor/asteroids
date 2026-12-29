@@ -21,38 +21,53 @@ import javax.swing.RowSorter;
 import javax.swing.SortOrder;
 import javax.swing.SwingConstants;
 import javax.swing.table.TableRowSorter;
-import lu.unreal.asteroids.training.GenerationRecord;
+import lu.unreal.asteroids.training.Method;
+import lu.unreal.asteroids.training.PlayerRecord;
+import lu.unreal.asteroids.training.TrainingSettings;
 
-/** Lists the best player of every generation. New generations don't move what the user looks at. */
+/**
+ * Lists the players that a run has kept: the best of every generation, or those of some rounds. New ones don't move
+ * what the user looks at.
+ */
 @SuppressWarnings("serial") // never serialized
 public final class HistoryPanel extends JPanel {
     /** Fonts are wider on Linux than on Windows, so leave some space. */
     private static final int[] WIDTHS = {50, 88, 100, 132, 58};
+    private static final int[] PPO_WIDTHS = {62, 88, 88, 90, 58};
 
-    private final HistoryTableModel model = new HistoryTableModel();
-    private final JTable table = new JTable(model);
+    private final HistoryTableModel model;
+    private final JTable table;
     private IntConsumer onSelect = _ -> { };
-    private Consumer<GenerationRecord> onWatch = _ -> { };
+    private Consumer<PlayerRecord> onWatch = _ -> { };
     /** The selected generation, or -1. */
     private int selected = -1;
     /** Where a single or double click began, or {@code null} if that was below the list. */
-    private GenerationRecord clicked;
+    private PlayerRecord clicked;
     /** Whether the selection changes without the user. */
     private boolean adjusting;
 
-    public HistoryPanel() {
+    /** @param settings those of the run, or {@code null} for players of any run that evolved */
+    HistoryPanel(TrainingSettings settings) {
         super(new BorderLayout());
+        model = new HistoryTableModel(settings);
+        table = new JTable(model);
+        if (settings != null && settings.method() == Method.PPO) {
+            table.setToolTipText("Test score: average points in the same " + settings.testGames() + " games for every"
+                    + " player, who always does what it finds best. Points/min: points per minute of play in training since"
+                    + " the player before, where it also tries things out");
+        }
         add(Look.scrollable(table));
         table.setRowSorter(new Sorter(model));
-        table.getRowSorter().toggleSortOrder(HistoryTableModel.GENERATION);
+        table.getRowSorter().toggleSortOrder(HistoryTableModel.NUMBER);
         table.setDefaultRenderer(Object.class, new RecordCell(SwingConstants.LEFT));
         table.setDefaultRenderer(Number.class, new RecordCell(SwingConstants.RIGHT));
         table.setDefaultRenderer(Double.class, new RecordCell(SwingConstants.RIGHT));
         table.getTableHeader().setDefaultRenderer(new HeaderCell());
-        for (int i = 0; i < WIDTHS.length; i++) {
-            table.getColumnModel().getColumn(i).setPreferredWidth(WIDTHS[i]);
+        int[] widths = settings != null && settings.method() == Method.PPO ? PPO_WIDTHS : WIDTHS;
+        for (int i = 0; i < widths.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
             if (i != HistoryTableModel.NETWORK) {
-                table.getColumnModel().getColumn(i).setMinWidth(WIDTHS[i]);
+                table.getColumnModel().getColumn(i).setMinWidth(widths[i]);
             }
         }
         table.getSelectionModel().addListSelectionListener(_ -> selectionChanged());
@@ -66,9 +81,9 @@ public final class HistoryPanel extends JPanel {
                     int row = table.rowAtPoint(e.getPoint());
                     clicked = row < 0 ? null : model.record(table.convertRowIndexToModel(row));
                 } else if (clicked != null) {
-                    // A new generation can have moved the rows since the first click, and Swing has already selected
+                    // A new player can have moved the rows since the first click, and Swing has already selected
                     // the one that is there now.
-                    int row = table.convertRowIndexToView(model.row(clicked.generation()));
+                    int row = table.convertRowIndexToView(model.row(clicked.number()));
                     table.setRowSelectionInterval(row, row);
                 }
                 int clicks = isWatch(table.columnAtPoint(e.getPoint())) ? 1 : 2;
@@ -120,8 +135,8 @@ public final class HistoryPanel extends JPanel {
         }
     }
 
-    /** Replaces all generations. They are in the order of their numbers. */
-    public void setHistory(List<GenerationRecord> history) {
+    /** Replaces all players. They are in the order of their numbers. */
+    public void setHistory(List<? extends PlayerRecord> history) {
         adjusting = true;
         model.setHistory(history);
         selected = -1;
@@ -129,8 +144,8 @@ public final class HistoryPanel extends JPanel {
         adjusting = false;
     }
 
-    /** Adds the next generation. The rows on the screen stay where they are, unless the list is at its top. */
-    public void add(GenerationRecord record) {
+    /** Adds the next player. The rows on the screen stay where they are, unless the list is at its top. */
+    public void add(PlayerRecord record) {
         JViewport viewport = (JViewport) table.getParent();
         Point position = viewport.getViewPosition();
         int topRow = position.y > 0 ? table.rowAtPoint(position) : -1;
@@ -169,7 +184,7 @@ public final class HistoryPanel extends JPanel {
     }
 
     /** Sets who hears about a generation that the user wants to watch. */
-    public void onWatch(Consumer<GenerationRecord> listener) {
+    public void onWatch(Consumer<PlayerRecord> listener) {
         onWatch = listener;
     }
 
@@ -188,7 +203,7 @@ public final class HistoryPanel extends JPanel {
     private void selectionChanged() {
         int row = table.getSelectedRow();
         if (!adjusting && row >= 0) {
-            int generation = model.record(table.convertRowIndexToModel(row)).generation();
+            int generation = model.record(table.convertRowIndexToModel(row)).number();
             if (generation != selected) {
                 selected = generation;
                 onSelect.accept(generation);
@@ -226,7 +241,7 @@ public final class HistoryPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean focused, int row, int viewColumn) {
             int column = table.convertColumnIndexToModel(viewColumn);
-            Object text = value instanceof Double score ? Look.number(score) : value;
+            Object text = value instanceof Double score ? score.isNaN() ? "\u2013" : Look.number(score) : value;
             boolean champion = model.isChampion(table.convertRowIndexToModel(row));
             if (champion && column == HistoryTableModel.TEST_SCORE) {
                 text = Look.STAR + " " + text;

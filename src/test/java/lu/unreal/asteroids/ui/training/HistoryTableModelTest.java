@@ -40,7 +40,7 @@ class HistoryTableModelTest {
             assertEquals(List.of(0, 2, 3, 1), generations(panel));
             sorter.toggleSortOrder(HistoryTableModel.NETWORK);
             assertEquals(List.of(0, 2, 3, 1), generations(panel));
-            sorter.toggleSortOrder(HistoryTableModel.GENERATION);
+            sorter.toggleSortOrder(HistoryTableModel.NUMBER);
             assertEquals(List.of(3, 2, 1, 0), generations(panel));
         });
     }
@@ -48,7 +48,7 @@ class HistoryTableModelTest {
     @Test
     void showsRisingStartLevels() throws Exception {
         onSwingThread(() -> {
-            HistoryPanel panel = new HistoryPanel();
+            HistoryPanel panel = new HistoryPanel(null);
             panel.showStartLevels();
             panel.setHistory(List.of(record(0, 5, 1)));
             panel.add(new GenerationRecord(1, record(1).best(), 9, 8, 100, 5, 3, 4321));
@@ -62,7 +62,7 @@ class HistoryTableModelTest {
 
     @Test
     void marksTheChampion() {
-        HistoryTableModel model = new HistoryTableModel();
+        HistoryTableModel model = new HistoryTableModel(null);
         model.setHistory(List.of(record(0, 5, 1), record(1, 9, 1)));
         assertTrue(model.isChampion(1));
         model.add(record(2, 9, 1));
@@ -75,7 +75,7 @@ class HistoryTableModelTest {
     @Test
     void selectionSurvivesNewGenerations() throws Exception {
         onSwingThread(() -> {
-            HistoryPanel panel = new HistoryPanel();
+            HistoryPanel panel = new HistoryPanel(null);
             panel.setHistory(Records.history(500));
             Records.paint(panel, 440, 300);
             List<Integer> heard = new ArrayList<>();
@@ -100,7 +100,7 @@ class HistoryTableModelTest {
     @Test
     void newestStaysVisibleAtTheTop() throws Exception {
         onSwingThread(() -> {
-            HistoryPanel panel = new HistoryPanel();
+            HistoryPanel panel = new HistoryPanel(null);
             panel.setHistory(Records.history(500));
             Records.paint(panel, 440, 300);
             panel.add(record(500));
@@ -124,7 +124,7 @@ class HistoryTableModelTest {
             HistoryPanel panel = panel(record(0), record(1), record(2));
             List<Integer> watched = new ArrayList<>();
             List<Integer> selected = new ArrayList<>();
-            panel.onWatch(record -> watched.add(record.generation()));
+            panel.onWatch(record -> watched.add(record.number()));
             panel.onSelect(selected::add);
             Records.paint(panel, 440, 300);
             click(panel.table(), 1, HistoryTableModel.TEST_SCORE, 1);
@@ -147,7 +147,7 @@ class HistoryTableModelTest {
             for (int column : new int[] {HistoryTableModel.TEST_SCORE, HistoryTableModel.WATCH}) {
                 HistoryPanel panel = panel(record(0), record(1), record(2));
                 List<Integer> watched = new ArrayList<>();
-                panel.onWatch(record -> watched.add(record.generation()));
+                panel.onWatch(record -> watched.add(record.number()));
                 Records.paint(panel, 440, 300);
                 click(panel.table(), 1, column, 1);
                 panel.add(record(3));
@@ -179,7 +179,7 @@ class HistoryTableModelTest {
     @Test
     void thousandsOfGenerationsAreQuick() throws Exception {
         onSwingThread(() -> {
-            HistoryPanel panel = new HistoryPanel();
+            HistoryPanel panel = new HistoryPanel(null);
             panel.setHistory(Records.history(10_000));
             Records.paint(panel, 440, 300);
             long start = System.nanoTime();
@@ -205,7 +205,7 @@ class HistoryTableModelTest {
     }
 
     private static HistoryPanel panel(GenerationRecord... records) {
-        HistoryPanel panel = new HistoryPanel();
+        HistoryPanel panel = new HistoryPanel(null);
         panel.setHistory(List.of(records));
         return panel;
     }
@@ -213,7 +213,7 @@ class HistoryTableModelTest {
     private static List<Integer> generations(HistoryPanel panel) {
         List<Integer> generations = new ArrayList<>();
         for (int row = 0; row < panel.table().getRowCount(); row++) {
-            generations.add((Integer) panel.table().getValueAt(row, HistoryTableModel.GENERATION));
+            generations.add((Integer) panel.table().getValueAt(row, HistoryTableModel.NUMBER));
         }
         return generations;
     }

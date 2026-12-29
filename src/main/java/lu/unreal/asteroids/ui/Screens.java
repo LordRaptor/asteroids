@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.SavedPlayers;
-import lu.unreal.asteroids.training.TrainingRun;
 import lu.unreal.asteroids.ui.training.NewTrainingPanel;
 import lu.unreal.asteroids.ui.training.PlayersPanel;
 import lu.unreal.asteroids.ui.training.RunListPanel;
@@ -73,7 +73,7 @@ public final class Screens extends JPanel {
         showScreen(new PlayPanel(this::showMenu, Rules.standard(), mode, session));
     }
 
-    private void showTraining(TrainingRun run, boolean start) {
+    private void showTraining(Run run, boolean start) {
         showScreen(new TrainingScreen(run, session, start, this::showMenu,
                 origin -> startFrom(origin, this::showMenu)));
     }

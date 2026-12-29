@@ -25,6 +25,7 @@ class EvaluationTest {
     // Not the rules of the other tests, to see that these are used. Without the shield, few games would last long.
     private static final Rules RULES = Worlds.rulesWith("asteroids.large.points = 777", "ship.startShieldSeconds = 60");
     private static final Genome GENOME = NeatDefaults.newTrainer(settings(3)).genomes().getFirst();
+    private static final PlayerRecord PLAYER = new GenerationRecord(0, GENOME, 1, 1, 1, 1);
 
     private static RunSettings settings(int gameMinutes) {
         return new RunSettings("run", 5, 2, 1, gameMinutes, World.RULES_VERSION, RULES, Evolution.DEFAULT,
@@ -34,7 +35,7 @@ class EvaluationTest {
     @Test
     void comparesBothPlayersInTheEvaluationGames() {
         List<Integer> progress = new ArrayList<>();
-        Evaluation evaluation = Evaluation.of(GENOME, settings(3), progress::add, () -> false);
+        Evaluation evaluation = Evaluation.of(PLAYER, settings(3), progress::add, () -> false);
         assertEquals(List.of(comparison(3)), evaluation.comparisons());
         assertTrue(evaluation.comparisons().getFirst().isCommon());
         assertEquals(Evaluation.GAMES, progress.size());
@@ -44,12 +45,12 @@ class EvaluationTest {
 
     @Test
     void otherLengthsAreShownBesideTheCommonOne() {
-        Evaluation shorter = Evaluation.of(GENOME, settings(1), _ -> { }, () -> false);
+        Evaluation shorter = Evaluation.of(PLAYER, settings(1), _ -> { }, () -> false);
         assertEquals(List.of(comparison(1), comparison(3)), shorter.comparisons());
         assertFalse(shorter.comparisons().getFirst().isCommon());
         assertNotEquals(shorter.comparisons().getFirst().spinAndFire(), shorter.comparisons().getLast().spinAndFire());
         List<Integer> progress = new ArrayList<>();
-        Evaluation longer = Evaluation.of(GENOME, settings(4), progress::add, () -> false);
+        Evaluation longer = Evaluation.of(PLAYER, settings(4), progress::add, () -> false);
         assertEquals(List.of(comparison(3), comparison(4)), longer.comparisons());
         assertEquals(Evaluation.GAMES, progress.size());
     }
@@ -89,7 +90,7 @@ class EvaluationTest {
     void canBeCancelled() {
         AtomicInteger games = new AtomicInteger();
         assertThrows(CancellationException.class,
-                () -> Evaluation.of(GENOME, settings(3), games::set, () -> games.get() == 3));
+                () -> Evaluation.of(PLAYER, settings(3), games::set, () -> games.get() == 3));
         assertEquals(3, games.get());
     }
 }

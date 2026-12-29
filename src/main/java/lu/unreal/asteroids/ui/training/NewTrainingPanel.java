@@ -32,12 +32,18 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.ppo.PpoLearning;
 import lu.unreal.asteroids.training.Evolution;
 import lu.unreal.asteroids.training.HitRateReward;
+import lu.unreal.asteroids.training.Method;
 import lu.unreal.asteroids.training.Origin;
+import lu.unreal.asteroids.training.PpoRun;
+import lu.unreal.asteroids.training.PpoRunSettings;
+import lu.unreal.asteroids.training.Run;
 import lu.unreal.asteroids.training.RunSettings;
 import lu.unreal.asteroids.training.Selection;
 import lu.unreal.asteroids.training.TrainingRun;
+import lu.unreal.asteroids.training.TrainingSettings;
 import lu.unreal.asteroids.world.GameMode;
 import lu.unreal.asteroids.world.Rules;
 import lu.unreal.asteroids.world.World;
@@ -46,7 +52,7 @@ import lu.unreal.asteroids.world.World;
 @SuppressWarnings("serial") // never serialized
 public final class NewTrainingPanel extends Form {
     private final Session session;
-    private final Consumer<TrainingRun> created;
+    private final Consumer<Run> created;
     private final JPanel fields = new JPanel(new GridBagLayout());
     /** The player that the first networks are copies of, or nothing for random networks. */
     private Optional<Origin> origin = Optional.empty();
@@ -56,6 +62,13 @@ public final class NewTrainingPanel extends Form {
     /** The name in the form, unless the user changes it. */
     private String proposedName = "Training " + LocalDate.now();
     private final Field name = new Field(fields, "name", "Name", proposedName);
+    private Method method = Method.NEAT;
+    private final JLabel methodTitle = Look.label("How to train", Font.PLAIN, 14, Look.MUTED);
+    private final Map<Method, JRadioButton> methodChoices = new EnumMap<>(Method.class);
+    // In the order in which they stand below each other.
+    {
+        addMethodChoices();
+    }
     private final Field seed = new Field(fields, "seed", "Seed",
             String.valueOf(ThreadLocalRandom.current().nextInt(1_000_000)));
     private final Field population = new Field(fields, "population", "Players per generation",
@@ -82,6 +95,19 @@ public final class NewTrainingPanel extends Form {
     private final Field gameMinutes;
     private final JCheckBox risingLevels =
             Look.checkBox("risingLevels", "Also start at later levels, once the earlier ones are mastered");
+    // Only for PPO
+    private final Field stepsPerDecision;
+    private final Field layers;
+    private final Field learningRate;
+    private final Field plannedRounds;
+    private final Field entropyBonus;
+    private final Field discount;
+    private final Field advantageDecay;
+    private final Field worlds;
+    private final Field stepsPerRound;
+    private final Field epochs;
+    private final Field minibatches;
+    private final Field roundsBetweenSaves;
     private final JButton start = Look.button("Start training", this::create);
     private final JButton folder = Look.button("Other folder\u2026", this::chooseFolder);
 
@@ -92,7 +118,7 @@ public final class NewTrainingPanel extends Form {
      * @param created takes over the new run, on Swing's thread
      * @param back leaves the form
      */
-    public NewTrainingPanel(Session session, Consumer<TrainingRun> created, Runnable back) {
+    public NewTrainingPanel(Session session, Consumer<Run> created, Runnable back) {
         this(session, Optional.empty(), created, back);
     }
 
@@ -101,11 +127,11 @@ public final class NewTrainingPanel extends Form {
      *
      * @param origin the player
      */
-    public NewTrainingPanel(Session session, Origin origin, Consumer<TrainingRun> created, Runnable back) {
+    public NewTrainingPanel(Session session, Origin origin, Consumer<Run> created, Runnable back) {
         this(session, Optional.of(origin), created, back);
     }
 
-    private NewTrainingPanel(Session session, Optional<Origin> from, Consumer<TrainingRun> created, Runnable back) {
+    private NewTrainingPanel(Session session, Optional<Origin> from, Consumer<Run> created, Runnable back) {
         super("New training", back);
         this.session = session;
         this.created = created;
@@ -135,6 +161,32 @@ public final class NewTrainingPanel extends Form {
         gameMinutes = new Field(advanced, "gameMinutes",
                 "Longest game in minutes (1 to " + RunSettings.LONGEST_GAME_MINUTES + ")",
                 String.valueOf(RunSettings.defaultGameMinutes(mode)));
+        PpoLearning usual = PpoLearning.DEFAULT;
+        stepsPerDecision = new Field(advanced, "stepsPerDecision",
+                "Steps of the game per decision (60 are a second)",
+                String.valueOf(PpoRunSettings.DEFAULT_STEPS_PER_DECISION));
+        layers = new Field(advanced, "layers", "Nodes in each hidden layer, such as 64,64",
+                PpoLearning.text(usual.layers()));
+        learningRate = new Field(advanced, "learningRate", "Learning rate: how far the network changes",
+                PpoLearning.text(usual.learningRate()));
+        entropyBonus = new Field(advanced, "entropyBonus", "Reward for trying things out (0: none)",
+                PpoLearning.text(usual.entropyBonus()));
+        plannedRounds = new Field(advanced, "plannedRounds",
+                "Rounds until both have fallen to a tenth (0: they stay)", String.valueOf(usual.plannedRounds()));
+        discount = new Field(advanced, "discount", "Discount: what a reward still counts one decision earlier (0 to 1)",
+                String.valueOf(usual.discount()));
+        advantageDecay = new Field(advanced, "advantageDecay",
+                "How far ahead real rewards are used, not estimates (0 to 1)", String.valueOf(usual.advantageDecay()));
+        worlds = new Field(advanced, "worlds", "Games side by side", String.valueOf(usual.worlds()));
+        stepsPerRound = new Field(advanced, "stepsPerRound", "Decisions of each game in a round",
+                String.valueOf(usual.stepsPerRound()));
+        epochs = new Field(advanced, "epochs", "How often the network learns from each round",
+                String.valueOf(usual.epochs()));
+        minibatches = new Field(advanced, "minibatches", "In how many parts it does so (minibatches)",
+                String.valueOf(usual.minibatches()));
+        roundsBetweenSaves = new Field(advanced, "roundsBetweenSaves",
+                "Rounds between saves (all games are cut off then)",
+                String.valueOf(PpoRunSettings.defaultRoundsBetweenSaves(mode)));
         advanced.add(sameGames, below());
         advanced.add(risingLevels, below());
         risingLevels.addActionListener(_ -> {
@@ -142,6 +194,7 @@ public final class NewTrainingPanel extends Form {
                 checkGames(); // It may be right now.
             }
         });
+        showFields();
         showAdvanced(false);
         JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         toggle.setOpaque(false);
@@ -185,8 +238,7 @@ public final class NewTrainingPanel extends Form {
         originRow.add(removeOrigin, BorderLayout.EAST);
         originRow.add(originError, BorderLayout.SOUTH);
         originRow.setVisible(true);
-        // The first networks have the connections of the player.
-        startConnections.setVisible(false);
+        showFields();
         inputChoices.get(player.inputs()).setSelected(true);
         choose(player.inputs());
     }
@@ -194,7 +246,7 @@ public final class NewTrainingPanel extends Form {
     private void removeOrigin() {
         origin = Optional.empty();
         originRow.setVisible(false);
-        startConnections.setVisible(true);
+        showFields();
         inputChoices.get(ownInputs).setSelected(true);
         choose(ownInputs);
         requestFocusInWindow();
@@ -211,6 +263,56 @@ public final class NewTrainingPanel extends Form {
             originError.setToolTipText(e.getMessage());
             return false;
         }
+    }
+
+    private void addMethodChoices() {
+        fields.add(methodTitle, below());
+        ButtonGroup group = new ButtonGroup();
+        for (Method choice : Method.values()) {
+            JRadioButton button = Look.radioButton("method " + choice.label(),
+                    choice.name() + ", " + choice.description());
+            button.setSelected(choice == method);
+            button.addActionListener(_ -> {
+                method = choice;
+                showFields();
+            });
+            group.add(button);
+            methodChoices.put(choice, button);
+            GridBagConstraints at = below();
+            at.insets = new Insets(0, 0, choice.ordinal() == Method.values().length - 1 ? 10 : 3, 0);
+            fields.add(button, at);
+        }
+    }
+
+    private List<Field> neatFields() {
+        return List.of(population, games, startConnections, addNode, addConnection, weightNudge, hitRatePower,
+                survivors, extraGamesFor);
+    }
+
+    private List<Field> ppoFields() {
+        return List.of(stepsPerDecision, layers, learningRate, entropyBonus, plannedRounds, discount, advantageDecay,
+                worlds, stepsPerRound, epochs, minibatches, roundsBetweenSaves);
+    }
+
+    private List<Field> allFields() {
+        return Stream.of(List.of(name, seed), neatFields(), ppoFields(), List.of(gameMinutes)).flatMap(List::stream)
+                .toList();
+    }
+
+    /** Shows only what the chosen method needs. */
+    private void showFields() {
+        boolean neat = method == Method.NEAT;
+        neatFields().forEach(field -> field.setVisible(neat));
+        ppoFields().forEach(field -> field.setVisible(!neat));
+        sameGames.setVisible(neat);
+        risingLevels.setVisible(neat);
+        // Only evolved players can have children, and the first networks have the connections of the player.
+        startConnections.setVisible(neat && origin.isEmpty());
+        methodTitle.setVisible(origin.isEmpty());
+        methodChoices.values().forEach(choice -> choice.setVisible(origin.isEmpty()));
+        sayWhatToKnow();
+        revalidate();
+        repaint();
     }
 
     private void addModeChoices() {
@@ -235,6 +337,9 @@ public final class NewTrainingPanel extends Form {
         // Whoever typed another length still wants it.
         if (gameMinutes.text().equals(String.valueOf(RunSettings.defaultGameMinutes(mode)))) {
             gameMinutes.input.setText(String.valueOf(RunSettings.defaultGameMinutes(chosen)));
+        }
+        if (roundsBetweenSaves.text().equals(String.valueOf(PpoRunSettings.defaultRoundsBetweenSaves(mode)))) {
+            roundsBetweenSaves.input.setText(String.valueOf(PpoRunSettings.defaultRoundsBetweenSaves(chosen)));
         }
         mode = chosen;
         if (mode != GameMode.LEVELS) {
@@ -313,8 +418,7 @@ public final class NewTrainingPanel extends Form {
 
     private void useFolder() {
         Path root = session.runs();
-        say("The same seed and numbers always give the same training. More players and games make each generation"
-                + " better, but slower.\nFolder: " + root, false);
+        sayWhatToKnow();
         Background.run("reading the names of the runs", () -> RunNames.read(root), taken -> {
             if (root.equals(session.runs())) {
                 proposeUniqueName(taken);
@@ -322,6 +426,13 @@ public final class NewTrainingPanel extends Form {
         }, _ -> {
             // Creating the run reads them again, and then says what is wrong.
         });
+    }
+
+    private void sayWhatToKnow() {
+        say("The same seed and numbers always give the same training. " + switch (method) {
+            case NEAT -> "More players and games make each generation better, but slower.";
+            case PPO -> "The usual numbers were chosen by short trials, so other ones may well be better.";
+        } + "\nFolder: " + session.runs(), false);
     }
 
     private void chooseFolder() {
@@ -461,6 +572,62 @@ public final class NewTrainingPanel extends Form {
 
     /** Checks every field on its own, so that all mistakes show at once. The limits are those of the settings. */
     boolean check() {
+        return switch (method) {
+            case NEAT -> checkNeat();
+            case PPO -> checkPpo();
+        };
+    }
+
+    private boolean checkPpo() {
+        PpoLearning usual = PpoLearning.DEFAULT;
+        PpoRunSettings run = PpoRunSettings.usual("run", 0, mode);
+        boolean advancedIsRight = layers.check(() -> usual.withLayers(PpoLearning.layers(layers.text())))
+                & learningRate.check(() -> usual.withRates(learningRate.decimal(), 0, usual.entropyBonus()))
+                & entropyBonus.check(() -> usual.withRates(usual.learningRate(), 0, entropyBonus.decimal()))
+                & plannedRounds.check(() -> plannedRounds.checkCount(
+                        count -> usual.withRates(usual.learningRate(), count, usual.entropyBonus())))
+                & discount.check(() -> usual.withRewards(discount.decimal(), usual.advantageDecay()))
+                & advantageDecay.check(() -> usual.withRewards(usual.discount(), advantageDecay.decimal()))
+                & worlds.check(() -> worlds.checkCount(count -> usual.withRound(count, 4096, 1, 1)))
+                & stepsPerRound.check(() -> stepsPerRound.checkCount(count -> usual.withRound(1024, count, 1, 1)))
+                & epochs.check(() -> epochs.checkCount(
+                        count -> usual.withRound(usual.worlds(), usual.stepsPerRound(), count, 1)))
+                & minibatches.check(() -> minibatches.checkCount(count -> usual.withRound(1024, 4096, 1, count)))
+                & stepsPerDecision.check(() -> stepsPerDecision.checkCount(
+                        count -> run.withTimes(run.gameMinutes(), count, run.roundsBetweenSaves())))
+                & roundsBetweenSaves.check(() -> roundsBetweenSaves.checkCount(
+                        count -> run.withTimes(run.gameMinutes(), run.stepsPerDecision(), count)))
+                & gameMinutes.check(() -> gameMinutes.checkCount(
+                        count -> run.withTimes(count, run.stepsPerDecision(), run.roundsBetweenSaves())));
+        // Some numbers are only wrong together.
+        advancedIsRight = advancedIsRight && minibatches.check(this::learning);
+        if (!advancedIsRight) {
+            showAdvanced(true); // Otherwise nobody would see what is wrong.
+        }
+        boolean right = advancedIsRight & name.check(() -> PpoRunSettings.usual(name.text(), 0, mode))
+                & seed.check(seed::seed);
+        showFirstMistake(Stream.concat(Stream.of(name, seed), Stream.concat(Stream.of(gameMinutes),
+                ppoFields().stream())));
+        return right;
+    }
+
+    private static void showFirstMistake(Stream<Field> checked) {
+        checked.filter(Field::isWrong).findFirst().ifPresent(Field::show);
+    }
+
+    private PpoLearning learning() {
+        return new PpoLearning(worlds.count(), stepsPerRound.count(), PpoLearning.layers(layers.text()),
+                learningRate.decimal(), plannedRounds.count(), discount.decimal(), advantageDecay.decimal(),
+                entropyBonus.decimal(), epochs.count(), minibatches.count());
+    }
+
+    private PpoRunSettings ppoSettings() {
+        return new PpoRunSettings(name.text(), seed.seed(), inputs, mode, gameMinutes.count(),
+                stepsPerDecision.count(), roundsBetweenSaves.count(), learning(), World.RULES_VERSION,
+                Rules.standard(), Instant.now());
+    }
+
+    private boolean checkNeat() {
         int players = RunSettings.DEFAULT_POPULATION;
         int plays = RunSettings.DEFAULT_GAMES_PER_PLAYER;
         int length = RunSettings.defaultGameMinutes(mode);
@@ -491,10 +658,8 @@ public final class NewTrainingPanel extends Form {
                 & seed.check(seed::seed)
                 & populationIsRight
                 & checkGames();
-        Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
-                        hitRatePower, survivors, extraGamesFor, gameMinutes)
-                .filter(Field::isWrong).findFirst()
-                .ifPresent(Field::show);
+        showFirstMistake(Stream.of(name, seed, population, games, startConnections, addNode, addConnection, weightNudge,
+                hitRatePower, survivors, extraGamesFor, gameMinutes));
         if (!checkOrigin()) {
             scrollTo(originRow, () -> new Rectangle(originRow.getSize()));
             return false;
@@ -525,16 +690,23 @@ public final class NewTrainingPanel extends Form {
                 RunSettings.defaultGameMinutes(mode), mode, risingLevels.isSelected(), Evolution.DEFAULT)));
     }
 
-    private void create() {
-        if (!start.isEnabled() || !check()) {
-            return;
-        }
-        RunSettings settings = settings(name.text(), seed.seed(), population.count(), games.count(),
+    private RunSettings neatSettings() {
+        return settings(name.text(), seed.seed(), population.count(), games.count(),
                 gameMinutes.count(), mode, risingLevels.isSelected(),
                 new Evolution(inputs, startConnections.count(), addNode.decimal(),
                         addConnection.decimal(), weightNudge.decimal(),
                         HitRateReward.ofPower(hitRatePower.decimal()),
                         new Selection(extraGamesFor.count(), sameGames.isSelected(), survivors.count())), origin);
+    }
+
+    private void create() {
+        if (!start.isEnabled() || !check()) {
+            return;
+        }
+        TrainingSettings settings = switch (method) {
+            case NEAT -> neatSettings();
+            case PPO -> ppoSettings();
+        };
         boolean proposed = settings.name().equals(proposedName);
         setBusy(true);
         say("Creating the training\u2026", false);
@@ -554,26 +726,27 @@ public final class NewTrainingPanel extends Form {
     }
 
     /** @param proposed whether the user has left the name to the form, which then makes it unique */
-    private static TrainingRun create(Path root, RunSettings settings, boolean proposed, int threads)
+    private static Run create(Path root, TrainingSettings settings, boolean proposed, int threads)
             throws IOException, NameTakenException {
         List<String> taken = RunNames.read(root);
         if (!proposed && RunNames.isTaken(settings.name(), taken)) {
             throw new NameTakenException();
         }
-        RunSettings named = settings(RunNames.unique(settings.name(), taken), settings.seed(), settings.population(),
-                settings.gamesPerPlayer(), settings.gameMinutes(), settings.mode(), settings.risingStartLevels(),
-                settings.evolution(), settings.origin());
-        return TrainingRun.create(root, named, threads);
+        String unique = RunNames.unique(settings.name(), taken);
+        return switch (settings) {
+            case RunSettings neat -> TrainingRun.create(root, settings(unique, neat.seed(), neat.population(),
+                    neat.gamesPerPlayer(), neat.gameMinutes(), neat.mode(), neat.risingStartLevels(),
+                    neat.evolution(), neat.origin()), threads);
+            case PpoRunSettings ppo -> PpoRun.create(root, ppo.withName(unique), threads);
+        };
     }
 
     private void setBusy(boolean busy) {
         start.setEnabled(!busy);
         folder.setEnabled(!busy);
         removeOrigin.setEnabled(!busy);
-        for (Field field : List.of(name, seed, population, games, startConnections, addNode, addConnection,
-                weightNudge, hitRatePower, survivors, extraGamesFor, gameMinutes)) {
-            field.input.setEnabled(!busy);
-        }
+        allFields().forEach(field -> field.input.setEnabled(!busy));
+        methodChoices.values().forEach(choice -> choice.setEnabled(!busy));
         sameGames.setEnabled(!busy);
         risingLevels.setEnabled(!busy && mode == GameMode.LEVELS);
         modeChoices.values().forEach(choice -> choice.setEnabled(!busy));

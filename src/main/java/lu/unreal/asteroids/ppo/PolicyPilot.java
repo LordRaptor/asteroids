@@ -6,18 +6,19 @@ import lu.unreal.asteroids.player.Senses;
 import lu.unreal.asteroids.world.Controls;
 import lu.unreal.asteroids.world.World;
 import lu.unreal.omnius.neat.SeededRandom;
+import lu.unreal.omnius.network.NetworkPass;
 import lu.unreal.omnius.ppo.Policy;
 import lu.unreal.omnius.ppo.PolicyPlayer;
 
 /** Lets a policy control the ship, and keeps each decision for some steps, as in training. Not thread-safe. */
-final class PolicyPilot implements Player {
+public final class PolicyPilot implements Player {
     private static final long STREAM = 0x5A3B_1EL;
 
     private final PolicyPlayer player;
     private final int stepsPerDecision;
     private final boolean sampling;
-    private final Senses senses = new Senses(InputSet.BASIC);
-    private final double[] inputs = new double[InputSet.BASIC.count()];
+    private final Senses senses;
+    private final double[] inputs;
     /** Draws the decisions of this game, or {@code null} before its first one. */
     private SeededRandom random;
     private Controls controls = Controls.IDLE;
@@ -27,9 +28,17 @@ final class PolicyPilot implements Player {
     /**
      * Creates a player.
      *
+     * @param set what the policy senses
      * @param sampling whether decisions are drawn as in training; otherwise the most likely one is taken
+     * @throws IllegalArgumentException if the policy has another number of inputs or decides about something else
      */
-    PolicyPilot(Policy policy, int stepsPerDecision, boolean sampling) {
+    public PolicyPilot(Policy policy, InputSet set, int stepsPerDecision, boolean sampling) {
+        if (policy.inputs() != set.count() || !policy.actions().equals(Decisions.SPACE)) {
+            throw new IllegalArgumentException("the policy must have " + set.count() + " inputs and " + Decisions.SPACE
+                    + ": " + policy.inputs() + " and " + policy.actions());
+        }
+        senses = new Senses(set);
+        inputs = new double[set.count()];
         player = policy.newPlayer();
         this.stepsPerDecision = stepsPerDecision;
         this.sampling = sampling;
@@ -53,5 +62,19 @@ final class PolicyPilot implements Player {
     public void reset() {
         random = null;
         stepsLeft = 0;
+    }
+
+    /** The values of the network in the last decision, for showing them. The inputs are layer 0. */
+    public NetworkPass network() {
+        return player.pass();
+    }
+
+    /**
+     * How likely each option was in the last decision, for showing it.
+     *
+     * @param option its position in {@link Decisions#LABELS}
+     */
+    public double probability(int option) {
+        return option < 3 ? player.probability(0, option) : player.probability(option - 2, 1);
     }
 }

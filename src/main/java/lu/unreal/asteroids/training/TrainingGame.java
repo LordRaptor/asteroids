@@ -30,14 +30,14 @@ public final class TrainingGame {
      * Starts a game of a run and resets the player.
      *
      * @param settings decide the rules and the mode
-     * @param maxSteps when the game ends at the latest, usually {@link RunSettings#maxSteps}
+     * @param maxSteps when the game ends at the latest, usually {@link TrainingSettings#maxSteps}
      */
-    public TrainingGame(long seed, RunSettings settings, Player player, int maxSteps) {
+    public TrainingGame(long seed, TrainingSettings settings, Player player, int maxSteps) {
         this(seed, settings, player, maxSteps, 1);
     }
 
     /** Starts a game of a run at a later level. */
-    TrainingGame(long seed, RunSettings settings, Player player, int maxSteps, int startLevel) {
+    TrainingGame(long seed, TrainingSettings settings, Player player, int maxSteps, int startLevel) {
         this(settings.mode() == GameMode.SURVIVAL ? World.survival(seed, settings.rules())
                 : new World(seed, 0, settings.rules(), startLevel), player, maxSteps,
                 settings.mode() == GameMode.SURVIVAL ? Integer.MAX_VALUE : MAX_STEPS_WITHOUT_HIT);
@@ -46,7 +46,7 @@ public final class TrainingGame {
     /**
      * Starts a game with levels and resets the player.
      *
-     * @param maxSteps when the game ends at the latest, see {@link RunSettings#maxSteps}
+     * @param maxSteps when the game ends at the latest, see {@link TrainingSettings#maxSteps}
      */
     public TrainingGame(long seed, Rules rules, Player player, int maxSteps) {
         this(seed, rules, player, maxSteps, MAX_STEPS_WITHOUT_HIT, 1);

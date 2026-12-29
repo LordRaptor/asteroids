@@ -68,15 +68,6 @@ tasks.register('updateGoldenGames', JavaExec) {
     args 'src/test/resources/golden'
 }
 
-// A prototype that trains players with PPO. For example: gradlew ppo --args="--train first --minutes 10"
-tasks.register('ppo', JavaExec) {
-    description = 'Trains players with PPO, or shows how they play.'
-    group = 'application'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'lu.unreal.asteroids.ppo.PpoCommand'
-    maxHeapSize = '512m'
-}
-
 jmh {
     jmhVersion = '1.37'
     // For example: gradlew jmh -PjmhInclude=GameBenchmark

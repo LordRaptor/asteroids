@@ -105,7 +105,7 @@ class TrainingScreenTest {
         assertNull(training.chosen, "the training must be closed first");
         training.canClose.countDown();
         await(() -> training.chosen != null);
-        assertEquals(new Origin("fake", 40, InputSet.BASIC, training.history.get(40).best()), training.chosen);
+        assertEquals(new Origin("fake", 40, InputSet.BASIC, ((GenerationRecord) training.history.get(40)).best()), training.chosen);
         assertEquals(0, menus.get());
     }
 
@@ -262,7 +262,7 @@ class TrainingScreenTest {
             assertEquals(20, part(ProgressChart.class).champion());
             HistoryPanel history = part(HistoryPanel.class);
             assertEquals(21, history.table().getRowCount());
-            assertEquals(20, history.table().getValueAt(0, HistoryTableModel.GENERATION));
+            assertEquals(20, history.table().getValueAt(0, HistoryTableModel.NUMBER));
         });
     }
 
