@@ -47,7 +47,7 @@ While a training runs, the window shows its newest player at work, the network a
 
 ### Learn from its own games
 
-With PPO, a single network plays 128 games side by side. After every 16,384 decisions, a *round*, it learns from them: what brought more points than it expected becomes more likely. It is rewarded with the points of the game and nothing else. At first it knows nothing and presses keys at random.
+With PPO, a single network plays 128 games side by side. After every 16,384 decisions, a *round*, it learns from them: what brought more points than it expected becomes more likely. It is rewarded with the points of the game and, unless you choose penalties, with nothing else. At first it knows nothing and presses keys at random.
 
 The run keeps the network after some rounds as a player to watch: after each of the first rounds, where most happens, and later after about every tenth more rounds. *All in turn* shows them one after the other, from the untrained one to the latest. In the chart they have the same distance, so the numbers below it don't grow evenly.
 
@@ -60,6 +60,8 @@ The run keeps the network after some rounds as a player to watch: after each of 
 *Options*, *Try things out, as in training* lets the replay also do what the network finds less good, which is most fun with the first players.
 
 A run is saved after every 50 rounds, or 200 with survival games. Running games can't be saved, so all are cut off then and start anew. A pause loses nothing, but closing the window loses the rounds since the last save. The status line says how many that would be. They are played again when you continue, with the same results.
+
+Two penalties under *Advanced* can make it play more like a person: one for losing the ship, and one for each direct change between turning left and right. Both are off unless you set them. They are in points, but only the network notices them while it learns: no score, chart or test ever contains them. The one for the ship should be small: a beginner earns so little that already 1,000 points teach it to flee first, and to shoot much later. [ppo.md](docs/benchmarks/ppo.md#penalties) explains the sizes.
 
 Rising start levels, the reward for aiming, extra games and starting from a player only exist with NEAT. [ppo.md](docs/benchmarks/ppo.md) has the reasons for the settings, and how well it learns.
 
@@ -88,6 +90,7 @@ asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--thr
                        [--worlds N] [--steps-per-round N] [--steps-per-decision N] [--rounds-between-saves N]
                        [--layers N,N,...] [--learning-rate X] [--planned-rounds N] [--discount X]
                        [--advantage-decay X] [--entropy X] [--epochs N] [--minibatches N]
+                       [--ship-loss-penalty N] [--turn-change-penalty N]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
@@ -117,6 +120,8 @@ With `--method ppo`, these settings of a new run say how the network learns. The
 | `--discount` | 0.995 | How much a reward still counts one decision earlier |
 | `--advantage-decay` | 0.95 | How far ahead real rewards are used instead of estimates |
 | `--epochs`, `--minibatches` | 4, 16 | How often the network learns from each round, and in how many parts |
+| `--ship-loss-penalty` | 0 | What losing the ship costs, up to 10,000 points. Only for learning, not in any score. Games that are cut off cost nothing. |
+| `--turn-change-penalty` | 0 | What each direct change between turning left and right costs, up to 1,000 points. Only for learning, not in any score. |
 
 `--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
@@ -156,7 +161,7 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--train` with an existing name | *Continue training* |
 | `--method` | *New training*, *How to train* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
-| `--worlds`, `--steps-per-round`, `--steps-per-decision`, `--rounds-between-saves`, `--layers`, `--learning-rate`, `--planned-rounds`, `--discount`, `--advantage-decay`, `--entropy`, `--epochs`, `--minibatches` | *New training*, *Advanced*, once PPO is chosen |
+| `--worlds`, `--steps-per-round`, `--steps-per-decision`, `--rounds-between-saves`, `--layers`, `--learning-rate`, `--planned-rounds`, `--discount`, `--advantage-decay`, `--entropy`, `--epochs`, `--minibatches`, `--ship-loss-penalty`, `--turn-change-penalty` | *New training*, *Advanced*, once PPO is chosen |
 | `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power`, `--extra-games-for`, `--same-games`, `--survivors` | *New training*, *Advanced* |
 | `--mode` | *New training*, *Game* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |
