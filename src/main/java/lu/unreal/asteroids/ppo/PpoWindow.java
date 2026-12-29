@@ -14,7 +14,7 @@ final class PpoWindow {
     /**
      * Opens the window.
      *
-     * @param round the snapshot to begin with, or -1 for the latest
+     * @param round begins with the last snapshot up to this round
      */
     static void open(PpoFolder folder, int round, boolean minimized) throws IOException {
         SnapshotPanel panel = new SnapshotPanel(folder, round);

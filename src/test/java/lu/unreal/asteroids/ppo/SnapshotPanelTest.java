@@ -56,6 +56,7 @@ class SnapshotPanelTest {
                 assertEquals(7, panel.round());
                 panel.choose(100);
                 assertEquals(7, panel.round());
+                assertEquals(2, new SnapshotPanel(folder, 6).round());
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }

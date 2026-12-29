@@ -33,6 +33,7 @@ public final class PpoCommand {
             what came after the last save.
             The learning rate and the entropy bonus fall evenly to a tenth during --planned-rounds and stay there. If
             they are 0, both never change.
+            --watch opens a window with the latest snapshot, or with the last one up to --round.
             Trainings are in the folder ppo-runs, unless --runs-dir says something else.""";
     private static final Set<String> FOR_NEW = Set.of("--seed", "--worlds", "--steps-per-round",
             "--steps-per-decision", "--game-seconds", "--rounds-between-saves", "--layers", "--learning-rate",
@@ -111,7 +112,7 @@ public final class PpoCommand {
             throw new IOException("There is no such training: " + options.get("--watch"));
         }
         // Loaded only here, so that training works without a display.
-        PpoWindow.open(folder, options.containsKey("--round") ? integer("--round", 0) : -1,
+        PpoWindow.open(folder, integer("--round", Integer.MAX_VALUE),
                 options.getOrDefault("--minimized", "off").equals("on"));
     }
 

@@ -70,7 +70,7 @@ final class SnapshotPanel extends JPanel {
     /** Whether the program moves the slider, and not the person. */
     private boolean adjusting;
 
-    /** @param round the snapshot to begin with, or -1 for the latest */
+    /** @param round begins with the last snapshot up to this round */
     SnapshotPanel(PpoFolder folder, int round) throws IOException {
         super(new BorderLayout());
         this.folder = folder;
@@ -96,11 +96,10 @@ final class SnapshotPanel extends JPanel {
         key("DOWN", () -> setSpeed(speed / 2));
         key("N", () -> startGame(game + 1));
         setSpeed(1);
-        int start = round < 0 ? snapshots.size() - 1 : snapshots.indexOf(round);
-        if (start < 0) {
-            throw new IOException("There is no snapshot after round " + round + ", only after " + snapshots);
+        position = snapshots.size() - 1;
+        while (position > 0 && snapshots.get(position) > round) {
+            position--;
         }
-        position = start;
         load();
         showSnapshots();
         startGame(0);
