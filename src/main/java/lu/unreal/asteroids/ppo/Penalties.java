@@ -13,6 +13,7 @@ public record Penalties(int shipLost, int turnChange, int afterRound) {
     /**
      * Omnius divides rewards by the deviation of the discounted points, and cuts them off at 10 deviations. That was
      * 11,700 points at the end of a long training, so a larger penalty would not count more.
+     * For players that earn less, the limit is lower: about 3,000 in a trial with penalties from the start.
      */
     public static final int LARGEST_FOR_SHIP = 10_000;
     public static final int LARGEST_FOR_TURN = 1_000;

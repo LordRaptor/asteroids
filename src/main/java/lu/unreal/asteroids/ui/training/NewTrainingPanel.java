@@ -172,7 +172,7 @@ public final class NewTrainingPanel extends Form {
                 "Penalty for each direct change between left and right, only for learning (0 to "
                         + Penalties.LARGEST_FOR_TURN + ")", String.valueOf(Penalties.NONE.turnChange()));
         penaltiesFromRound = new Field(advanced, "penaltiesFromRound",
-                "Penalties begin after this round (0: at once, but large ones teach a beginner only to flee)",
+                "Penalties begin after this round (0: at once, but large ones teach a beginner to flee)",
                 String.valueOf(Penalties.USUAL_AFTER_ROUND));
         PpoLearning usual = PpoLearning.DEFAULT;
         stepsPerDecision = new Field(advanced, "stepsPerDecision",
