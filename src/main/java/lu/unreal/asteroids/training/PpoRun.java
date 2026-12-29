@@ -36,8 +36,8 @@ public final class PpoRun implements Run {
     private final CopyOnWriteArrayList<RoundRecord> records;
     /** The players whose test games are not finished, by their round. */
     private final TreeMap<Integer, Policy> untested;
-    private final AtomicInteger finishedTestGames = new AtomicInteger();
-    private volatile OptionalInt tested = OptionalInt.empty();
+    /** The running test games, or {@code null}. */
+    private volatile TestGames testGames;
     /** How many decisions of the running round are made in every game. */
     private volatile int decisions;
     private volatile int finishedRounds;
@@ -45,6 +45,13 @@ public final class PpoRun implements Run {
     private volatile IOException lastSaveFailure;
     /** Why the training can't go on, or {@code null}. After an error, the state in memory can't be trusted. */
     private RuntimeException failure;
+
+    /**
+     * One attempt to play the test games of a player. After a pause, some games of it can still go on while the next
+     * attempt runs, so each has its own counter.
+     */
+    private record TestGames(int round, AtomicInteger finished) {
+    }
 
     private PpoRun(PpoFolder folder, int threads, int maxSteps) {
         this.folder = folder;
@@ -224,15 +231,15 @@ public final class PpoRun implements Run {
     private Optional<PlayerRecord> testPlayer(BooleanSupplier stop) {
         int round = untested.firstKey();
         Policy policy = untested.get(round);
-        finishedTestGames.set(0);
-        tested = OptionalInt.of(round);
+        AtomicInteger finished = new AtomicInteger();
+        testGames = new TestGames(round, finished);
         try {
             // Adds up whole numbers, so their order does not matter.
             long points = IntStream.range(0, settings().testGames()).parallel().mapToLong(game -> {
                 RoundRecord player = new RoundRecord(round, policy, 0, 0);
                 int score = new TrainingGame(Seeds.test(game), settings(), player.newPlayer(settings()), maxSteps)
                         .play(stop).score();
-                finishedTestGames.incrementAndGet();
+                finished.incrementAndGet();
                 return score;
             }).sum();
             int before = records.isEmpty() ? 0 : records.getLast().round();
@@ -245,7 +252,7 @@ public final class PpoRun implements Run {
         } catch (CancellationException e) {
             return Optional.empty();
         } finally {
-            tested = OptionalInt.empty();
+            testGames = null;
         }
     }
 
@@ -256,9 +263,9 @@ public final class PpoRun implements Run {
         int done = Math.min(decisions, all);
         int between = settings().roundsBetweenSaves();
         double part = (finishedRounds % between + (double) done / all) / between;
-        OptionalInt test = tested;
-        return test.isEmpty() ? new Progress(part, done, all, test)
-                : new Progress(part, finishedTestGames.get(), settings().testGames(), test);
+        TestGames test = testGames;
+        return test == null ? new Progress(part, done, all, OptionalInt.empty())
+                : new Progress(part, test.finished.get(), settings().testGames(), OptionalInt.of(test.round));
     }
 
     @Override

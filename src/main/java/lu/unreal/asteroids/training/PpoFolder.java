@@ -270,19 +270,30 @@ final class PpoFolder implements AutoCloseable {
             throw new RunVersionException("Games of " + seconds + " seconds, as in " + file
                     + ", were only possible in the prototype", false, null);
         }
-        String trainer = null;
-        for (String name : List.of(TRAINER, BACKUP)) {
-            byte[] content = trainer == null ? readIfThere(folder.resolve(name), files) : null;
-            trainer = content == null ? trainer : new String(content, StandardCharsets.UTF_8);
-        }
-        if (trainer == null) {
-            throw new NoSuchFileException(folder.resolve(TRAINER).toString());
-        }
+        PpoLearning learning = readPrototypeLearning(folder, files);
         return new PpoRunSettings(name(json, folder), Long.parseLong(json.get("seed").getAsString()), InputSet.BASIC,
                 GameMode.LEVELS, seconds / 60, wholeNumber(json, "stepsPerDecision"),
-                wholeNumber(json, "roundsBetweenSaves"), PpoTraining.learning(trainer),
+                wholeNumber(json, "roundsBetweenSaves"), learning,
                 wholeNumber(json, "rulesVersion"), RunFiles.readRules(json.getAsJsonObject("rules"), file),
                 created(json, file));
+    }
+
+    private static PpoLearning readPrototypeLearning(Path folder, FileOperations files) throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (String name : List.of(TRAINER, BACKUP)) {
+            byte[] content = readIfThere(folder.resolve(name), files);
+            if (content == null) {
+                problems.add(name + " is missing");
+                continue;
+            }
+            try {
+                return PpoTraining.learning(new String(content, StandardCharsets.UTF_8));
+            } catch (RuntimeException e) {
+                problems.add(name + " is damaged: " + e.getMessage()); // The usual warning follows in readTrainer.
+            }
+        }
+        throw new IOException("This run can't be continued, and nothing was changed. " + folder + ": "
+                + String.join("; ", problems) + ". Without these files, nobody knows how it learned");
     }
 
     // Opening

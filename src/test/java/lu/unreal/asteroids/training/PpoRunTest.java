@@ -22,8 +22,10 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lu.unreal.asteroids.player.InputSet;
@@ -293,6 +295,41 @@ class PpoRunTest {
             train(run, 6);
             before = run.history();
         }
+        makePrototype();
+        assertEquals("old one", Run.list(root).getFirst().name());
+        assertEquals(6, Run.list(root).getFirst().finished());
+        try (PpoRun run = open("old one", 2)) {
+            assertEquals(settings("old one").learning(), run.settings().learning());
+            assertEquals(2, run.settings().gameMinutes());
+            assertEquals(List.of(), run.history());
+            assertEquals(7, run.next());
+            train(run, 7);
+            assertScores(before, run.history().subList(0, 7));
+        }
+    }
+
+    @Test
+    void aDamagedSaveOfThePrototypeIsReplacedByTheOneBefore() throws IOException {
+        try (PpoRun run = create("run", 1)) {
+            train(run, 6);
+        }
+        makePrototype();
+        Path trainer = root.resolve("old one/trainer.json");
+        Files.writeString(trainer, Files.readString(trainer).substring(0, 500));
+        try (PpoRun run = open("old one", 1)) {
+            assertEquals(4, run.next());
+            assertEquals(settings("old one").learning(), run.settings().learning());
+            assertTrue(run.warnings().getFirst().contains("the one before, after 3 rounds"), run.warnings().toString());
+        }
+        Files.writeString(root.resolve("old one/trainer.json.bak"), "x");
+        IOException e = assertThrows(IOException.class, () -> open("old one", 1));
+        assertTrue(e.getMessage().contains("trainer.json is damaged"), e.getMessage());
+        assertTrue(e.getMessage().contains("trainer.json.bak is damaged"), e.getMessage());
+        assertFalse(e.getMessage().contains("run.json"), e.getMessage());
+    }
+
+    /** Turns the run into one of the prototype, in the folder "old one". */
+    private void makePrototype() throws IOException {
         Path folder = root.resolve("run");
         JsonObject old = new JsonObject();
         old.addProperty("format", 1);
@@ -305,16 +342,6 @@ class PpoRunTest {
         Files.writeString(folder.resolve("run.json"), old.toString());
         Files.delete(folder.resolve("history.jsonl"));
         Files.move(folder, root.resolve("old one"), StandardCopyOption.ATOMIC_MOVE);
-        assertEquals("old one", Run.list(root).getFirst().name());
-        assertEquals(6, Run.list(root).getFirst().finished());
-        try (PpoRun run = open("old one", 2)) {
-            assertEquals(settings("old one").learning(), run.settings().learning());
-            assertEquals(2, run.settings().gameMinutes());
-            assertEquals(List.of(), run.history());
-            assertEquals(7, run.next());
-            train(run, 7);
-            assertScores(before, run.history().subList(0, 7));
-        }
     }
 
     @Test
@@ -332,6 +359,57 @@ class PpoRunTest {
             assertEquals(new Progress(0.5 / BETWEEN_SAVES, 8, 16, OptionalInt.empty()), run.progress());
             train(run, 1);
             assertEquals(1.0 / BETWEEN_SAVES, run.progress().part(), 1e-12);
+        }
+    }
+
+    /** Games of an attempt that was paused can still go on when the next one begins. */
+    @Test
+    void onlyTestGamesOfThisAttemptCount() throws IOException {
+        AtomicReference<Thread> slow = new AtomicReference<>();
+        CountDownLatch oldGameRuns = new CountDownLatch(1);
+        CountDownLatch oldGameGoesOn = new CountDownLatch(1);
+        CountDownLatch oldGamesEnded = new CountDownLatch(1);
+        try (PpoRun run = create("run", 2)) {
+            assertEquals(Optional.empty(), run.train(() -> false, () -> {
+                if (waitsForTestGames()) {
+                    await(oldGameRuns);
+                    return true;
+                }
+                if (!slow.compareAndSet(null, Thread.currentThread()) && slow.get() != Thread.currentThread()) {
+                    return true;
+                }
+                oldGameRuns.countDown();
+                await(oldGameGoesOn);
+                return false;
+            }));
+            int[] done = {-1};
+            assertTrue(run.train(() -> false, () -> {
+                if (waitsForTestGames()) {
+                    oldGameGoesOn.countDown();
+                    await(oldGamesEnded);
+                } else if (oldGamesEnded.getCount() > 0) {
+                    // The slow thread is done with old games, and no new one has ended yet.
+                    done[0] = run.progress().done();
+                    oldGamesEnded.countDown();
+                }
+                return false;
+            }).isPresent());
+            assertEquals(0, done[0]);
+        } finally {
+            oldGameGoesOn.countDown();
+        }
+    }
+
+    /** Whether this is the thread that waits for all test games, and not one that only helps. */
+    private static boolean waitsForTestGames() {
+        return StackWalker.getInstance().walk(frames -> frames.anyMatch(f -> f.getMethodName().equals("testPlayer")));
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(30, TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
         }
     }
 
