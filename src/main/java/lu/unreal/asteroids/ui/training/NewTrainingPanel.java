@@ -99,6 +99,8 @@ public final class NewTrainingPanel extends Form {
     // Only for PPO
     private final Field shipLossPenalty;
     private final Field turnChangePenalty;
+    private final Field closenessPenalty;
+    private final Field closenessDistance;
     private final Field penaltiesFromRound;
     private final Field stepsPerDecision;
     private final Field layers;
@@ -171,6 +173,12 @@ public final class NewTrainingPanel extends Form {
         turnChangePenalty = new Field(advanced, "turnChangePenalty",
                 "Penalty for each direct change between left and right, only for learning (0 to "
                         + Penalties.LARGEST_FOR_TURN + ")", String.valueOf(Penalties.NONE.turnChange()));
+        closenessPenalty = new Field(advanced, "closenessPenalty",
+                "Penalty per second of touching an asteroid, less farther away, only for learning (0 to "
+                        + Penalties.LARGEST_FOR_CLOSENESS + ")", String.valueOf(Penalties.NONE.closeness()));
+        closenessDistance = new Field(advanced, "closenessDistance",
+                "Free space to the asteroid from which on it costs nothing, in units (" + Penalties.SHORTEST_DISTANCE + " to "
+                        + Penalties.LONGEST_DISTANCE + ")", String.valueOf(Penalties.USUAL_DISTANCE));
         penaltiesFromRound = new Field(advanced, "penaltiesFromRound",
                 "Penalties begin after this round (0: at once, but large ones teach a beginner to flee)",
                 String.valueOf(Penalties.USUAL_AFTER_ROUND));
@@ -303,8 +311,9 @@ public final class NewTrainingPanel extends Form {
     }
 
     private List<Field> ppoFields() {
-        return List.of(shipLossPenalty, turnChangePenalty, penaltiesFromRound, stepsPerDecision, layers, learningRate,
-                entropyBonus, plannedRounds, discount, advantageDecay, worlds, stepsPerRound, epochs, minibatches, roundsBetweenSaves);
+        return List.of(shipLossPenalty, turnChangePenalty, closenessPenalty, closenessDistance, penaltiesFromRound,
+                stepsPerDecision, layers, learningRate, entropyBonus, plannedRounds, discount, advantageDecay, worlds,
+                stepsPerRound, epochs, minibatches, roundsBetweenSaves);
     }
 
     private List<Field> allFields() {
@@ -597,6 +606,10 @@ public final class NewTrainingPanel extends Form {
         boolean penaltiesAreRight = shipLossPenalty.check(() -> shipLossPenalty.checkCount(
                         count -> new Penalties(count, 0, 0)))
                 & turnChangePenalty.check(() -> turnChangePenalty.checkCount(count -> new Penalties(0, count, 0)))
+                & closenessPenalty.check(() -> closenessPenalty.checkCount(
+                        count -> new Penalties(0, 0, count, Penalties.USUAL_DISTANCE, 0)))
+                & closenessDistance.check(() -> closenessDistance.checkCount(
+                        count -> new Penalties(0, 0, 1, count, 0)))
                 & penaltiesFromRound.check(() -> penaltiesFromRound.checkCount(count -> new Penalties(1, 1, count)));
         boolean advancedIsRight = penaltiesAreRight
                 & layers.check(() -> usual.withLayers(PpoLearning.layers(layers.text())))
@@ -642,7 +655,8 @@ public final class NewTrainingPanel extends Form {
     private PpoRunSettings ppoSettings() {
         return new PpoRunSettings(name.text(), seed.seed(), inputs, mode, gameMinutes.count(),
                 stepsPerDecision.count(), roundsBetweenSaves.count(), learning(),
-                new Penalties(shipLossPenalty.count(), turnChangePenalty.count(), penaltiesFromRound.count()),
+                new Penalties(shipLossPenalty.count(), turnChangePenalty.count(), closenessPenalty.count(),
+                        closenessDistance.count(), penaltiesFromRound.count()),
                 World.RULES_VERSION, Rules.standard(), Instant.now());
     }
 

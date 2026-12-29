@@ -95,6 +95,19 @@ class PpoScreensTest {
     }
 
     @Test
+    void theOptionsShowThePenaltyForCloseness() throws Exception {
+        show(rounds(3), 200);
+        training.ppo = PPO.withPenalties(new Penalties(0, 0, 250, 130, 0));
+        onSwingThread(() -> {
+            screen.update();
+            String details = find(screen, JTextArea.class, "details").getText();
+            assertTrue(details.contains("touching an asteroid, only for learning: 250 points"), details);
+            assertTrue(details.contains("free space of: 130"), details);
+            assertTrue(details.contains("Penalties count: from the start"), details);
+        });
+    }
+
+    @Test
     void theHistoryAndTheOptionsFitTheMethod() throws Exception {
         show(rounds(40), 200);
         onSwingThread(() -> {
@@ -213,16 +226,21 @@ class PpoScreensTest {
             type(panel, "layers", "8,x");
             type(panel, "epochs", "0");
             type(panel, "shipLossPenalty", "10001");
+            type(panel, "closenessPenalty", "1001");
+            type(panel, "closenessDistance", "0");
             type(panel, "worlds", "4");
             type(panel, "stepsPerRound", "4");
             assertFalse(panel.check());
-            for (String name : List.of("layers", "epochs", "shipLossPenalty")) {
+            for (String name : List.of("layers", "epochs", "shipLossPenalty", "closenessPenalty",
+                    "closenessDistance")) {
                 assertFalse(find(panel, JLabel.class, name + "Error").getText().isBlank(), name);
             }
             type(panel, "layers", "8");
             type(panel, "epochs", "3");
             type(panel, "shipLossPenalty", "2500");
             type(panel, "turnChangePenalty", "15");
+            type(panel, "closenessPenalty", "250");
+            type(panel, "closenessDistance", "130");
             type(panel, "penaltiesFromRound", "70");
             assertFalse(panel.check(), "too few decisions for the minibatches");
             assertFalse(find(panel, JLabel.class, "minibatchesError").getText().isBlank());
@@ -239,7 +257,7 @@ class PpoScreensTest {
             assertEquals(new PpoLearning(4, 4, List.of(8), PpoLearning.DEFAULT.learningRate(), 0,
                     PpoLearning.DEFAULT.discount(), PpoLearning.DEFAULT.advantageDecay(),
                     PpoLearning.DEFAULT.entropyBonus(), 3, 2), run.settings().learning());
-            assertEquals(new Penalties(2500, 15, 70), run.settings().penalties());
+            assertEquals(new Penalties(2500, 15, 250, 130, 70), run.settings().penalties());
             assertEquals(InputSet.DANGER, run.settings().inputs());
             assertEquals(GameMode.SURVIVAL, run.settings().mode());
             assertEquals(200, run.settings().roundsBetweenSaves());

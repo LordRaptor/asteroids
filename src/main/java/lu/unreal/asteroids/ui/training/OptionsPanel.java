@@ -395,7 +395,12 @@ final class OptionsPanel extends JPanel implements Scrollable {
                 .append("\nPenalty for losing the ship, only for learning: ")
                 .append(penalty(settings.penalties().shipLost()))
                 .append("\nPenalty for changing between left and right, only for learning: ")
-                .append(penalty(settings.penalties().turnChange()));
+                .append(penalty(settings.penalties().turnChange()))
+                .append("\nPenalty per second of touching an asteroid, only for learning: ")
+                .append(penalty(settings.penalties().closeness()));
+        if (settings.penalties().closeness() > 0) {
+            text.append("\nIt falls to 0 at a free space of: ").append(settings.penalties().closenessDistance());
+        }
         if (!settings.penalties().equals(Penalties.NONE)) {
             text.append("\nPenalties count: ").append(settings.penalties().afterRound() == 0 ? "from the start"
                     : "after round " + Look.number(settings.penalties().afterRound()));

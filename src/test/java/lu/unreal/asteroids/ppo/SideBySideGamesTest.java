@@ -181,6 +181,31 @@ class SideBySideGamesTest {
     }
 
     @Test
+    void closenessCostsWhatItDoesAfterEachDecision() {
+        Penalties close = new Penalties(0, 0, 600, 400, 0);
+        PpoSetup setup = setup(DEADLY, 3600, close);
+        SideBySideGames games = new SideBySideGames(setup, 1);
+        games.startAll(0);
+        int cutShort = 0;
+        double costs = 0;
+        for (int number = 0; number < 20; number++) {
+            World same = new World(SideBySideGames.seed(setup, 0, 0, number), 0, DEADLY);
+            while (!same.gameOver()) {
+                long before = same.steps();
+                int points = same.score();
+                Worlds.step(same, SPIN_AND_FIRE, STEPS_PER_DECISION);
+                double cost = close.closenessPerSecond(same) * (same.steps() - before) / 60;
+                games.play(_ -> SPIN_AND_FIRE, false);
+                assertEquals(same.score() - points - cost, games.rewards()[0], 1e-9);
+                cutShort += same.steps() - before < STEPS_PER_DECISION ? 1 : 0;
+                costs += cost;
+            }
+        }
+        assertTrue(costs > 0);
+        assertTrue(cutShort > 0, "some games end within a decision");
+    }
+
+    @Test
     void penaltiesHaveLimits() {
         assertThrows(IllegalArgumentException.class, () -> new Penalties(-1, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new Penalties(Penalties.LARGEST_FOR_SHIP + 1, 0, 0));

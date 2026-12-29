@@ -578,6 +578,22 @@ class TrainCommandTest {
     }
 
     @Test
+    void ppoCanHaveAPenaltyForCloseness() throws IOException {
+        assertEquals(0, trainPpo("run", "--rounds", "1", "--closeness-penalty", "300"), err);
+        assertTrue(out.contains("close to an asteroid 300, which counts below a distance of "
+                + Penalties.USUAL_DISTANCE), out);
+        assertEquals(0, trainPpo("run", "--rounds", "1", "--closeness-penalty", "300"), "the same settings");
+        assertEquals(2, trainPpo("run", "--rounds", "1", "--closeness-distance", "50"), "it is another training");
+        assertEquals(0, trainPpo("far", "--rounds", "1", "--closeness-penalty", "300", "--closeness-distance", "150",
+                "--penalties-from-round", "0"), err);
+        try (Run run = Run.open(root.resolve("far"), 1)) {
+            assertEquals(new Penalties(0, 0, 300, 150, 0), ((PpoRun) run).settings().penalties());
+        }
+        assertEquals(2, trainPpo("wrong", "--closeness-penalty", "1", "--closeness-distance", "0"));
+        assertTrue(err.contains("from " + Penalties.SHORTEST_DISTANCE + " to "), err);
+    }
+
+    @Test
     void ppoPlayersCanBeEvaluated() {
         assertEquals(0, trainPpo("run", "--rounds", "3"), err);
         assertEquals(0, run("--evaluate", "run", "--runs-dir", root.toString()), err);
