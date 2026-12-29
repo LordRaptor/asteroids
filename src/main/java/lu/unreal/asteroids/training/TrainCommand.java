@@ -255,7 +255,7 @@ public final class TrainCommand {
         try {
             Path folder = Path.of(from).getFileName();
             if (run.equals(from) || folder != null
-                    && List.of(run, RunFolder.folderName(run)).contains(folder.toString())) {
+                    && List.of(run, RunFiles.folderName(run)).contains(folder.toString())) {
                 return true;
             }
             return run.equals(players(root, from).run()); // The folder can have another name than the run.
@@ -296,7 +296,7 @@ public final class TrainCommand {
                     + String.join(", ", named.stream().map(run -> run.folder().getFileName().toString()).toList()));
         }
         // A damaged run is not in the list. Opening it says what is wrong, instead of starting a new one.
-        Path folder = root.resolve(RunFolder.folderName(name));
+        Path folder = root.resolve(RunFiles.folderName(name));
         boolean damaged = Files.exists(folder.resolve("run.json"))
                 && runs.stream().noneMatch(run -> run.folder().equals(folder));
         return damaged ? Optional.of(folder) : Optional.empty();
