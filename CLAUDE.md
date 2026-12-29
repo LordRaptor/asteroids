@@ -50,6 +50,8 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 
 **Training window (`ui.training`):** `TrainingScreen` shows a run that a `TrainingService` trains. The training only sends messages with `invokeLater` and never waits for the display; opening, creating, listing and closing runs goes through `Background`, never on Swing's thread. `ReplayChoice` decides which player is shown, without any Swing: the newest one in its first training game, or one from the history in `Seeds.test(0)`. `ReplayPanel` plays it with the rules of the run. `ProgressChart` and `HistoryPanel` must stay quick with thousands of generations. A history can have gaps, so a position in a list is not the number of a generation. `OptionsPanel` holds what is rarely needed. Everything the command line can do must also work in the window; the README has the table, so extend both together. `Session` keeps the folder, the number of threads and whether points for asteroids are shown (also for `PlayPanel`) until the program ends. `Look` holds the colours, `Problems` the error messages. Tests paint panels into images with `Records.paint` and use `FakeTraining` instead of a real run.
 
+**PPO prototype (`ppo`):** an experiment with its own command (`gradlew ppo`), files and window, apart from the evolved players. `PpoTraining` plays a round with `SideBySideGames` and lets Omnius learn from it. Worlds can't be saved, so at a save point all games are cut off in the last step of the round and new ones start, also if the training goes on without a stop. That keeps results the same for any number of threads and after continuing, so a training can end only at a save point. The reward is the points alone. A lost ship is `ENDED`; the time limit and a save are `CUT_OFF`, with what the player saw last. `Decisions` and the inputs `basic` must not change, because saved policies depend on them.
+
 ## Key Packages
 
 | Package | Purpose |
@@ -58,4 +60,5 @@ Commits must follow Conventional Commits; pull requests are checked. Every push 
 | `player/` | Who controls the ship: Player, Senses, InputSet, BrainPlayer, SpinAndFirePlayer |
 | `training/` | Evolving players: TrainingRun, TrainingService, RunFolder, Origin, Descendants, TrainingGame, TrainCommand |
 | `ui/` | GameWindow, Screens, MenuPanel, PlayPanel, WorldPainter, KeyboardPlayer, StepClock |
+| `ppo/` | Prototype, trains with PPO: PpoCommand, PpoTraining, SideBySideGames, PpoFolder, SnapshotPanel |
 | `ui/training/` | TrainingScreen, NewTrainingPanel, RunListPanel, PlayersPanel, ReplayPanel, ProgressChart, HistoryPanel, OptionsPanel, Session |

@@ -26,6 +26,7 @@ repositories {
 
 dependencies {
     implementation "lu.unreal:omnius-core:$omniusVersion"
+    implementation "lu.unreal:omnius-ppo:$omniusVersion"
     implementation "lu.unreal:omnius-viewer:$omniusVersion"
     implementation 'com.google.code.gson:gson:2.15.0' // also used by Omnius
     testImplementation platform('org.junit:junit-bom:6.1.3')
@@ -65,6 +66,15 @@ tasks.register('updateGoldenGames', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'lu.unreal.asteroids.GoldenGames'
     args 'src/test/resources/golden'
+}
+
+// A prototype that trains players with PPO. For example: gradlew ppo --args="--train first --minutes 10"
+tasks.register('ppo', JavaExec) {
+    description = 'Trains players with PPO, or shows how they play.'
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lu.unreal.asteroids.ppo.PpoCommand'
+    maxHeapSize = '512m'
 }
 
 jmh {

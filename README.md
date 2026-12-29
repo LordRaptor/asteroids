@@ -125,3 +125,18 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | Printed: warnings | Above the status line |
 
 Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says (also for the window: `asteroids --runs-dir PATH`). The best player of every generation is kept.
+
+## Prototype: learning with PPO
+
+This is an experiment and not part of the released program. Instead of evolving networks, it trains a single one with PPO, which learns from every decision and not only from whole games:
+
+```bash
+./gradlew ppo --args="--train first --threads 4"   # start or continue a training
+./gradlew ppo --args="--watch first"               # watch it, also while it trains
+```
+
+It sees the same as evolved players with the inputs `basic`, has the same controls, and is rewarded with the points of the game. It decides 15 times a second. Trainings are in the folder `ppo-runs`, unless `--runs-dir` says something else. They are saved every 200 rounds; Ctrl+C loses the rounds after that.
+
+In the window, *Earlier* and *Later* or the arrow keys go through the snapshots of the training, which all play the same games. Up and down change the speed, Home and End go to the first and the last snapshot, and N starts the next game. Usually the player does what it finds best; *Draw actions as in training* also shows what it tries out.
+
+`log.csv` in the folder of the training has a line for every round. The points per minute of play are the best sign of progress there. Without any arguments, the command lists all options.

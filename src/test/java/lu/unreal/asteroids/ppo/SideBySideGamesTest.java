@@ -1,0 +1,133 @@
+package lu.unreal.asteroids.ppo;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import lu.unreal.asteroids.player.InputSet;
+import lu.unreal.asteroids.player.Senses;
+import lu.unreal.asteroids.world.Controls;
+import lu.unreal.asteroids.world.Rules;
+import lu.unreal.asteroids.world.Turn;
+import lu.unreal.asteroids.world.World;
+import lu.unreal.asteroids.world.Worlds;
+import lu.unreal.omnius.ppo.StepEnd;
+import org.junit.jupiter.api.Test;
+
+/** A scripted player must get the same in these games as in a world of its own. */
+class SideBySideGamesTest {
+    private static final Controls SPIN_AND_FIRE = Controls.of(Turn.RIGHT, false, true);
+    /** Loses no ship. */
+    private static final Rules SAFE = Worlds.rulesWith("ship.startShieldSeconds = 3600");
+    /** Loses its ship soon, because the asteroids are many and fast. */
+    private static final Rules DEADLY = Worlds.rulesWith("ship.startShieldSeconds = 0.1",
+            "levels.largeAsteroids.inFirstLevel = 12", "levels.largeAsteroids.startSpeed = 300");
+    private static final int STEPS_PER_DECISION = 4;
+
+    private static PpoSetup setup(Rules rules, int seconds) {
+        return new PpoSetup(5, STEPS_PER_DECISION, seconds, 10, rules);
+    }
+
+    @Test
+    void lostShipsEndGamesAndAllPointsAreRewarded() {
+        PpoSetup setup = setup(DEADLY, 3600);
+        SideBySideGames games = new SideBySideGames(setup, 2);
+        games.startAll(30);
+        int[] number = new int[2];
+        double[] rewards = new double[2];
+        int withPoints = 0;
+        for (int decision = 0; number[0] < 8 || number[1] < 8; decision++) {
+            assertTrue(decision < 100_000);
+            games.play(_ -> SPIN_AND_FIRE, false);
+            for (int place = 0; place < 2; place++) {
+                rewards[place] += games.rewards()[place];
+                if (games.ends()[place] != StepEnd.RUNNING) {
+                    assertEquals(StepEnd.ENDED, games.ends()[place]);
+                    World same = new World(SideBySideGames.seed(setup, 30, place, number[place]++), 0, DEADLY);
+                    while (!same.gameOver()) {
+                        same.step(SPIN_AND_FIRE);
+                    }
+                    assertEquals(same.score(), rewards[place]);
+                    withPoints += rewards[place] > 0 ? 1 : 0;
+                    rewards[place] = 0;
+                    World next = new World(SideBySideGames.seed(setup, 30, place, number[place]), 0, DEADLY);
+                    assertArrayEquals(inputs(next), games.observations()[place]);
+                }
+            }
+        }
+        assertTrue(withPoints > 0);
+    }
+
+    @Test
+    void theTimeLimitCutsGamesOffAndShowsTheirLastMoment() {
+        PpoSetup setup = setup(SAFE, 10);
+        SideBySideGames games = new SideBySideGames(setup, 2);
+        games.startAll(0);
+        // The first game of the first of two places has half the time. A decision may be cut short at the limit.
+        double all = 0;
+        int[][] limits = {{300, 600, 600}, {600, 600, 600}};
+        for (int place = 0; place < 2; place++) {
+            games.startAll(0);
+            for (int number = 0; number < 3; number++) {
+                World same = new World(SideBySideGames.seed(setup, 0, place, number), 0, SAFE);
+                double rewards = 0;
+                while (same.steps() < limits[place][number]) {
+                    assertArrayEquals(inputs(same), games.observations()[place]);
+                    games.play(_ -> SPIN_AND_FIRE, false);
+                    Worlds.step(same, SPIN_AND_FIRE, STEPS_PER_DECISION);
+                    rewards += games.rewards()[place];
+                    assertEquals(same.steps() == limits[place][number] ? StepEnd.CUT_OFF : StepEnd.RUNNING,
+                            games.ends()[place]);
+                }
+                assertArrayEquals(inputs(same), games.lastObservations()[place]);
+                assertEquals(same.score(), rewards);
+                all += rewards;
+            }
+        }
+        assertTrue(all > 0);
+    }
+
+    @Test
+    void limitWithinADecisionShortensIt() {
+        PpoSetup setup = new PpoSetup(5, 7, 1, 10, SAFE);
+        SideBySideGames games = new SideBySideGames(setup, 1);
+        games.startAll(0);
+        for (int decision = 0; decision < 9; decision++) {
+            games.play(_ -> Controls.IDLE, false);
+            assertEquals(decision == 8 ? StepEnd.CUT_OFF : StepEnd.RUNNING, games.ends()[0]);
+        }
+        assertEquals(60, games.takeTally().steps);
+    }
+
+    @Test
+    void savingCutsAllGamesOff() {
+        SideBySideGames games = new SideBySideGames(setup(SAFE, 3600), 3);
+        games.startAll(0);
+        games.play(_ -> SPIN_AND_FIRE, false);
+        games.play(_ -> SPIN_AND_FIRE, true);
+        assertArrayEquals(new StepEnd[] {StepEnd.CUT_OFF, StepEnd.CUT_OFF, StepEnd.CUT_OFF}, games.ends());
+        assertEquals(0, games.takeTally().finished);
+    }
+
+    @Test
+    void aLostShipIsNeverCalledCutOff() {
+        PpoSetup setup = setup(DEADLY, 3600);
+        World same = new World(SideBySideGames.seed(setup, 0, 0, 0), 0, DEADLY);
+        while (!same.gameOver()) {
+            same.step(Controls.IDLE);
+        }
+        SideBySideGames games = new SideBySideGames(setup, 1);
+        games.startAll(0);
+        int decisions = Math.ceilDiv((int) same.steps(), STEPS_PER_DECISION);
+        for (int i = 1; i <= decisions; i++) {
+            games.play(_ -> Controls.IDLE, i == decisions);
+        }
+        assertEquals(StepEnd.ENDED, games.ends()[0]);
+    }
+
+    private static double[] inputs(World world) {
+        double[] inputs = new double[InputSet.BASIC.count()];
+        new Senses(InputSet.BASIC).read(world, inputs);
+        return inputs;
+    }
+}
