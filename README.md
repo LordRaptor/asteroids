@@ -36,15 +36,36 @@ You need Java 25 here too.
 
 ## Train players
 
-[Omnius](https://github.com/LordRaptor/omnius) evolves the players: the best of each generation have children, and those play the next one.
+There are two ways to train players, both with [Omnius](https://github.com/LordRaptor/omnius). *New training* in the start menu asks for one:
 
-Choose *New training* in the start menu. While it runs, the window shows the best player of the newest generation at work, its network and the progress of the run. *Older*, *Newer* and the history show earlier players, all in the same test game; *Latest* goes back to the newest. You can close the window at any time: *Continue training* opens the run again, and only the unfinished generation is repeated.
+- **NEAT** evolves them: many networks play, and the best of each generation have children that differ a little and play the next one. This is the usual one.
+- **PPO** has [one network that learns from its own games](#learn-from-its-own-games), decision by decision.
+
+While a training runs, the window shows its newest player at work, the network and the progress of the run. With NEAT, that is the best player of the newest generation. *Older*, *Newer* and the history show earlier players, all in the same test game; *Latest* goes back to the newest. You can close the window at any time: *Continue training* lists the runs of both kinds and opens one again, and only what was not saved is repeated.
 
 *−* and *+* (or the keys - and +) change the speed of the replay up to 16 times. *Options* has what you rarely need: limits after which training pauses, how much of the computer it uses, whether the replay shows the points for destroyed asteroids, and a test that compares a player with a simple script.
 
+### Learn from its own games
+
+With PPO, a single network plays 128 games side by side. After every 16,384 decisions, a *round*, it learns from them: what brought more points than it expected becomes more likely. It is rewarded with the points of the game and nothing else. At first it knows nothing and presses keys at random.
+
+The run keeps the network after some rounds as a player to watch: after each of the first rounds, where most happens, and later after about every tenth more rounds. *All in turn* shows them one after the other, from the untrained one to the latest. In the chart they have the same distance, so the numbers below it don't grow evenly.
+
+| What you see | Meaning |
+|---|---|
+| test score | The average points of a player in 100 games, the same for every player. The first 10 of them are the test games of NEAT. The network always does what it finds best, and games end as with NEAT, also after 20 seconds without a hit. *Best so far* is the highest test score. |
+| points per minute | The points per minute of play in training since the player before. There the network also tries other things out. This is not the score of a game, so don't compare it with the test score. |
+| has played | The time that all training games together would have taken a person |
+
+*Options*, *Try things out, as in training* lets the replay also do what the network finds less good, which is most fun with the first players.
+
+A run is saved after every 50 rounds, or 200 with survival games. Running games can't be saved, so all are cut off then and start anew. A pause loses nothing, but closing the window loses the rounds since the last save. The status line says how many that would be. They are played again when you continue, with the same results.
+
+Rising start levels, the reward for aiming, extra games and starting from a player only exist with NEAT. [ppo.md](docs/benchmarks/ppo.md) has the reasons for the settings, and how well it learns.
+
 ### Start from a player
 
-A new training can start from a player of another one instead of random networks. Select a generation in the *History* of a training and press *Start new training from generation…*. This closes the open training, which you can continue later. The form for the new training then shows where it starts from, and *Remove* goes back to random networks. All settings can be others than before, and the rules are those of today. [start-from-player.md](docs/benchmarks/start-from-player.md) has the results of 8 such trainings and the best players to watch.
+A new training can start from a player of another one instead of random networks. This is only possible with NEAT. Select a generation in the *History* of a training and press *Start new training from generation…*. This closes the open training, which you can continue later. The form for the new training then shows where it starts from, and *Remove* goes back to random networks. All settings can be others than before, and the rules are those of today. [start-from-player.md](docs/benchmarks/start-from-player.md) has the results of 8 such trainings and the best players to watch.
 
 Trainings of some older versions can't be opened any more, but their players can still be used if the version was 1.13 or later: choose *Continue training*, select the training and press *Players…*. It is only read and never changes.
 
@@ -62,10 +83,17 @@ asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N]
                        [--rising-levels on|off] [--inputs basic|danger|toughness] [--hit-rate-power X]
                        [--extra-games-for N] [--same-games on|off] [--survivors N] [--mode levels|survival]
                        [--from RUN [--from-generation N]]
+asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--threads N] [--runs-dir PATH]
+                       [--mode levels|survival] [--game-minutes N] [--inputs basic|danger|toughness]
+                       [--worlds N] [--steps-per-round N] [--steps-per-decision N] [--rounds-between-saves N]
+                       [--layers N,N,...] [--learning-rate X] [--planned-rounds N] [--discount X]
+                       [--advantage-decay X] [--entropy X] [--epochs N] [--minibatches N]
 asteroids --evaluate NAME [--runs-dir PATH]
 ```
 
-`--train` starts a run, or continues it if it exists. Stop it with Ctrl+C; the unfinished generation is repeated when you continue. One processor core stays free unless you set `--threads`.
+`--train` starts a run, or continues it if it exists. Stop it with Ctrl+C; the unfinished generation is repeated when you continue. One processor core stays free unless you set `--threads`. `--method` is `neat`, the usual one, or `ppo`. An existing run keeps its method, and options of the other one are refused. With `ppo`, a limit is extended to the next save, so that nothing is lost, but Ctrl+C loses the rounds since the last one. It prints a line for every player that is kept.
+
+These are the columns with `neat`:
 
 | Column | Meaning |
 |---|---|
@@ -73,7 +101,22 @@ asteroids --evaluate NAME [--runs-dir PATH]
 | test score | The points of the generation's best player in 10 games that are always the same and start at level 1. Compare players by this one. |
 | start level, score from there | Only with `--rising-levels on`: the highest level at which training games of the generation started, and the average points of its best player in 10 more games from that level. Every generation gets other games, so this value goes up and down with luck. |
 
-`--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the 10 test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs with the same mode can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
+`--evaluate` compares the best player of a run with a simple script that spins and fires, in 100 new games. In the test games it would look better than it is, because they choose it. The games are scored after 3 minutes, so that players of all runs with the same mode can be compared, and also after the length of the run's own games if that is another one. Fitness and test scores always belong to the length of the run's own games, so don't compare them between runs of different lengths.
+
+With `--method ppo`, these settings of a new run say how the network learns. The usual values come from short trials, so others may well be better:
+
+| Option | Usual | Meaning |
+|---|---|---|
+| `--worlds`, `--steps-per-round` | 128, 128 | Games side by side, and the decisions of each in a round |
+| `--steps-per-decision` | 4 | For how many steps of the game a decision counts. The game has 60 a second, so the network decides 15 times a second. |
+| `--rounds-between-saves` | 50, or 200 for survival | How often the run is saved. All games are cut off then, so it should take longer than a game. |
+| `--layers` | 64,64 | The nodes in each hidden layer of the network |
+| `--learning-rate` | 0.0003 | How far the network changes |
+| `--entropy` | 0.01 | The reward for trying things out |
+| `--planned-rounds` | 0 | During so many rounds, the two above fall evenly to a tenth and then stay there. With 0 they never change. |
+| `--discount` | 0.995 | How much a reward still counts one decision earlier |
+| `--advantage-decay` | 0.95 | How far ahead real rewards are used instead of estimates |
+| `--epochs`, `--minibatches` | 4, 16 | How often the network learns from each round, and in how many parts |
 
 `--start-connections`, `--add-node`, `--add-connection` and `--weight-nudge` say how the networks of a new run start and grow. `--start-connections` is the number of connections from inputs to outputs that each of the first networks has: random ones, different in each network. `all` connects every input to every output, and `none` is 0. `--add-node` and `--add-connection` are the probabilities, from 0 to 1, that a child gets a new node or a new connection. `--weight-nudge` is how far a child's weights usually move from those of its parents, from 0 to 5; weights are between -5 and 5.
 
@@ -111,32 +154,20 @@ A run keeps the balance values from `balance.json` that it was started with, als
 | `--runs-dir` | *New training* or *Continue training*, *Other folder…*; until the game is closed |
 | `--train` with a new name | *New training* |
 | `--train` with an existing name | *Continue training* |
+| `--method` | *New training*, *How to train* |
 | `--seed`, `--population`, `--games` | Fields of *New training* |
+| `--worlds`, `--steps-per-round`, `--steps-per-decision`, `--rounds-between-saves`, `--layers`, `--learning-rate`, `--planned-rounds`, `--discount`, `--advantage-decay`, `--entropy`, `--epochs`, `--minibatches` | *New training*, *Advanced*, once PPO is chosen |
 | `--start-connections`, `--add-node`, `--add-connection`, `--weight-nudge`, `--game-minutes`, `--rising-levels`, `--hit-rate-power`, `--extra-games-for`, `--same-games`, `--survivors` | *New training*, *Advanced* |
 | `--mode` | *New training*, *Game* |
 | `--inputs` | *New training*, *Advanced*, *What the networks sense* |
 | `--from`, `--from-generation` | *History*, *Start new training from generation…*; for runs that are not open: *Continue training*, *Players…* |
-| `--generations`, `--minutes` | *Options*, *Pause by itself* |
+| `--generations`, `--rounds`, `--minutes` | *Options*, *Pause by itself* |
 | `--threads` | *Options*, *Use of the computer*; also while training runs, up to the number of processor cores |
-| `--evaluate` | *Options*, *Test a player*; also for any generation |
+| `--evaluate` | *Options*, *Test a player*; also for any generation or round |
+| Printed: scores of each player with PPO | Chart and history |
 | Printed: scores of each generation | Chart and history; fitness of the best, species and seconds in *Options*, *This run* |
 | Printed: start level and score from there | History; *Options*, *This run*. The level of the next games is in the status line |
 | Printed: folder and settings of the run | *Options*, *This run* |
 | Printed: warnings | Above the status line |
 
-Runs are saved after every generation in `.asteroids/runs` in your home directory, or where `--runs-dir` says (also for the window: `asteroids --runs-dir PATH`). The best player of every generation is kept.
-
-## Prototype: learning with PPO
-
-This is an experiment and not part of the released program. Instead of evolving networks, it trains a single one with PPO, which learns from every decision and not only from whole games:
-
-```bash
-./gradlew ppo --args="--train first --threads 4"   # start or continue a training
-./gradlew ppo --args="--watch first"               # watch it, also while it trains
-```
-
-It sees the same as evolved players with the inputs `basic`, has the same controls, and is rewarded with the points of the game. It decides 15 times a second. Trainings are in the folder `ppo-runs`, unless `--runs-dir` says something else. They are saved every 200 rounds; Ctrl+C loses the rounds after that.
-
-In the window, *Earlier* and *Later* or the arrow keys go through the snapshots of the training, which all play the same games. Up and down change the speed, Home and End go to the first and the last snapshot, and N starts the next game. Usually the player does what it finds best; *Draw actions as in training* also shows what it tries out.
-
-`log.csv` in the folder of the training has a line for every round. The points per minute of play are the best sign of progress there. Without any arguments, the command lists all options.
+Runs are saved after every generation, or after some rounds with PPO, in `.asteroids/runs` in your home directory, or where `--runs-dir` says (also for the window: `asteroids --runs-dir PATH`). The best player of every generation is kept. The folder of a run with PPO also has `log.csv` with a line for every round.
