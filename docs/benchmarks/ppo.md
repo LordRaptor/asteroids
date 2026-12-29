@@ -34,7 +34,7 @@ Each trained for 150 rounds, 2.5 million decisions. The number is the average po
 | 4 minibatches, discount 0.99 | 4,989 | |
 | 4 minibatches, advantage decay 0.98 | 4,939 | |
 
-The players of the usual settings then had 9,765 and 10,389 points on average in 200 games, always doing what they find best. An untrained network has 11, or 65 to 79 when it draws its decisions. The best evolved player so far, `keepon-604`, has 12,789.
+The players of the usual settings then had 9,765 and 10,389 points on average in 200 games, always doing what they find best. What an untrained network gets in these games depends on the seed: 63 with seed 11, 11 with seed 12, and 339 with seed 1, that of the long training. When it draws its decisions, it is 65 to 79 with all three. The best evolved player so far, `keepon-604`, has 12,789.
 
 They aim ahead and collect pickups on purpose. They also lose their ship in about 90% of the games, and change between left and right about 4 times a second.
 
@@ -78,5 +78,7 @@ So PPO got about as many points as evolution, in another way: it shoots better a
 ## What the test games cost
 
 Every player that is kept plays 100 test games. The points of single games differ so much that for good players the average of 10 would usually be off by up to 4,000 points, and that of 100 still by up to 1,200. So a difference of 1,000 or 2,000 points between two players in the chart means nothing, and *best so far* is also the luckiest.
+
+How much luck that is: round 312 is the best so far of the trial with seed 12, which went on to round 450, with 13,602 points in its test games. In 12 other sets of 100 games, it had between 8,821 and 14,250 on average. All 1,200 games gave the same points in the test, in *Test a player* and in the replay, so only the choice of games makes the difference.
 
 With two free threads, the 100 games took 0.1 seconds for the first players and 0.4 to 0.8 for good ones, and a round about 1 second. A run keeps 44 players in its first 150 rounds, so the test games are about 5% of that time. Later players are far apart, and the tests are less than 1% of a training of 5,000 rounds.
