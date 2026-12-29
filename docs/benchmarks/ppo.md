@@ -77,7 +77,7 @@ So PPO got about as many points as evolution, in another way: it shoots better a
 
 ## Penalties
 
-The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that. They are off by default, they are not compared yet, and there are no usual values.
+The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that. They are off by default. The comparison is at the end of this section.
 
 **Losing the ship.** With the discount of 0.995, a decision looks about 13 seconds ahead. A player that makes 235 points a second, like the long training, therefore loses about 3,000 points of future rewards with its ship already, or somewhat less, because it would not live forever. A penalty of 1,000 adds a third to that, 3,000 doubles it, and 10,000 makes it four times as much. But a beginner makes only 7 to 30 points a second in the first 50 rounds, so its ship is worth 100 to 400 points to it, and even a penalty of 1,000 is several times as much. The penalty then teaches it first of all to flee. In training nothing ends a game in which it only flees, before the time limit, while test games end after 20 seconds without a hit.
 
@@ -86,6 +86,25 @@ The long training aims well, but loses its ship in 97% of the games after about 
 **Large penalties from the start can stop learning.** In short trials of 300 rounds with one seed, a player with 3,000 for the ship mostly fled and shot little, and one with 100 for changing direction hardly learned to shoot. 1,000 and 30 only delayed learning. The same 3,000 did no visible harm to a player that had trained for 300 rounds without it. So penalties usually begin after round 500. In the long training, most of the progress came before that. A training without penalties is the same until then, so their effect can be compared with the same player.
 
 **How rewards are scaled.** Omnius divides rewards by the deviation of the discounted points so far, and then cuts them off at 10 deviations. This deviation was 1,174 points at the end of the long training, and 1,030 after 300 rounds with seed 11, so for such players a penalty above roughly 10,000 would be cut off without anybody noticing. That is why it can't be larger. With penalties from the start, the limit is much lower, because the player earns less: in the trial with 3,000 for the ship it was 2,800 points after round 50 and 3,620 after round 300, so even those 3,000 were partly cut off at first. As a penalty also makes the deviation larger, points count less in the numbers that the networks learn from. The policy doesn't mind, because its advantages are scaled again in each minibatch, but there a rare large penalty makes all other differences look smaller.
+
+**What the penalties change.** Eight trainings of 2,000 rounds, each setting with seeds 21 and 22. The penalty for changing direction counted from the start, those for the ship after round 500. The table shows the player after round 2,000, not the best so far, in the same 1,000 new games at level 1. The standard error of the points is 330 to 440.
+
+| Penalty | Seed | Points | Seconds | Ship lost | Hits | Armour avoided | Pickups | Direct changes per second |
+|---|---|---|---|---|---|---|---|---|
+| none | 21 | 13,967 | 66 | 94% | 67% | 41% | 3.2 | 1.2 |
+| none | 22 | 12,923 | 59 | 96% | 65% | 40% | 3.2 | 3.0 |
+| 30 for changing direction | 21 | 15,648 | 74 | 89% | 56% | 37% | 6.3 | 0.2 |
+| 30 for changing direction | 22 | 12,197 | 56 | 97% | 67% | 41% | 2.9 | 0.2 |
+| 3,000 for the ship | 21 | 12,563 | 62 | 95% | 65% | 41% | 2.8 | 1.7 |
+| 3,000 for the ship | 22 | 13,998 | 74 | 90% | 64% | 35% | 3.1 | 2.5 |
+| 10,000 for the ship | 21 | 13,852 | 81 | 86% | 61% | 34% | 2.9 | 1.8 |
+| 10,000 for the ship | 22 | 12,542 | 80 | 85% | 59% | 32% | 2.6 | 1.0 |
+
+- 30 for changing direction makes steering steady with both seeds. Whether it changes the points can't be said: one player is better than the one without a penalty, the other is not.
+- 10,000 for the ship makes players live about 18 seconds longer on average, with about the same points. They don't avoid a larger share of the armoured asteroids. `keepon-608` still lives much longer, 134 seconds.
+- 3,000 for the ship has no clear effect: the two seeds disagree.
+
+Two seeds are few, and the seeds differ from each other by up to 3,500 points, so only large differences that both seeds show mean something. Both penalties together were not tried.
 
 ## What the test games cost
 
