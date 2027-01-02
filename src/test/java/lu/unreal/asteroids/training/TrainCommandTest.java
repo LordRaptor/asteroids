@@ -563,7 +563,7 @@ class TrainCommandTest {
     void ppoCanHavePenalties() throws IOException {
         assertEquals(0, trainPpo("run", "--rounds", "1", "--ship-loss-penalty", "300", "--turn-change-penalty", "4"),
                 err);
-        assertTrue(out.contains("penalty for a lost ship 300"), out);
+        assertTrue(out.contains("only for learning: for a lost ship 300"), out);
         try (Run run = Run.open(root.resolve("run"), 1)) {
             assertEquals(new Penalties(300, 4, Penalties.USUAL_AFTER_ROUND),
                     ((PpoRun) run).settings().penalties());
@@ -580,7 +580,7 @@ class TrainCommandTest {
     @Test
     void ppoCanHaveAPenaltyForCloseness() throws IOException {
         assertEquals(0, trainPpo("run", "--rounds", "1", "--closeness-penalty", "300"), err);
-        assertTrue(out.contains("close to an asteroid 300, which counts below a distance of "
+        assertTrue(out.contains("touching an asteroid 300, which falls to 0 at a distance of "
                 + Penalties.USUAL_DISTANCE), out);
         assertEquals(0, trainPpo("run", "--rounds", "1", "--closeness-penalty", "300"), "the same settings");
         assertEquals(2, trainPpo("run", "--rounds", "1", "--closeness-distance", "50"), "it is another training");
@@ -591,6 +591,8 @@ class TrainCommandTest {
         }
         assertEquals(2, trainPpo("wrong", "--closeness-penalty", "1", "--closeness-distance", "0"));
         assertTrue(err.contains("from " + Penalties.SHORTEST_DISTANCE + " to "), err);
+        assertEquals(2, trainPpo("wrong", "--closeness-distance", String.valueOf(Penalties.SHORTEST_DISTANCE - 1)),
+                "refused without the penalty too, as in the window");
     }
 
     @Test

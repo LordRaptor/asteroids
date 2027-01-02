@@ -415,6 +415,12 @@ class PpoRunTest {
             train(run, 6);
         }
         assertEquals(files("close"), files("again"));
+
+        // Only the first comparison, in an older format, was trained without this value.
+        JsonObject json = runJson("again");
+        json.getAsJsonObject("penalties").remove("afterRound");
+        Files.writeString(root.resolve("again/run.json"), json.toString());
+        assertTrue(assertThrows(IOException.class, () -> open("again", 1)).getMessage().contains("damaged"));
     }
 
     @Test

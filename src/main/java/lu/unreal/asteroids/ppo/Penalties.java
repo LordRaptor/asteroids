@@ -45,11 +45,13 @@ public record Penalties(int shipLost, int turnChange, int closeness, int closene
         check("losing the ship", shipLost, LARGEST_FOR_SHIP);
         check("changing between left and right", turnChange, LARGEST_FOR_TURN);
         check("being close to an asteroid", closeness, LARGEST_FOR_CLOSENESS);
-        if (closeness == 0) {
-            closenessDistance = 0; // It means nothing then, so it must not make settings differ.
-        } else if (closenessDistance < SHORTEST_DISTANCE || closenessDistance > LONGEST_DISTANCE) {
+        boolean noDistance = closeness == 0 && closenessDistance == 0;
+        if (!noDistance && (closenessDistance < SHORTEST_DISTANCE || closenessDistance > LONGEST_DISTANCE)) {
             throw new IllegalArgumentException("The distance from which closeness costs nothing must be from "
                     + SHORTEST_DISTANCE + " to " + LONGEST_DISTANCE + ": " + closenessDistance);
+        }
+        if (closeness == 0) {
+            closenessDistance = 0; // It means nothing then, so it must not make settings differ.
         }
         if (afterRound < 0 || afterRound > LAST_AFTER_ROUND) {
             throw new IllegalArgumentException("The rounds before penalties count must be from 0 to " + LAST_AFTER_ROUND

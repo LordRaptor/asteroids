@@ -794,11 +794,11 @@ public final class TrainCommand {
                 + ", learning rate " + PpoLearning.text(learning.learningRate()) + ", planned rounds " + learning.plannedRounds()
                 + ", discount " + learning.discount() + ", advantage decay " + learning.advantageDecay()
                 + ", entropy bonus " + learning.entropyBonus() + ", passes over each round " + learning.epochs()
-                + ", minibatches " + learning.minibatches() + ", penalty for a lost ship "
-                + settings.penalties().shipLost() + ", penalty for changing between left and right "
-                + settings.penalties().turnChange() + ", penalty for each second close to an asteroid "
+                + ", minibatches " + learning.minibatches() + ", penalties only for learning: for a lost ship "
+                + settings.penalties().shipLost() + ", for changing between left and right "
+                + settings.penalties().turnChange() + ", for each second touching an asteroid "
                 + settings.penalties().closeness() + (settings.penalties().closeness() == 0 ? ""
-                        : ", which counts below a distance of " + settings.penalties().closenessDistance())
+                        : ", which falls to 0 at a distance of " + settings.penalties().closenessDistance())
                 + (settings.penalties().equals(Penalties.NONE) ? ""
                         : ", penalties count after round " + settings.penalties().afterRound());
     }

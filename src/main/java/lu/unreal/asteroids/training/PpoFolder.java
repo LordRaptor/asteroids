@@ -273,8 +273,8 @@ final class PpoFolder implements AutoCloseable {
 
     private static Penalties readPenalties(JsonObject json, int format) {
         // The trainings that compared the first penalties don't have it, because theirs always counted.
-        int afterRound = json.has("afterRound") ? wholeNumber(json, "afterRound") : 0;
         boolean closenessCosts = format > FORMAT_WITHOUT_CLOSENESS;
+        int afterRound = closenessCosts || json.has("afterRound") ? wholeNumber(json, "afterRound") : 0;
         return new Penalties(wholeNumber(json, "shipLost"), wholeNumber(json, "turnChange"),
                 closenessCosts ? wholeNumber(json, "closeness") : 0,
                 closenessCosts ? wholeNumber(json, "closenessDistance") : 0, afterRound);
