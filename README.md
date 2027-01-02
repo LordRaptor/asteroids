@@ -73,7 +73,7 @@ Trainings of some older versions can't be opened any more, but their players can
 
 The first generation has one exact copy of the player. The others are copies with the random changes that children always get, so many of them can still do what it can, but usually not as well. The new training keeps the player, so you can delete the other one.
 
-The new training senses what the player senses, unless you choose other inputs. The player at first plays exactly as before with them, and evolution can then connect the new ones. A player that already uses inputs of `danger` or `toughness` can't go without them.
+The new training senses what the player senses, unless you choose other inputs. The player at first plays exactly as before with them, and evolution can then connect the new ones. A player that already uses inputs of `danger`, `toughness` or `health` can't go without them.
 
 ### Without a window
 
@@ -82,11 +82,11 @@ You never need the command line. It is there for scripts and computers without a
 ```
 asteroids --train NAME [--seed N] [--population N] [--games N] [--generations N] [--minutes N] [--threads N] [--runs-dir PATH]
                        [--start-connections N] [--add-node P] [--add-connection P] [--weight-nudge X] [--game-minutes N]
-                       [--rising-levels on|off] [--inputs basic|danger|toughness] [--hit-rate-power X]
+                       [--rising-levels on|off] [--inputs basic|danger|toughness|health] [--hit-rate-power X]
                        [--extra-games-for N] [--same-games on|off] [--survivors N] [--mode levels|survival]
                        [--from RUN [--from-generation N]]
 asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--threads N] [--runs-dir PATH]
-                       [--mode levels|survival] [--game-minutes N] [--inputs basic|danger|toughness]
+                       [--mode levels|survival] [--game-minutes N] [--inputs basic|danger|toughness|health]
                        [--worlds N] [--steps-per-round N] [--steps-per-decision N] [--rounds-between-saves N]
                        [--layers N,N,...] [--learning-rate X] [--planned-rounds N] [--discount X]
                        [--advantage-decay X] [--entropy X] [--epochs N] [--minibatches N]
@@ -152,6 +152,7 @@ Every player plays only a few training games, and usually new ones in every gene
 | `basic` (usual) | 28 values: the nearest asteroids all around, the ship itself and the nearest pickup |
 | `danger` | The same, and where the next collision comes from and how soon if the ship keeps its speed |
 | `toughness` | The same as `basic`, and how much armour the nearest asteroids have left, all around and the nearest of all: 0 without armour, 1 with all of it, and never below 0.2 while there is some |
+| `health` | The same as `basic`, and how many hit points the same asteroids have left, armoured or not: *h* / (*h* + 100) for *h* hit points, and 0 where there is no asteroid. So fresh parts, which break after a few hits, differ from armoured asteroids, which take many |
 
 Versions with a limit for shots in flight can't continue runs from before it. The input *weapon ready* tells only whether the cooldown is over, not whether the limit allows a shot.
 

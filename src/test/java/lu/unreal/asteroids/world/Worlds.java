@@ -139,6 +139,13 @@ public final class Worlds {
         return asteroid;
     }
 
+    /** A resting normal asteroid that has already taken some damage. */
+    public static Asteroid damaged(AsteroidSize size, double x, double y, int damage) {
+        Asteroid asteroid = resting(size, x, y);
+        asteroid.damage(damage);
+        return asteroid;
+    }
+
     /** A world in which the asteroids are the only objects besides the ship. */
     public static World with(int extraShips, Ship ship, Asteroid... asteroids) {
         return new World(1, extraShips, RULES, ship, List.of(asteroids), List.of(), List.of());

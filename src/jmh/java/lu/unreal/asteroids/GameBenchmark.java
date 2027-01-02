@@ -32,6 +32,8 @@ public class GameBenchmark {
     private final double[] dangerInputs = new double[InputSet.DANGER.count()];
     private final Senses toughnessSenses = new Senses(InputSet.TOUGHNESS);
     private final double[] toughnessInputs = new double[InputSet.TOUGHNESS.count()];
+    private final Senses healthSenses = new Senses(InputSet.HEALTH);
+    private final double[] healthInputs = new double[InputSet.HEALTH.count()];
     private final World[] crowdedWorlds = new World[CROWDED_WORLDS];
     private int next;
 
@@ -87,6 +89,14 @@ public class GameBenchmark {
         next = (next + 1) % CROWDED_WORLDS;
         toughnessSenses.read(crowdedWorlds[next], toughnessInputs);
         return toughnessInputs;
+    }
+
+    /** The same with the inputs about hit points. */
+    @Benchmark
+    public double[] sensesWithHealth() {
+        next = (next + 1) % CROWDED_WORLDS;
+        healthSenses.read(crowdedWorlds[next], healthInputs);
+        return healthInputs;
     }
 
     private World playCrowded(long seed, int steps) {
