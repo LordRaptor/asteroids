@@ -288,6 +288,11 @@ public final class Asteroid {
         return Math.max(0, (double) hp / values.hp());
     }
 
+    /** The hit points that are left, whether it is armoured or not. Never negative. */
+    public int hitPoints() {
+        return Math.max(0, hp);
+    }
+
     /** The score for destroying it. */
     int points() {
         return values.points();

@@ -46,7 +46,11 @@ class PpoRunTest {
     private Path root;
 
     private static PpoRunSettings settings(String name) {
-        return new PpoRunSettings(name, -7, InputSet.BASIC, GameMode.LEVELS, 2, 4, BETWEEN_SAVES,
+        return settings(name, InputSet.BASIC);
+    }
+
+    private static PpoRunSettings settings(String name, InputSet inputs) {
+        return new PpoRunSettings(name, -7, inputs, GameMode.LEVELS, 2, 4, BETWEEN_SAVES,
                 new PpoLearning(8, 16, List.of(8, 4), 1e-3, 10, 0.99, 0.9, 0.02, 2, 4), Penalties.NONE,
                 World.RULES_VERSION, Worlds.RULES, Instant.EPOCH);
     }
@@ -327,6 +331,22 @@ class PpoRunTest {
         assertTrue(e.getMessage().contains("trainer.json is damaged"), e.getMessage());
         assertTrue(e.getMessage().contains("trainer.json.bak is damaged"), e.getMessage());
         assertFalse(e.getMessage().contains("run.json"), e.getMessage());
+    }
+
+    @Test
+    void aTrainingWithHealthGoesOnAfterClosing() throws IOException {
+        try (PpoRun run = PpoRun.create(root, settings("whole", InputSet.HEALTH), 1, MAX_STEPS, new FileOperations())) {
+            train(run, 6);
+        }
+        try (PpoRun run = PpoRun.create(root, settings("parts", InputSet.HEALTH), 1, MAX_STEPS, new FileOperations())) {
+            train(run, 3);
+        }
+        try (PpoRun run = open("parts", 2)) {
+            assertEquals(InputSet.HEALTH, run.settings().inputs());
+            train(run, 6);
+        }
+        assertEquals(files("whole"), files("parts"));
+        assertEquals(101, runJson("parts").get("format").getAsInt(), "older versions name the unknown inputs");
     }
 
     @Test

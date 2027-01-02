@@ -33,12 +33,12 @@ public final class TrainCommand {
                         [--threads N] [--runs-dir PATH]
                         [--start-connections N] [--add-node P] [--add-connection P]
                         [--weight-nudge X] [--game-minutes N] [--rising-levels on|off]
-                        [--inputs basic|danger|toughness] [--hit-rate-power X]
+                        [--inputs basic|danger|toughness|health] [--hit-rate-power X]
                         [--extra-games-for N] [--same-games on|off] [--survivors N]
                         [--mode levels|survival] [--from RUN [--from-generation N]]
               asteroids --train NAME --method ppo [--seed N] [--rounds N] [--minutes N] [--threads N]
                         [--runs-dir PATH] [--mode levels|survival] [--game-minutes N]
-                        [--inputs basic|danger|toughness] [--worlds N] [--steps-per-round N]
+                        [--inputs basic|danger|toughness|health] [--worlds N] [--steps-per-round N]
                         [--steps-per-decision N] [--rounds-between-saves N] [--layers N,N,...] [--learning-rate X]
                         [--planned-rounds N] [--discount X] [--advantage-decay X] [--entropy X] [--epochs N]
                         [--minibatches N] [--ship-loss-penalty N] [--turn-change-penalty N]
@@ -55,9 +55,10 @@ public final class TrainCommand {
             node or connection. --weight-nudge says how far a child's weights move, from 0 to 5.
             --game-minutes is the longest time of a game, from 1 to 60. With --rising-levels on, training games also
             start at later levels once the players have mastered the earlier ones. --inputs says what the networks
-            sense: basic, danger to also sense the next collision, or toughness to also sense how much armour the
-            nearest asteroids have left. --hit-rate-power rewards aiming in training only: the points in the fitness
-            are multiplied by the hit rate to this power, from 0 (off, the usual value) to 3.
+            sense: basic, danger to also sense the next collision, toughness to also sense how much armour the nearest
+            asteroids have left, or health to also sense how many hit points they have left, armoured or not.
+            --hit-rate-power rewards aiming in training only: the points in the fitness are multiplied by the hit rate
+            to this power, from 0 (off, the usual value) to 3.
             --extra-games-for lets the best N players of each generation play 10 more games, which then decide their
             order; 0 is off and the usual value. With --same-games on, every generation plays the games of the first
             one instead of new ones.

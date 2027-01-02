@@ -63,7 +63,7 @@ class OriginTest {
 
     @Test
     void inputsThatAreNotUsedCanGo() {
-        for (InputSet set : new InputSet[] {InputSet.DANGER, InputSet.TOUGHNESS}) {
+        for (InputSet set : new InputSet[] {InputSet.DANGER, InputSet.TOUGHNESS, InputSet.HEALTH}) {
             Origin wider = new Origin("run", 0, set, BASIC.withInputs(set));
             assertEquals(BASIC.player(), wider.withInputs(InputSet.BASIC));
         }
@@ -71,7 +71,7 @@ class OriginTest {
 
     @Test
     void inputsThatAreUsedCanNotGo() {
-        for (InputSet set : new InputSet[] {InputSet.BASIC, InputSet.DANGER}) {
+        for (InputSet set : new InputSet[] {InputSet.BASIC, InputSet.DANGER, InputSet.HEALTH}) {
             String message = assertThrows(IllegalArgumentException.class, () -> TOUGH.withInputs(set)).getMessage();
             assertTrue(message.startsWith("Choose the inputs toughness") && message.contains(": toughness\u201d")
                     && message.contains(set.label()), message);

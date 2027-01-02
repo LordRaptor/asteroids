@@ -116,7 +116,7 @@ class NewTrainingPanelTest {
     @Test
     void chosenInputsStayWithoutTheOrigin() throws Exception {
         onSwingThread(() -> {
-            for (String chosen : List.of("danger", "toughness")) {
+            for (String chosen : List.of("danger", "toughness", "health")) {
                 NewTrainingPanel panel = new NewTrainingPanel(new Session(root), OldRuns.player(OldRuns.FORMAT_8, 281),
                         created::complete, () -> { });
                 find(panel, JRadioButton.class, "inputs " + chosen).doClick(0);
@@ -271,13 +271,13 @@ class NewTrainingPanelTest {
             assertFalse(choice(panel, InputSet.BASIC).isSelected());
             choice(panel, InputSet.BASIC).doClick(0);
             assertEquals("87", find(panel, JTextField.class, "startConnections").getText(), "still all of them");
-            choice(panel, InputSet.TOUGHNESS).doClick(0);
+            choice(panel, InputSet.HEALTH).doClick(0);
             Records.paint(panel, 1280, 900);
             click(panel, "Start training");
             assertFalse(choice(panel, InputSet.BASIC).isEnabled());
         });
         try (TrainingRun run = (TrainingRun) created.get(20, TimeUnit.SECONDS)) {
-            assertEquals(InputSet.TOUGHNESS, run.settings().evolution().inputs());
+            assertEquals(InputSet.HEALTH, run.settings().evolution().inputs());
             assertTrue(run.settings().evolution().startsWithAll());
         }
     }

@@ -16,7 +16,9 @@ public enum InputSet {
     DANGER("as basic, and where the next collision comes from and how soon",
             List.of("danger: right", "danger: ahead", "danger: soon")),
     /** The basic ones, and how much armour the asteroids have that these describe. */
-    TOUGHNESS("as basic, and how much armour the nearest asteroids have left", toughnessLabels());
+    TOUGHNESS("as basic, and how much armour the nearest asteroids have left", asteroidLabels("toughness")),
+    /** The basic ones, and how many hit points the asteroids have left that these describe, armoured or not. */
+    HEALTH("as basic, and how many hit points the nearest asteroids have left", asteroidLabels("health"));
 
     private final String description;
     private final List<String> labels;
@@ -61,8 +63,9 @@ public enum InputSet {
         return labels;
     }
 
-    private static List<String> toughnessLabels() {
-        return Stream.concat(sectors().stream(), Stream.of("asteroid")).map(place -> place + ": toughness").toList();
+    /** One more input about each asteroid that the basic ones describe: those of the sectors and the nearest one. */
+    private static List<String> asteroidLabels(String input) {
+        return Stream.concat(sectors().stream(), Stream.of("asteroid")).map(place -> place + ": " + input).toList();
     }
 
     /** The directions, clockwise. A method, because the sets are created before any constant of this class. */

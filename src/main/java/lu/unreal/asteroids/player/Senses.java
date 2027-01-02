@@ -44,8 +44,8 @@ public final class Senses {
     private static final int NEAREST_PICKUP = WEAPON + 1;
     // After the basic inputs, each set has its own.
     private static final int DANGER = NEAREST_PICKUP + 3;
-    /** One input for each sector, and one for the nearest asteroid. */
-    private static final int TOUGHNESS = NEAREST_PICKUP + 3;
+    /** Toughness or health: one input for each sector, and one for the nearest asteroid. */
+    private static final int STRENGTH = NEAREST_PICKUP + 3;
 
     private static final double HALF_NEAR_DISTANCE = 200;
     private static final double OBJECT_SPEED = 300;
@@ -64,14 +64,18 @@ public final class Senses {
      */
     private static final double LEAST_TOUGHNESS = 0.2;
 
+    /** The hit points that give a health of one half. Never change it, because stored players depend on it. */
+    private static final double HALF_HEALTH_HIT_POINTS = 100;
+
     /** The distance to the nearest asteroid found so far in each sector. */
     private final double[] sectorDistances = new double[SECTORS];
     private final InputSet set;
-    private final boolean readsToughness;
+    /** Whether the set has an input about the strength of each asteroid that the basic ones describe. */
+    private final boolean readsStrength;
 
     public Senses(InputSet set) {
         this.set = Objects.requireNonNull(set, "set");
-        readsToughness = set == InputSet.TOUGHNESS;
+        readsStrength = set == InputSet.TOUGHNESS || set == InputSet.HEALTH;
     }
 
     /**
@@ -124,8 +128,8 @@ public final class Senses {
             }
             // Negative inside the asteroid's circle, so that the nearest one is still well defined.
             double distance = toCentre - asteroid.outerRadius();
-            double toughness = readsToughness ? toughness(asteroid) : 0;
-            readSectors(asteroid, toCentre, right, ahead, distance, closing, toughness, inputs);
+            double strength = readsStrength ? strength(asteroid) : 0;
+            readSectors(asteroid, toCentre, right, ahead, distance, closing, strength, inputs);
             if (distance < nearest) {
                 nearest = distance;
                 inputs[NEAREST_ASTEROID] = right;
@@ -133,8 +137,8 @@ public final class Senses {
                 inputs[NEAREST_ASTEROID + 2] = near(distance);
                 inputs[NEAREST_ASTEROID + 3] = sideways;
                 inputs[NEAREST_ASTEROID + 4] = asteroid.size().radius() / LARGEST_RADIUS;
-                if (readsToughness) {
-                    inputs[TOUGHNESS + SECTORS] = toughness;
+                if (readsStrength) {
+                    inputs[STRENGTH + SECTORS] = strength;
                 }
             }
         }
@@ -142,7 +146,7 @@ public final class Senses {
 
     /** Enters an asteroid in every sector that its circle covers, as seen from the ship. */
     private void readSectors(Asteroid asteroid, double toCentre, double right, double ahead, double distance,
-                             double closing, double toughness, double[] inputs) {
+                             double closing, double strength, double[] inputs) {
         int first = 0;
         int last = SECTORS - 1;
         if (distance > 0) {
@@ -168,11 +172,21 @@ public final class Senses {
                 sectorDistances[sector] = distance;
                 inputs[2 * sector] = near(distance);
                 inputs[2 * sector + 1] = closing;
-                if (readsToughness) {
-                    inputs[TOUGHNESS + sector] = toughness;
+                if (readsStrength) {
+                    inputs[STRENGTH + sector] = strength;
                 }
             }
         }
+    }
+
+    private double strength(Asteroid asteroid) {
+        return set == InputSet.TOUGHNESS ? toughness(asteroid) : health(asteroid);
+    }
+
+    /** Grows with the hit points that are left, armoured or not: 0 without any, and towards 1 with very many. */
+    private static double health(Asteroid asteroid) {
+        double hitPoints = asteroid.hitPoints();
+        return hitPoints / (hitPoints + HALF_HEALTH_HIT_POINTS);
     }
 
     /**

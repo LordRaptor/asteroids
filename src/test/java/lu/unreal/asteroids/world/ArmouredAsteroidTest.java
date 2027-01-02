@@ -94,6 +94,7 @@ class ArmouredAsteroidTest {
         assertEquals(77, asteroid.points());
         assertFalse(asteroid.damage(450));
         assertEquals(0.25, asteroid.hitPointShare());
+        assertEquals(150, asteroid.hitPoints());
         assertFalse(asteroid.damage(149));
         assertTrue(asteroid.damage(1));
         List<Asteroid> parts = new ArrayList<>();
