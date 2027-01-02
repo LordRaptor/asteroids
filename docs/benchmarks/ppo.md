@@ -130,7 +130,16 @@ Two seeds are few, and the seeds differ from each other by up to 3,500 points, s
 | 21 | 13,743 | 88 | 81% | 60% | 40% | 2.8 | 0.1 | 133 | 32% |
 | 22 | 14,544 | 90 | 81% | 60% | 42% | 3.1 | 0.2 | 125 | 35% |
 
-Both effects stay: these players steer as steadily as `keepon-604` and live a little longer than it (83 seconds), with somewhat more points (12,823). How much of that comes from the longer training is not known: the long training without penalties, also 5,000 rounds but with another seed, lived 59 seconds. Closeness together with the other penalties was not tried.
+Both effects stay: these players steer as steadily as `keepon-604` and live a little longer than it (83 seconds), with somewhat more points (12,823). How much of that comes from the longer training is not known: the long training without penalties, also 5,000 rounds but with another seed, lived 59 seconds.
+
+Two more trainings of 5,000 rounds had 30 for changing direction and 1,000 for closeness instead, with the usual distance of 100:
+
+| Seed | Points | Seconds | Ship lost | Hits | Armour avoided | Pickups | Direct changes per second | Gap | Near |
+|---|---|---|---|---|---|---|---|---|---|
+| 21 | 16,196 | 85 | 86% | 65% | 35% | 3.9 | 0.2 | 123 | 36% |
+| 22 | 15,343 | 81 | 85% | 65% | 35% | 3.8 | 0.2 | 125 | 35% |
+
+On average, these are the most points of all settings here, 1,600 more than with the penalty for the ship, and the steering is just as steady. They keep about the same distance as the players with the penalty for the ship, but lose it a little more often. Again the longer training may be part of it. All three penalties together were not tried.
 
 ## What the test games cost
 
