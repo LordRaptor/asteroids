@@ -77,34 +77,60 @@ So PPO got about as many points as evolution, in another way: it shoots better a
 
 ## Penalties
 
-The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that. They are off by default. The comparison is at the end of this section.
+The long training aims well, but loses its ship in 97% of the games after about a minute, avoids 42% of the armoured asteroids on course for it, where `keepon-608` avoids 85%, and changes directly between left and right 2 times a second, where `keepon-604` does 0.2 times. Two penalties are meant against that, and a third one against flying close to asteroids. They are off by default. What they change is at the end of this section.
 
 **Losing the ship.** With the discount of 0.995, a decision looks about 13 seconds ahead. A player that makes 235 points a second, like the long training, therefore loses about 3,000 points of future rewards with its ship already, or somewhat less, because it would not live forever. A penalty of 1,000 adds a third to that, 3,000 doubles it, and 10,000 makes it four times as much. But a beginner makes only 7 to 30 points a second in the first 50 rounds, so its ship is worth 100 to 400 points to it, and even a penalty of 1,000 is several times as much. The penalty then teaches it first of all to flee. In training nothing ends a game in which it only flees, before the time limit, while test games end after 20 seconds without a hit.
 
 **Changing direction.** The penalty counts if the ship turned left in one decision and right in the next, or the other way round. A decision without turning in between avoids it, so look for restless steering of that kind too. The network doesn't sense where it turned last, so it can only learn to be steadier in general. At 2 changes a second, 30 points each are a quarter of what the long training earns, but for a beginner they are more than it earns.
 
+**Being close to an asteroid.** Players trained with PPO typically have about 90 units of free space to the nearest asteroid, and less than 100 for over half of the time; the favourite player of NEAT has 163. This penalty is given in points per second, so it means the same with any number of steps per decision. It counts fully when the ship touches an asteroid and falls evenly to 0 at a distance, usually 100 units: with 300 points and 100 units, a free space of 50 costs 150 points a second, or 10 in a usual decision. Only the nearest asteroid counts, and armoured ones count like all others.
+
+- The free space is measured between circles around the ship and around the farthest corner of the asteroid. Most outlines don't fill their circle, so it can be 0 shortly before a collision.
+- It is measured as a person sees it: across the edges of the playfield, but not for an asteroid that is still entering, which counts only where it really is, and only once some of it is visible.
+- With a shield, that of a new ship or of a pickup, closeness costs nothing, because ramming is fine then.
+- It is measured once, at the end of each decision, and multiplied by the time that the decision lasted. In the usual 1/15 of a second hardly anything moves far, and a decision in which the game ends costs only the time that was played.
+
+A ship that lives longer also pays for longer. If closeness costs more than the player earns near asteroids, losing the ship ends the costs, so a large penalty could even make that attractive. The trials below, up to 1,000 points from round 500 on, showed no sign of it. That is one more reason to let it begin only when the player can play.
+
 **Large penalties from the start can stop learning.** In short trials of 300 rounds with one seed, a player with 3,000 for the ship mostly fled and shot little, and one with 100 for changing direction hardly learned to shoot. 1,000 and 30 only delayed learning. The same 3,000 did no visible harm to a player that had trained for 300 rounds without it. So penalties usually begin after round 500. In the long training, most of the progress came before that. A training without penalties is the same until then, so their effect can be compared with the same player.
 
 **How rewards are scaled.** Omnius divides rewards by the deviation of the discounted points so far, and then cuts them off at 10 deviations. This deviation was 1,174 points at the end of the long training, and 1,030 after 300 rounds with seed 11, so for such players a penalty above roughly 10,000 would be cut off without anybody noticing. That is why it can't be larger. With penalties from the start, the limit is much lower, because the player earns less: in the trial with 3,000 for the ship it was 2,800 points after round 50 and 3,620 after round 300, so even those 3,000 were partly cut off at first. As a penalty also makes the deviation larger, points count less in the numbers that the networks learn from. The policy doesn't mind, because its advantages are scaled again in each minibatch, but there a rare large penalty makes all other differences look smaller.
 
-**What the penalties change.** Eight trainings of 2,000 rounds, each setting with seeds 21 and 22. The penalty for changing direction counted from the start, those for the ship after round 500. The table shows the player after round 2,000, not the best so far, in the same 1,000 new games at level 1. The standard error of the points is 330 to 440.
+**What the penalties change.** Trainings of 2,000 rounds, each setting with seeds 21 and 22. The penalty for changing direction counted from the start, the others after round 500. That for closeness began at 100 units. The table shows the player after round 2,000, not the best so far, in the same 1,000 new games at level 1. The standard error of the points is 330 to 440. The gap is the median of the free space to the nearest asteroid, and "near" the share of time in which it is below 100 units, both in 300 of these games.
 
-| Penalty | Seed | Points | Seconds | Ship lost | Hits | Armour avoided | Pickups | Direct changes per second |
-|---|---|---|---|---|---|---|---|---|
-| none | 21 | 13,967 | 66 | 94% | 67% | 41% | 3.2 | 1.2 |
-| none | 22 | 12,923 | 59 | 96% | 65% | 40% | 3.2 | 3.0 |
-| 30 for changing direction | 21 | 15,648 | 74 | 89% | 56% | 37% | 6.3 | 0.2 |
-| 30 for changing direction | 22 | 12,197 | 56 | 97% | 67% | 41% | 2.9 | 0.2 |
-| 3,000 for the ship | 21 | 12,563 | 62 | 95% | 65% | 41% | 2.8 | 1.7 |
-| 3,000 for the ship | 22 | 13,998 | 74 | 90% | 64% | 35% | 3.1 | 2.5 |
-| 10,000 for the ship | 21 | 13,852 | 81 | 86% | 61% | 34% | 2.9 | 1.8 |
-| 10,000 for the ship | 22 | 12,542 | 80 | 85% | 59% | 32% | 2.6 | 1.0 |
+| Penalty | Seed | Points | Seconds | Ship lost | Hits | Armour avoided | Pickups | Direct changes per second | Gap | Near |
+|---|---|---|---|---|---|---|---|---|---|---|
+| none | 21 | 13,967 | 66 | 94% | 67% | 41% | 3.2 | 1.2 | 93 | 54% |
+| none | 22 | 12,923 | 59 | 96% | 65% | 40% | 3.2 | 3.0 | 90 | 56% |
+| 30 for changing direction | 21 | 15,648 | 74 | 89% | 56% | 37% | 6.3 | 0.2 | 102 | 49% |
+| 30 for changing direction | 22 | 12,197 | 56 | 97% | 67% | 41% | 2.9 | 0.2 | 84 | 58% |
+| 3,000 for the ship | 21 | 12,563 | 62 | 95% | 65% | 41% | 2.8 | 1.7 | 93 | 54% |
+| 3,000 for the ship | 22 | 13,998 | 74 | 90% | 64% | 35% | 3.1 | 2.5 | 112 | 42% |
+| 10,000 for the ship | 21 | 13,852 | 81 | 86% | 61% | 34% | 2.9 | 1.8 | 127 | 34% |
+| 10,000 for the ship | 22 | 12,542 | 80 | 85% | 59% | 32% | 2.6 | 1.0 | 133 | 31% |
+| 100 for closeness | 21 | 12,960 | 61 | 96% | 66% | 42% | 2.9 | 2.4 | 95 | 53% |
+| 100 for closeness | 22 | 13,095 | 63 | 96% | 65% | 36% | 3.1 | 1.7 | 100 | 50% |
+| 300 for closeness | 21 | 13,583 | 67 | 95% | 66% | 34% | 3.1 | 2.6 | 111 | 43% |
+| 300 for closeness | 22 | 14,041 | 67 | 95% | 66% | 39% | 3.4 | 1.3 | 106 | 46% |
+| 1,000 for closeness | 21 | 13,656 | 74 | 90% | 64% | 33% | 3.0 | 2.0 | 130 | 34% |
+| 1,000 for closeness | 22 | 14,940 | 80 | 89% | 65% | 30% | 3.4 | 3.8 | 132 | 32% |
 
 - 30 for changing direction makes steering steady with both seeds. Whether it changes the points can't be said: one player is better than the one without a penalty, the other is not.
 - 10,000 for the ship makes players live about 18 seconds longer on average, with about the same points. They don't avoid a larger share of the armoured asteroids. `keepon-608` still lives much longer, 134 seconds.
 - 3,000 for the ship has no clear effect: the two seeds disagree.
+- 1,000 for closeness makes players keep about 40 units more distance and live about 14 seconds longer on average, without costing points. 300 does a part of that, and 100 hardly anything. Steering stays restless.
+- 10,000 for the ship makes players keep as much distance as 1,000 for closeness, although it says nothing about distance. `keepon-604` keeps more than either: a gap of 163 and 22% near.
 
-Two seeds are few, and the seeds differ from each other by up to 3,500 points, so only large differences that both seeds show mean something. Both penalties together were not tried.
+Two seeds are few, and the seeds differ from each other by up to 3,500 points, so only large differences that both seeds show mean something.
+
+**Two penalties together.** Two trainings of 5,000 rounds had 30 for changing direction and 10,000 for the ship, both after round 500. The player after round 5,000, in the same games:
+
+| Seed | Points | Seconds | Ship lost | Hits | Armour avoided | Pickups | Direct changes per second | Gap | Near |
+|---|---|---|---|---|---|---|---|---|---|
+| 21 | 13,743 | 88 | 81% | 60% | 40% | 2.8 | 0.1 | 133 | 32% |
+| 22 | 14,544 | 90 | 81% | 60% | 42% | 3.1 | 0.2 | 125 | 35% |
+
+Both effects stay: these players steer as steadily as `keepon-604` and live a little longer than it (83 seconds), with somewhat more points (12,823). How much of that comes from the longer training is not known: the long training without penalties, also 5,000 rounds but with another seed, lived 59 seconds. Closeness together with the other penalties was not tried.
 
 ## What the test games cost
 

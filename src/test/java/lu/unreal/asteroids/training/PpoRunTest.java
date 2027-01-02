@@ -283,7 +283,7 @@ class PpoRunTest {
     void newerFormatsAreRefused() throws IOException {
         create("run", 1).close();
         Path settings = root.resolve("run/run.json");
-        Files.writeString(settings, Files.readString(settings).replace("\"format\":101", "\"format\":103"));
+        Files.writeString(settings, Files.readString(settings).replace("\"format\":101", "\"format\":104"));
         RunVersionException e = assertThrows(RunVersionException.class, () -> Run.open(root.resolve("run"), 1));
         assertTrue(e.getMessage().contains("newer version"), e.getMessage());
     }
@@ -387,6 +387,49 @@ class PpoRunTest {
         try (PpoRun run = open("again", 1)) {
             assertEquals(new Penalties(500, 20, 0), run.settings().penalties());
         }
+    }
+
+    private JsonObject runJson(String name) throws IOException {
+        return JsonParser.parseString(Files.readString(root.resolve(name + "/run.json"))).getAsJsonObject();
+    }
+
+    @Test
+    void thePenaltyForClosenessIsStored() throws IOException {
+        PpoRunSettings close = settings("close").withPenalties(new Penalties(0, 0, 500, 150, 2));
+        try (PpoRun run = PpoRun.create(root, close, 1, MAX_STEPS, new FileOperations())) {
+            train(run, 6);
+        }
+        assertEquals(103, runJson("close").get("format").getAsInt(), "older versions must refuse it");
+        try (PpoRun run = create("free", 1)) {
+            train(run, 6);
+        }
+        assertNotEquals(Files.readString(root.resolve("free/trainer.json")),
+                Files.readString(root.resolve("close/trainer.json")));
+
+        PpoRunSettings again = close.withName("again");
+        try (PpoRun run = PpoRun.create(root, again, 3, MAX_STEPS, new FileOperations())) {
+            train(run, 3);
+        }
+        try (PpoRun run = open("again", 2)) {
+            assertEquals(again.penalties(), run.settings().penalties());
+            train(run, 6);
+        }
+        assertEquals(files("close"), files("again"));
+
+        // Only the first comparison, in an older format, was trained without this value.
+        JsonObject json = runJson("again");
+        json.getAsJsonObject("penalties").remove("afterRound");
+        Files.writeString(root.resolve("again/run.json"), json.toString());
+        assertTrue(assertThrows(IOException.class, () -> open("again", 1)).getMessage().contains("damaged"));
+    }
+
+    @Test
+    void withoutThePenaltyForClosenessFilesAreAsBefore() throws IOException {
+        PpoRunSettings costly = settings("costly").withPenalties(new Penalties(500, 20, 4));
+        PpoRun.create(root, costly, 1, MAX_STEPS, new FileOperations()).close();
+        JsonObject json = runJson("costly");
+        assertEquals(102, json.get("format").getAsInt());
+        assertEquals("{\"shipLost\":500,\"turnChange\":20,\"afterRound\":4}", json.get("penalties").toString());
     }
 
     /** Turns the run into one of the prototype, in the folder "old one". */

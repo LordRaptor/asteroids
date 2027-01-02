@@ -45,7 +45,7 @@ class PpoTrainingTest {
     void untilPenaltiesBeginNothingChanges() throws Exception {
         for (int begin = 2; begin <= 3; begin++) { // Games are cut off after 2, but go on after 3.
             PpoSetup later = new PpoSetup(3, InputSet.BASIC, GameMode.LEVELS, 4, 240, 2, Worlds.RULES,
-                    new Penalties(500, 20, begin));
+                    new Penalties(500, 20, 300, 100, begin));
             PpoTraining free = PpoTraining.create(SETUP, SETTINGS);
             PpoTraining costly = PpoTraining.create(later, SETTINGS);
             assertEquals(train(2, free, begin), train(2, costly, begin));

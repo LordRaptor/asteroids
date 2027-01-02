@@ -173,7 +173,7 @@ final class SideBySideGames {
             hit = world.shotsHit() - hitBefore;
             boolean turnChanged = turn != Turn.NONE && controls.turn() != Turn.NONE && controls.turn() != turn;
             turn = controls.turn();
-            rewards[index] = penalties.reward(points, world.gameOver(), turnChanged);
+            rewards[index] = penalties.reward(points, world, steps, turnChanged);
             finished = maxSteps == setup.maxSteps() && (world.gameOver() || world.steps() >= maxSteps) ? world : null;
             ends[index] = world.gameOver() ? StepEnd.ENDED
                     : cut || world.steps() >= maxSteps ? StepEnd.CUT_OFF : StepEnd.RUNNING;
